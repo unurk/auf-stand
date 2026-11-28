@@ -2,6 +2,31 @@
 
 Wöchentlich automatisch erzeugt (GitHub Action, Samstag) aus Telegram-Taps und dem cookie-freien Web-Zähler. Siehe `copilot/engagement.py`.
 
+<!-- woche:2026-11-21..2026-11-27 -->
+## Woche 21.11.–27.11.2026
+
+**Geöffnet:** 26 von 28 Ausgaben (93 %) · **Feedback-Rate:** 15 % (4 von 26 geöffneten Ausgaben, 21 Taps)
+
+| Ausgabe | geliefert | geöffnet | Quote | davon Web | davon Telegram | mit Feedback | Feedback-Rate |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 06 Uhr | 7 | 7 | 100 % | 7 | 2 | 2 | 29 % |
+| 11 Uhr | 7 | 7 | 100 % | 7 | 0 | 0 | 0 % |
+| 16 Uhr | 7 | 6 | 86 % | 6 | 1 | 1 | 17 % |
+| 20 Uhr | 7 | 6 | 86 % | 6 | 1 | 1 | 17 % |
+
+| Tag | 06 | 11 | 16 | 20 |
+|---|:-:|:-:|:-:|:-:|
+| Sa 21.11. | ✓W | ✓W | ✓W | ✓WT💬 |
+| So 22.11. | ✓W | ✓W | ✓W | – |
+| Mo 23.11. | ✓WT💬 | ✓W | ✓W | ✓W |
+| Di 24.11. | ✓W | ✓W | – | ✓W |
+| Mi 25.11. | ✓WT💬 | ✓W | ✓W | ✓W |
+| Do 26.11. | ✓W | ✓W | ✓W | ✓W |
+| Fr 27.11. | ✓W | ✓W | ✓WT💬 | ✓W |
+
+_✓ geöffnet (W = Web, T = Telegram) · 💬 mit Feedback · – nicht geöffnet · · nicht ausgeliefert_  
+_Telegram meldet Bots kein „gelesen“ — dort zählt nur ein Tap (✓ Gelesen, 👍/👎)._
+
 <!-- woche:2026-11-14..2026-11-20 -->
 ## Woche 14.11.–20.11.2026
 
