@@ -255,3 +255,40 @@ def test_dry_run_mit_feedback_steuert_material(monkeypatch, tmp_path):
     assert "Rapid" not in material                         # abgewählt, kein Top-Thema
     assert "Regierungskrise" in material                   # Top-Nachricht bleibt
     assert material.index("Mietpreisbremse") < material.index("Tesla-Klage")
+
+
+# ── Kurze Schlagwörter (Woche 22.–29.11.: „KI" traf „Kind", „EU" traf „Euro") ──
+
+TOPICS_KURZ = [
+    {"name": "Künstliche Intelligenz und Digitalisierung", "schlagwort": "KI"},
+    {"name": "EU-Politik und Österreich", "schlagwort": "EU"},
+    {"name": "Mietrecht und Wohnkosten in Österreich", "schlagwort": "Miet"},
+]
+KI, EU = "thema:Künstliche Intelligenz und Digitalisierung", "thema:EU-Politik und Österreich"
+
+
+def test_kurzes_schlagwort_trifft_nur_als_abkuerzung():
+    themen = lambda t: leserprofil._themen(t, TOPICS_KURZ)  # noqa: E731
+    assert themen("Jedes fünfte Kind im Gymnasium hat Lese-Defizite") == []
+    assert themen("Pensionsausgaben steigen auf 77 Milliarden Euro") == []
+    assert themen("Pröll legt KI-Agenda vor") == ["Künstliche Intelligenz und Digitalisierung"]
+    assert themen("USA bereiten neue Zollrunde gegen EU vor") == ["EU-Politik und Österreich"]
+    assert themen("EU-Budget: Costa kürzt Milliarden") == ["EU-Politik und Österreich"]
+    # längere Schlagwörter weiter als Wortanfang, ohne Groß/klein
+    assert themen("Mietrecht: Deckel kommt") == ["Mietrecht und Wohnkosten in Österreich"]
+
+
+def test_altbestand_falscher_themen_wird_beim_profil_bereinigt():
+    s = {"article_feedback": [
+        _vote("2026-11-23", 0, "down", [KI, "ressort:Bildung"]),
+        _vote("2026-11-27", 1, "up", [EU, "ressort:Wirtschaft"]),
+        _vote("2026-11-25", 2, "up", [EU, "ressort:Wirtschaft"]),
+    ]}
+    s["article_feedback"][0]["heading"] = "🚇 Jedes fünfte Kind im Gymnasium hat Lese-Defizite"
+    s["article_feedback"][1]["heading"] = "📊 Pensionsausgaben steigen bis 2031 auf 77 Milliarden Euro"
+    s["article_feedback"][2]["heading"] = "🌍 USA bereiten neue Zollrunde gegen EU vor"
+    ohne = leserprofil.berechne_profil(s, HEUTE)["gewichte"]
+    mit = leserprofil.berechne_profil(s, HEUTE, topics=TOPICS_KURZ)["gewichte"]
+    assert ohne[KI] < 0 and KI not in mit           # „Kind" zählt nicht mehr gegen KI
+    assert mit[EU] < ohne[EU] and mit[EU] > 0       # nur der echte EU-Vote bleibt
+    assert mit["ressort:Bildung"] == ohne["ressort:Bildung"]  # übrige Merkmale unberührt

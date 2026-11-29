@@ -245,7 +245,7 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
                 print(f"Leserprofil: {neu} neue Web-Bewertung(en) übernommen.")
         except Exception as exc:  # Netz/Zähler darf die Ausgabe nie blockieren
             print(f"Leserprofil: Web-Feedback nicht lesbar ({exc}) — weiter ohne.")
-    leser = leserprofil.aktualisiere_profil(current_state)
+    leser = leserprofil.aktualisiere_profil(current_state, topics=all_topics)
     material, weggelassen = leserprofil.ordne_material(selection, leser, all_topics)
     if leser.get("gewichte"):
         print(

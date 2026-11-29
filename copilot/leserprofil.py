@@ -84,19 +84,34 @@ def stichwoerter(text: str, limit: int = 6) -> list[str]:
     return result
 
 
+# Kurze Schlagwörter (KI, EU, EZB) sind Abkürzungen: Sie treffen nur als
+# Abkürzung („KI-Agenda", „der EU"), nicht als Wortanfang. Vorher traf „KI" auf
+# „Kind"/„Kinder" und „EU" auf „Euro" — im November-Archiv waren 20 von 34
+# KI- und 54 von 103 EU-Zuordnungen falsch (Woche 22.–29.11., verbesserungen.md).
+KURZ_SCHLAGWORT = 3
+
+
+def _trifft(schlagwort: str, text: str) -> bool:
+    if len(schlagwort) <= KURZ_SCHLAGWORT:
+        return bool(re.search(rf"(?<![\wÄÖÜäöüß]){re.escape(schlagwort)}(?![a-zäöüß])", text or ""))
+    # Längere Schlagwörter: Wortanfang, ohne Groß/klein — „Miet" trifft „Mietrecht".
+    return bool(re.search(rf"(?<![\wÄÖÜäöüß]){re.escape(schlagwort.lower())}", (text or "").lower()))
+
+
 def _themen(text: str, topics: list) -> list[str]:
     from .synthesize import topic_keyword, topic_name
 
-    low = (text or "").lower()
-    treffer = []
-    for topic in topics or []:
-        kw = topic_keyword(topic).lower()
-        if not kw:
-            continue
-        # Wortanfang: „EU" soll nicht in „neue" treffen, „Miet" aber in „Mietrecht".
-        if re.search(rf"(?<![\wÄÖÜäöüß]){re.escape(kw)}", low):
-            treffer.append(topic_name(topic))
-    return treffer
+    return [topic_name(t) for t in topics or [] if topic_keyword(t) and _trifft(topic_keyword(t), text)]
+
+
+def _ohne_falsche_kurz_themen(keys: list[str], heading: str, topics: list) -> list[str]:
+    """Nachprüfung gespeicherter Votes: Themen mit kurzem Schlagwort nur behalten,
+    wenn die Überschrift die Abkürzung wirklich enthält (Altbestand vor dem Fix)."""
+    from .synthesize import topic_keyword, topic_name
+
+    kurz = {f"thema:{topic_name(t)}": topic_keyword(t) for t in topics or []
+            if topic_keyword(t) and len(topic_keyword(t)) <= KURZ_SCHLAGWORT}
+    return [k for k in keys if k not in kurz or _trifft(kurz[k], heading)]
 
 
 def merkmale(titel: str, text: str = "", ressorts: list[str] | None = None,
@@ -237,7 +252,7 @@ def _vote_anhaengen(state, datum, edition, idx, heading, rating, quelle) -> None
 # ── Profil ───────────────────────────────────────────────────────────────────
 
 def berechne_profil(state: dict, heute: date | None = None,
-                    halbwertszeit: float = HALBWERTSZEIT_TAGE) -> dict:
+                    halbwertszeit: float = HALBWERTSZEIT_TAGE, topics: list | None = None) -> dict:
     """Gewichte je Merkmal aus allen Votes, mit exponentiellem Abklingen.
 
     Telegram: je Chat und Punkt zählt der LETZTE Tap (Umentscheiden zählt nicht
@@ -264,15 +279,18 @@ def berechne_profil(state: dict, heute: date | None = None,
         abkling = 0.5 ** (alter / halbwertszeit)
         vorzeichen = 1.0 if e["rating"] == "up" else -1.0
         anzahl += 1
-        for key in merkmale_fuer_vote(state, e):
+        keys = merkmale_fuer_vote(state, e)
+        if topics:
+            keys = _ohne_falsche_kurz_themen(keys, e.get("heading", ""), topics)
+        for key in keys:
             faktor = _ART_FAKTOR.get(key.split(":", 1)[0], 0.5)
             gewichte[key] = gewichte.get(key, 0.0) + vorzeichen * abkling * faktor
     gewichte = {k: round(v, 3) for k, v in gewichte.items() if abs(v) >= 0.05}
     return {"stand": heute.isoformat(), "votes": anzahl, "gewichte": gewichte}
 
 
-def aktualisiere_profil(state: dict, heute: date | None = None) -> dict:
-    profil = berechne_profil(state, heute)
+def aktualisiere_profil(state: dict, heute: date | None = None, topics: list | None = None) -> dict:
+    profil = berechne_profil(state, heute, topics=topics)
     state["leserprofil"] = profil
     return profil
 
