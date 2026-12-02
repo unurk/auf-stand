@@ -102,20 +102,41 @@ def erster_commit(pfad: Path) -> datetime | None:
     return datetime.fromisoformat(out[-1]) if out else None
 
 
+def termin(datum: date, ausgabe: str, config: dict) -> datetime:
+    """Slot-Zeitpunkt der Ausgabe in Wiener Zeit (z. B. 06:00)."""
+    zeit = (config.get("editions", {}).get(ausgabe) or {}).get("time", "06:00")
+    h, m = (int(x) for x in zeit.split(":"))
+    return datetime(datum.year, datum.month, datum.day, h, m, tzinfo=slot.WIEN)
+
+
+def faellige_ausgabe(ausgabe: str, config: dict, jetzt: datetime) -> date:
+    """Datum der letzten FÄLLIGEN Ausgabe (Slot + Toleranz vorbei).
+
+    2.12.2026: Der GitHub-Cron „40 5 * * *" des 1.12. feuerte erst um 01:17 Wien
+    am 2.12. Mit „heute" als Datum suchte der Check die 06-Uhr-Ausgabe des 2.12.,
+    die es noch nicht geben konnte → Fehlalarm „Ausgabe fehlt" (Issue #41).
+    """
+    heute = jetzt.astimezone(slot.WIEN).date()
+    if jetzt < termin(heute, ausgabe, config) + timedelta(minutes=MAX_VERSPAETUNG_MIN):
+        return heute - timedelta(days=1)
+    return heute
+
+
 def pruefe(datum: date, ausgabe: str, config: dict, archiv: Path = ARCHIV,
-           commit_zeit=erster_commit) -> list[str]:
+           commit_zeit=erster_commit, jetzt: datetime | None = None) -> list[str]:
     """Alle Befunde zur Ausgabe — leere Liste = alles in Ordnung."""
     befunde: list[str] = []
     pfad = archiv / f"{datum.isoformat()}-{ausgabe}.html"
+    termin_zeit = termin(datum, ausgabe, config)
+    zeit = f"{termin_zeit:%H:%M}"
     if not pfad.exists():
+        jetzt = jetzt or datetime.now(slot.WIEN)
+        if jetzt < termin_zeit + timedelta(minutes=MAX_VERSPAETUNG_MIN):
+            return []  # noch nicht fällig — kein Befund
         return [f"Ausgabe fehlt: {pfad.name} ist nicht im Archiv (nicht erzeugt oder nicht committet)."]
-
-    zeit = (config.get("editions", {}).get(ausgabe) or {}).get("time", "06:00")
-    h, m = (int(x) for x in zeit.split(":"))
-    termin = datetime(datum.year, datum.month, datum.day, h, m, tzinfo=slot.WIEN)
     veroeffentlicht = commit_zeit(pfad)
     if veroeffentlicht is not None:
-        spaet = veroeffentlicht.astimezone(slot.WIEN) - termin
+        spaet = veroeffentlicht.astimezone(slot.WIEN) - termin_zeit
         if spaet > timedelta(minutes=MAX_VERSPAETUNG_MIN):
             befunde.append(
                 f"Verspätet: veröffentlicht {veroeffentlicht.astimezone(slot.WIEN):%H:%M} Uhr, "
@@ -178,8 +199,9 @@ def bericht(datum: date, ausgabe: str, befunde: list[str]) -> str:
 
 def cmd_pruefen(config: dict, datum: str | None, ausgabe: str, ausgabe_datei: str | None) -> int:
     """CLI: schreibt den Bericht (bei Befund) in eine Datei, sonst nichts. Exit 0."""
-    tag = date.fromisoformat(datum) if datum else datetime.now(slot.WIEN).date()
-    befunde = pruefe(tag, ausgabe, config)
+    jetzt = datetime.now(slot.WIEN)
+    tag = date.fromisoformat(datum) if datum else faellige_ausgabe(ausgabe, config, jetzt)
+    befunde = pruefe(tag, ausgabe, config, jetzt=jetzt)
     if not befunde:
         print(f"Qualitätscheck {ausgabe} {tag}: keine Befunde.")
         return 0
