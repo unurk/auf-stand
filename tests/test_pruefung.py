@@ -52,7 +52,8 @@ def test_saubere_ausgabe_ohne_befund(tmp_path):
 
 
 def test_fehlende_ausgabe(tmp_path):
-    befunde = pruefung.pruefe(date(2026, 12, 1), "morgen", CONFIG, archiv=tmp_path)
+    befunde = pruefung.pruefe(date(2026, 12, 1), "morgen", CONFIG, archiv=tmp_path,
+                              jetzt=datetime(2026, 12, 1, 9, 0, tzinfo=slot.WIEN))
     assert len(befunde) == 1 and "Ausgabe fehlt" in befunde[0]
 
 
@@ -113,3 +114,35 @@ def test_workflow_prueft_taeglich_und_meldet():
     assert job["permissions"] == {"contents": "read", "issues": "write"}
     runs = " ".join(str(s.get("run", "")) for s in job["steps"])
     assert "copilot.main pruefen" in runs and "labels[]=qualitaetscheck" in runs and "sendMessage" in runs
+
+
+# ── Issue #41 (2.12.): verspäteter Cron prüfte eine noch nicht fällige Ausgabe ──
+
+def test_verspaeteter_cron_prueft_die_letzte_faellige_ausgabe():
+    # Cron „40 5 * * *" des 1.12. feuerte erst 2.12. 01:17 Wien → gemeint ist der 1.12.
+    um_0117 = datetime(2026, 12, 2, 1, 17, tzinfo=slot.WIEN)
+    assert pruefung.faellige_ausgabe("morgen", CONFIG, um_0117) == date(2026, 12, 1)
+    # ab 06:00 + 90 Min. Toleranz ist die heutige Ausgabe fällig
+    assert pruefung.faellige_ausgabe("morgen", CONFIG, datetime(2026, 12, 2, 7, 29, tzinfo=slot.WIEN)) \
+        == date(2026, 12, 1)
+    assert pruefung.faellige_ausgabe("morgen", CONFIG, datetime(2026, 12, 2, 7, 31, tzinfo=slot.WIEN)) \
+        == date(2026, 12, 2)
+
+
+def test_noch_nicht_faellige_ausgabe_ist_kein_befund(tmp_path):
+    um_0117 = datetime(2026, 12, 2, 1, 17, tzinfo=slot.WIEN)
+    assert pruefung.pruefe(date(2026, 12, 2), "morgen", CONFIG, archiv=tmp_path, jetzt=um_0117) == []
+    # nach Slot + 90 Min. ist das Fehlen sehr wohl ein Befund
+    spaeter = datetime(2026, 12, 2, 7, 45, tzinfo=slot.WIEN)
+    assert "Ausgabe fehlt" in pruefung.pruefe(date(2026, 12, 2), "morgen", CONFIG,
+                                              archiv=tmp_path, jetzt=spaeter)[0]
+
+
+def test_issue_41_ende_zu_ende(tmp_path):
+    """Archiv mit sauberer Ausgabe vom 1.12., ohne 2.12.; Lauf um 01:17 am 2.12."""
+    (tmp_path / "2026-12-01-morgen.html").write_text(_seite(SAUBER), encoding="utf-8")
+    um_0117 = datetime(2026, 12, 2, 1, 17, tzinfo=slot.WIEN)
+    tag = pruefung.faellige_ausgabe("morgen", CONFIG, um_0117)
+    befunde = pruefung.pruefe(tag, "morgen", CONFIG, archiv=tmp_path,
+                              commit_zeit=_um(tag, 6, 2), jetzt=um_0117)
+    assert tag == date(2026, 12, 1) and befunde == []
