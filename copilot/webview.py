@@ -12,7 +12,7 @@ import yaml
 
 from . import i18n as _i18n
 from . import podcast as _podcast
-from . import startseite
+from . import startseite, auswahl
 from . import qualitaet as _qualitaet
 from . import render as _render
 
@@ -1500,6 +1500,7 @@ def build_dossier(
     assessment_questions: list | None = None,
     profil_state: dict | None = None,
     site_url: str = "https://unurk.github.io/auf-stand/",
+    presse_titel: list | None = None,
 ) -> None:
     """Erzeugt die deutsche Themenübersicht."""
     from . import themen
@@ -1513,7 +1514,8 @@ def build_dossier(
         + _podcast_section(site_url) + _PUSH_SECTION + "</details>"
     )
     page = _render_page("Meine Themen", content, "dossier")
-    (SITE_DIR / "dossier.html").write_text(themen.ausstatten(page), encoding="utf-8")
+    page = auswahl.einbauen(themen.ausstatten(page), presse_titel or [], editor=True)
+    (SITE_DIR / "dossier.html").write_text(page, encoding="utf-8")
 
 
 def _build_nyt_dossier(site_dir: Path, state: dict, topics: list, config: dict) -> None:
@@ -2111,11 +2113,15 @@ def _build_presse_site() -> Path:
     config_path = BASE_DIR / "config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
     all_topics = config.get("topics", []) + state.get("custom_topics", [])
+    presse_titel = state.get("presse_titel", []) + [
+        a for group in state.get("topic_articles", {}).values() for a in group
+    ]
     build_dossier(
         state.get("dossier", {}),
         all_topics,
         state.get("topic_articles", {}),
         assessment_questions=state.get("assessment_questions"),
+        presse_titel=presse_titel,
         profil_state=state.get("profil"),
         site_url=config.get("site_url", "https://unurk.github.io/auf-stand/"),
     )
@@ -2192,7 +2198,8 @@ def _build_presse_site() -> Path:
 
     title = _label(latest_d, latest_edition, "de")
     index_html = _render_page(title, latest_content, "lagebild")
-    index.write_text(startseite.ausstatten(index_html), encoding="utf-8")
+    index_html = auswahl.einbauen(startseite.ausstatten(index_html), presse_titel)
+    index.write_text(index_html, encoding="utf-8")
 
     # Podcast-Feed: bringt die Audio-Ausgabe nach CarPlay, Spotify und Co.
     config_site_url = config.get("site_url", "https://unurk.github.io/auf-stand/")

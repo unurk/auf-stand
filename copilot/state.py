@@ -404,6 +404,12 @@ def save_topic_articles(state: dict, topics: list, articles: list) -> None:
             for a in matched[:3]
         ]
     state["topic_articles"] = result
+    # Breitere Auswahl als die drei Treffer je konfiguriertem Thema.
+    from .auswahl import katalog
+    state["presse_titel"] = katalog(
+        {"title": a.title, "link": a.link, "date": a.published.date().isoformat()}
+        for a in articles if a.published
+    )
 
 
 def add_push_subscription(state: dict, sub: dict) -> None:
