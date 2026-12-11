@@ -1,0 +1,32 @@
+#themen { padding: 22px 16px 8px; overflow-wrap: anywhere; }
+#themen [hidden] { display: none; }
+#themen h1 { margin: 0 0 18px; }
+#themen input { width: 100%; padding: 12px 14px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); border-radius: 12px; font: 400 16px var(--sans); }
+#themen .filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+#themen button, #themen summary, .themen-option summary { cursor: pointer; }
+#themen .filter button, #themen .entfernen { border-radius: 24px; padding: 8px 12px; min-height: 44px;
+  color: var(--accent); background: var(--accent-soft); border: none; font: 600 13px var(--sans); }
+#themen .filter [aria-pressed=true] { background: var(--accent); color: white; }
+#hinzu { margin-left: auto; }
+#themen #hinweis, #themen #speicher { font: 400 13px/1.5 var(--sans); color: var(--muted); }
+#themen .dossier-topic, #eigen { position: relative; margin: 10px 0; padding: 0 16px; }
+#eigen label, #eigen input { display: block; margin: 8px 0; }
+#themen summary, .themen-option summary { padding: 14px 0; color: var(--accent); font: 600 14px/1.4 var(--sans); }
+#themen article > details > summary { list-style: none; padding: 16px 44px 16px 0; }
+#themen article > details > summary::-webkit-details-marker { display:none; }
+.thema-meta { display: block; font: 600 12px/1.5 var(--sans); color: var(--accent); }
+.thema-meta time { display: inline-block; font-weight: 400; color: var(--muted); }
+.thema-titel { display: block; color: var(--text); font: 500 21px/1.16 var(--serif); margin-top: 6px; }
+summary .thema-titel::after { content: ' ＋'; color: var(--accent); font: 600 16px var(--sans); }
+details[open] > summary .thema-titel::after { content: ' −'; }
+#themen .merken { position: absolute; right: 6px; top: 8px; width: 48px; height: 48px;
+  border: none; background: none; font-size: 26px; color: var(--accent); }
+#themen .topic-stand, #themen .verlauf li { font: 400 15px/1.5 var(--sans); color: var(--fg); margin-bottom: 12px; }
+#themen time { font: 500 12px/1.6 var(--sans); color: var(--muted); }
+#themen .topic-stand time, #themen .verlauf time { display:block; }
+#themen .topic-article-title { min-width: 0; }
+#themen .verlauf ol { list-style: none; padding: 0; }
+#themen .as-card-q { padding-bottom: 14px; }
+#themen article:has(.entfernen) { padding: 16px 50px 16px 16px; }
+.themen-option { margin: 0 16px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }

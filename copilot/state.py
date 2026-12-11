@@ -107,6 +107,16 @@ def _strip_markdown(text: str) -> str:
     return text.strip()
 
 
+def _thementreffer(kw: str, text: str) -> bool:
+    # EU in „heute“, KI in „Kinder“ und EZB in längeren Wörtern vermeiden.
+    # Lange Schlagwörter weiterhin auch in Zusammensetzungen finden.
+    import re
+
+    if len(kw) <= 3:
+        return bool(re.search(rf"(?<!\w){re.escape(kw)}(?!\w)", text, re.IGNORECASE))
+    return kw.casefold() in text.casefold()
+
+
 def update_dossier(state: dict, lagebild_md: str, topics: list, datum: str) -> None:
     """Hält die heutige Themen-Entwicklung je Tracker als Verlauf fest.
 
@@ -143,7 +153,7 @@ def update_dossier(state: dict, lagebild_md: str, topics: list, datum: str) -> N
             kw = topic_keyword(topic)
             # Gegen die Originalzeile matchen — das Schlagwort kann im (später
             # entfernten) Label-Präfix „**Miet:**" stehen, nicht im Satzkörper.
-            if kw and kw.lower() in line.lower():
+            if kw and _thementreffer(kw, line):
                 name = topic_name(topic)
                 entries = dossier.setdefault(name, [])
                 entries.append({"date": datum, "summary": clean})
@@ -381,7 +391,7 @@ def save_topic_articles(state: dict, topics: list, articles: list) -> None:
         if not kw:
             continue
         matched = sorted(
-            [a for a in articles if kw in a.title.lower() or kw in (a.teaser or "").lower()],
+            [a for a in articles if _thementreffer(kw, a.title) or _thementreffer(kw, a.teaser or "")],
             key=lambda a: a.published or datetime.min.replace(tzinfo=timezone.utc),
             reverse=True,
         )

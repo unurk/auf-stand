@@ -95,7 +95,7 @@ def cmd_rueckkanal(config: dict) -> int:
         if text.startswith("/themen"):
             from . import synthesize as syn
             parts = text[7:].strip().split()
-            all_topics = config.get("topics", [])
+            all_topics = config.get("topics", []) + current_state.get("custom_topics", [])
             matched = [
                 syn.topic_name(t) for t in all_topics
                 if syn.topic_keyword(t).lower() in [p.lower() for p in parts]
