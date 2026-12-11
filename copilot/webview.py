@@ -272,11 +272,14 @@ _PAGE_TEMPLATE = """\
     /* Fallback: h2 außerhalb story-card (dossier/archiv) */
     h2 { margin: 28px 0 10px; }
     /* ── Accordion (Story-Sektionen) ── */
-    .story-head {
-      display: flex; gap: 12px; align-items: flex-start;
-      cursor: pointer; padding: 0 0 12px;
+    h2.story-head { margin: 0; padding: 0; }
+    .story-head button {
+      display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;
+      width: 100%; padding: 0 0 12px; cursor: pointer;
+      border: 0; background: none; color: inherit; font: inherit;
+      letter-spacing: inherit; text-align: start;
     }
-    .story-head h2 { flex: 1; margin: 0; padding: 0; }
+    .story-head button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
     .story-head .chev {
       flex: none; width: 27px; height: 27px; border-radius: 50%;
       background: var(--surface-tint); color: var(--dim);
@@ -284,10 +287,8 @@ _PAGE_TEMPLATE = """\
       display: flex; align-items: center; justify-content: center;
       line-height: 1; flex-shrink: 0; margin-top: 2px;
     }
-    .story-body { max-height: 0; opacity: 0; overflow: hidden;
-      transition: max-height .3s ease, opacity .2s ease; }
-    .story-card.open .story-body { max-height: 2000px; opacity: 1;
-      transition: max-height .45s ease, opacity .35s ease; }
+    .story-body { display: flow-root; }
+    .story-body[hidden] { display: none; }
     .story-body p { color: var(--fg); }
     /* ── „Was ist neu / Warum es zählt" als WARUM-Mikrozeile (Richtung C) ── */
     .story-body p > strong:first-child {
@@ -649,7 +650,7 @@ __CONTENT__
   })();
   // Accordion: Story-Karten auf-/zuklappbar machen
   (function(){
-    document.querySelectorAll('.story-card').forEach(function(card){
+    document.querySelectorAll('.story-card').forEach(function(card,index){
       var h2=card.querySelector('h2');
       if(!h2) return;
       // "Deine Themen" und andere Sonder-h2 nicht als Accordion behandeln
@@ -669,21 +670,28 @@ __CONTENT__
       // Der Vollständigkeits-Beweis startet eingeklappt: Er ist Beleg, kein Inhalt.
       var zu=h2.classList.contains('pruef-head');
       if(zu) card.classList.add('pruef-card');
-      // Chevron-Button
+      // Native Taste in der Überschrift: Enter und Leertaste lösen click aus.
+      var toggle=document.createElement('button');
+      toggle.type='button';
+      body.id='story-body-'+index;
+      toggle.setAttribute('aria-controls',body.id);
+      var title=document.createElement('span');
+      while(h2.firstChild) title.appendChild(h2.firstChild);
       var chev=document.createElement('span');
-      chev.className='chev'; chev.textContent=zu?'+':'–';
-      // Head-Wrapper
-      var head=document.createElement('div');
-      head.className='story-head';
-      card.insertBefore(head,h2);
-      head.appendChild(h2);
-      head.appendChild(chev);
+      chev.className='chev';
+      chev.setAttribute('aria-hidden','true');
+      toggle.appendChild(title);
+      toggle.appendChild(chev);
+      h2.classList.add('story-head');
+      h2.appendChild(toggle);
       card.appendChild(body);
-      if(!zu) card.classList.add('open');
-      head.addEventListener('click',function(){
-        card.classList.toggle('open');
-        chev.textContent=card.classList.contains('open')?'–':'+';
-      });
+      function setOpen(open){
+        body.hidden=!open;
+        toggle.setAttribute('aria-expanded',String(open));
+        chev.textContent=open?'–':'+';
+      }
+      setOpen(!zu);
+      toggle.addEventListener('click',function(){ setOpen(body.hidden); });
     });
   })();
   // Artikel-Feedback
