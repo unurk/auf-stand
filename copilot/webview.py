@@ -1155,7 +1155,10 @@ def _add_article_feedback(content: str, datum: str, edition: str, lang: str = "d
     # Vorher galt nur ein nacktes <h2> als Ende: Die Knöpfe des letzten Artikels
     # landeten dadurch im zugeklappten Block „Geprüft, nicht aufgenommen".
     return re.sub(
-        r'<h2>(?!Deine Themen|Your Topics).*?(?=<h2[\s>]|<hr>|<p class="geprueft">|\Z)',
+        # Keine Leiste für „Deine Themen" und die Termin-Vorausschau („📅 Diese Woche
+        # noch") — beide sind keine Punkte. 11.12.: Die Vorausschau bekam Leiste
+        # Nr. 3 bei nur 3 Punkten, der Qualitätscheck zählte sie als 4. Punkt (#43).
+        r'<h2>(?!Deine Themen|Your Topics|📅).*?(?=<h2[\s>]|<hr>|<p class="geprueft">|\Z)',
         _insert, content, flags=re.DOTALL,
     )
 
