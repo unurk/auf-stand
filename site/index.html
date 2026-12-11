@@ -198,11 +198,14 @@
     /* Fallback: h2 außerhalb story-card (dossier/archiv) */
     h2 { margin: 28px 0 10px; }
     /* ── Accordion (Story-Sektionen) ── */
-    .story-head {
-      display: flex; gap: 12px; align-items: flex-start;
-      cursor: pointer; padding: 0 0 12px;
+    h2.story-head { margin: 0; padding: 0; }
+    .story-head button {
+      display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;
+      width: 100%; padding: 0 0 12px; cursor: pointer;
+      border: 0; background: none; color: inherit; font: inherit;
+      letter-spacing: inherit; text-align: start;
     }
-    .story-head h2 { flex: 1; margin: 0; padding: 0; }
+    .story-head button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
     .story-head .chev {
       flex: none; width: 27px; height: 27px; border-radius: 50%;
       background: var(--surface-tint); color: var(--dim);
@@ -210,10 +213,8 @@
       display: flex; align-items: center; justify-content: center;
       line-height: 1; flex-shrink: 0; margin-top: 2px;
     }
-    .story-body { max-height: 0; opacity: 0; overflow: hidden;
-      transition: max-height .3s ease, opacity .2s ease; }
-    .story-card.open .story-body { max-height: 2000px; opacity: 1;
-      transition: max-height .45s ease, opacity .35s ease; }
+    .story-body { display: flow-root; }
+    .story-body[hidden] { display: none; }
     .story-body p { color: var(--fg); }
     /* ── „Was ist neu / Warum es zählt" als WARUM-Mikrozeile (Richtung C) ── */
     .story-body p > strong:first-child {
@@ -473,7 +474,23 @@
       border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600;
     }
   </style>
-</head>
+<style>.lagebild-header { padding-bottom: 18px; }
+.lagebild-header .byline { margin: 8px 0 0; padding: 0; border: 0; color: var(--fg); }
+.leitzeile { font: 500 1.2rem/1.3 var(--serif); margin: 10px 0 0; }
+.ausgabe-info, #lesestand { font: 400 14px/1.5 var(--sans); }
+.ausgabe-info { margin-top: 8px; color: var(--muted); }
+.ausgabe-info summary, #lesestand summary { cursor: pointer; padding: 10px 0; }
+.ausgabe-info input { display: block; width: 100%; padding: 10px; font-size: 16px;
+  color: var(--fg); background: var(--surface-tint); border: 1px solid var(--border); border-radius: 8px; }
+#lesestand:not(:empty) { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+#lesestand summary { font-weight: 600; color: var(--accent); }
+#lesestand a { display: block; padding: 10px 0; color: var(--fg); text-decoration: none; }
+#lesestand a:hover { text-decoration: underline; }
+#lesestand small { display: block; color: var(--muted); }
+.story-body .analyse { border-inline-start: 3px solid var(--accent); padding: 10px 14px;
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.story-body .ausblick { color: var(--muted); }
+</style></head>
 <body>
 <div class="app">
 <div class="topbar">
@@ -485,21 +502,18 @@
 </div>
 <div class="scroll-area" id="__sa">
 <div class="wrap">
-<header class="lagebild-header" data-ausgabe="2026-12-11-abend"><p class="kicker">Freitag, 11. Dezember · Abend-Ausgabe</p><h1>Trump: Putin stimmt zwei Waffenruhen zu</h1><p class="byline">Von der „Presse"-Redaktion · ca. 1,5 Min.</p><div class="streak">🔥 31 Tage in Folge geliefert</div>
+<header class="lagebild-header" data-ausgabe="2026-12-11-abend"><p class="kicker">Freitag, 11. Dezember · Abend-Ausgabe</p><h1 id="begrussung">Dein Überblick</h1><p class="byline">2 Meldungen · ca. 90 Sekunden Lesezeit</p><div id="lesestand"></div><details class="ausgabe-info"><summary>Ausgabe &amp; Begrüßung</summary><p>KI-generierte Zusammenfassung auf Basis von „Die Presse“.</p><label hidden id="namensfeld">Vorname auf diesem Gerät <input maxlength="32" autocomplete="off" placeholder="Optional"></label><div class="streak">🔥 31 Tage in Folge geliefert</div>
 
 <div class="timeline"><div class="tl-label">Kuratiert um</div><div class="tl-track"><span class="tl-fill" style="width:100%"></span><span class="tl-node done">06</span><span class="tl-node done">11</span><span class="tl-node done">16</span><span class="tl-node now">20</span></div><p class="tl-caption">Nächste Aktualisierung: <b>morgen 06:00 Uhr</b></p></div>
-</header><div class="highlights"><p><strong>Heute wichtig:</strong></p>
-  <p>Trump: Putin stimmt zwei Waffenruhen zu</p>
-  <p>Tiroler ÖVP-Chef Mattle kündigt Klage gegen Sozialhilfereform an</p>
-  </div><hr>
+</details></header><hr>
   <h2>Trump: Putin stimmt zwei Waffenruhen zu</h2>
-  <p><strong>Was ist neu:</strong> US-Präsident Trump verkündet auf Truth Social, dass Russlands Präsident Putin zwei zeitlich begrenzte Waffenruhen in der Ukraine zugestimmt habe. Diese sind für Ende Dezember und Anfang Jänner geplant. Es handelt sich um die erste konkrete, beidseitig signalisierte Pause in den Kampfhandlungen seit Beginn der von Trump vermittelten Verhandlungen.</p>
-  <p><strong>Warum es zählt:</strong> Wenn die Waffenruhen tatsächlich halten, würde das den Druck auf Europa sinken lassen, weitere Milliardenhilfen für Kiew bereitzustellen. Für Österreich bedeutet ein auch nur vorübergehendes Nachlassen der Kämpfe eine mögliche Entspannung der Energie- und Rohstoffpreise, die die heimische Industrie seit Jahren belasten.</p>
-  <p><strong>Was kommt:</strong> Ob sich die zeitlich begrenzten Pausen zu einem dauerhaften Waffenstillstand ausweiten lassen, entscheidet sich an den implementierenden Verhandlungen in den kommenden Wochen. (International)</p>
+  <p class="meldung"><strong>Was ist neu</strong> US-Präsident Trump verkündet auf Truth Social, dass Russlands Präsident Putin zwei zeitlich begrenzte Waffenruhen in der Ukraine zugestimmt habe. Diese sind für Ende Dezember und Anfang Jänner geplant. Es handelt sich um die erste konkrete, beidseitig signalisierte Pause in den Kampfhandlungen seit Beginn der von Trump vermittelten Verhandlungen.</p>
+  <p class="analyse"><strong>KI-Einordnung</strong> Wenn die Waffenruhen tatsächlich halten, würde das den Druck auf Europa sinken lassen, weitere Milliardenhilfen für Kiew bereitzustellen. Für Österreich bedeutet ein auch nur vorübergehendes Nachlassen der Kämpfe eine mögliche Entspannung der Energie- und Rohstoffpreise, die die heimische Industrie seit Jahren belasten.</p>
+  <p class="ausblick"><strong>Ausblick</strong> Ob sich die zeitlich begrenzten Pausen zu einem dauerhaften Waffenstillstand ausweiten lassen, entscheidet sich an den implementierenden Verhandlungen in den kommenden Wochen. (International)</p>
   <p><a class="source-link" href="https://www.diepresse.com/41543709/trump-putin-stimmt-zwei-zeitlich-begrenzten-waffenruhen-zu">Weiterlesen bei der Presse →</a></p>
 <div class="article-fb" data-key="2026-12-11|abend|0"><button class="fb-btn" data-vote="up">Relevant</button><button class="fb-btn" data-vote="down">Weniger</button><button class="share-btn" data-title="Trump: Putin stimmt zwei Waffenruhen zu" data-karte="2026-12-11-abend-karte.png">↗ Teilen</button></div><h2>Tiroler ÖVP-Chef Mattle kündigt Klage gegen Sozialhilfereform an</h2>
-  <p><strong>Was ist neu:</strong> Tirols Landeshauptmann Anton Mattle (ÖVP) kritisiert den erst am Donnerstag im Nationalrat beschlossenen Sozialhilfe-Komprommiss scharf. Ein über Nacht eingefügter Passus konterkariere den Tiroler Weg bei der Mindestsicherung, so Mattle, der nun rechtliche Schritte gegen das eigene Regierungsbündis prüft.</p>
-  <p><strong>Warum es zählt:</strong> Die offene Rebellion aus dem eigenen Lager zeigt, dass die Reform im Bundesländer-Föderalismus nicht als konsensfähig gilt. Drohen Bundesländer mit Klagen oder Nichtumsetzung, verzögert sich die Entlastung der Kommunen und der Steuerzahler, die auf eine saubere Finanzierung der Mindestsicherung warten.</p>
+  <p class="meldung"><strong>Was ist neu</strong> Tirols Landeshauptmann Anton Mattle (ÖVP) kritisiert den erst am Donnerstag im Nationalrat beschlossenen Sozialhilfe-Komprommiss scharf. Ein über Nacht eingefügter Passus konterkariere den Tiroler Weg bei der Mindestsicherung, so Mattle, der nun rechtliche Schritte gegen das eigene Regierungsbündis prüft.</p>
+  <p class="analyse"><strong>KI-Einordnung</strong> Die offene Rebellion aus dem eigenen Lager zeigt, dass die Reform im Bundesländer-Föderalismus nicht als konsensfähig gilt. Drohen Bundesländer mit Klagen oder Nichtumsetzung, verzögert sich die Entlastung der Kommunen und der Steuerzahler, die auf eine saubere Finanzierung der Mindestsicherung warten.</p>
   <p class="reifegrad"><span class="rg rg-beschlossen">Beschlossen</span></p>
   <p>(Politik)</p>
   <p><a class="source-link" href="https://www.diepresse.com/41543231/oevp-interner-widerstand-gegen-sozialhilfe-reform-anton-mattle-findet-signal-grundfalsch">Weiterlesen bei der Presse →</a></p>
@@ -510,7 +524,7 @@
   
   <div class="done"><span class="done-check">✓</span> Du bist informiert — 31. Tag in Folge — Lesezeit ca. 90 Sekunden. Nächstes Lagebild: morgen 06:00 Uhr.</div>
   <hr>
-<script>window.__AUSGABEN__=[{"id": "2026-12-11-abend", "url": "archiv/2026-12-11-abend.html", "label": "Freitag 11. Dezember · Abend-Ausgabe", "top": "Trump: Putin stimmt zwei Waffenruhen zu"}, {"id": "2026-12-11-nachmittag", "url": "archiv/2026-12-11-nachmittag.html", "label": "Freitag 11. Dezember · Nachmittags-Ausgabe", "top": "Österreich schärft Strafen für Bruch von EU-Sanktionen"}, {"id": "2026-12-11-mittag", "url": "archiv/2026-12-11-mittag.html", "label": "Freitag 11. Dezember · Mittags-Ausgabe", "top": "Familiennachzug schrumpft weiter: Regierung beschließt Quoten für 2026"}, {"id": "2026-12-11-morgen", "url": "archiv/2026-12-11-morgen.html", "label": "Freitag 11. Dezember · Morgen-Ausgabe", "top": "Nationalrat beschließt neue Sozialhilfe trotz heftiger Kritik"}, {"id": "2026-12-10-abend", "url": "archiv/2026-12-10-abend.html", "label": "Donnerstag 10. Dezember · Abend-Ausgabe", "top": "Zinssorgen fressen Erholung auf: US-Börsen stürzen ab"}, {"id": "2026-12-10-nachmittag", "url": "archiv/2026-12-10-nachmittag.html", "label": "Donnerstag 10. Dezember · Nachmittags-Ausgabe", "top": "Wien fehlen 2027 wohl tausende Wohnungen"}, {"id": "2026-12-10-mittag", "url": "archiv/2026-12-10-mittag.html", "label": "Donnerstag 10. Dezember · Mittags-Ausgabe", "top": "Iglo-Tiefkühlspinat kommt künftig aus Norddeutschland"}, {"id": "2026-12-10-morgen", "url": "archiv/2026-12-10-morgen.html", "label": "Donnerstag 10. Dezember · Morgen-Ausgabe", "top": "Nationalrat beschließt längeren Wehrdienst auf neun Monate"}];window.__AKTUELLE_AUSGABE__="2026-12-11-abend";</script>
+<script>window.__AUSGABEN__=[{"id": "2026-12-11-abend", "url": "archiv/2026-12-11-abend.html", "label": "Freitag 11. Dezember · Abend-Ausgabe", "top": "Trump: Putin stimmt zwei Waffenruhen zu", "artikel": [["2026-12-11|abend|0", "Trump: Putin stimmt zwei Waffenruhen zu"], ["2026-12-11|abend|1", "Tiroler ÖVP-Chef Mattle kündigt Klage gegen Sozialhilfereform an"]]}, {"id": "2026-12-11-nachmittag", "url": "archiv/2026-12-11-nachmittag.html", "label": "Freitag 11. Dezember · Nachmittags-Ausgabe", "top": "Österreich schärft Strafen für Bruch von EU-Sanktionen", "artikel": [["2026-12-11|nachmittag|0", "Österreich schärft Strafen für Bruch von EU-Sanktionen"], ["2026-12-11|nachmittag|1", "Nationalrat stoppt Klage-Geschäftsmodell gegen Webseiten-Betreiber"]]}, {"id": "2026-12-11-mittag", "url": "archiv/2026-12-11-mittag.html", "label": "Freitag 11. Dezember · Mittags-Ausgabe", "top": "Familiennachzug schrumpft weiter: Regierung beschließt Quoten für 2026", "artikel": [["2026-12-11|mittag|0", "Familiennachzug schrumpft weiter: Regierung beschließt Quoten für 2026 und 2027 [premium]"], ["2026-12-11|mittag|1", "Börsen brechen ein: ATX folgt US-Abwärtstrend nach unten"], ["2026-12-11|mittag|2", "Nationalrat beschließt 550-Euro-Zuschuss für selbstständige Mütter"]]}, {"id": "2026-12-11-morgen", "url": "archiv/2026-12-11-morgen.html", "label": "Freitag 11. Dezember · Morgen-Ausgabe", "top": "Nationalrat beschließt neue Sozialhilfe trotz heftiger Kritik", "artikel": [["2026-12-11|morgen|0", "Nationalrat beschließt neue Sozialhilfe trotz heftiger Kritik"], ["2026-12-11|morgen|1", "Nationalrat macht Impfungen in Apotheken ab 2027 möglich"], ["2026-12-11|morgen|2", "Finnland sperrt Luftraum über Ostsee nach Drohnen-Abschüssen"]]}, {"id": "2026-12-10-abend", "url": "archiv/2026-12-10-abend.html", "label": "Donnerstag 10. Dezember · Abend-Ausgabe", "top": "Zinssorgen fressen Erholung auf: US-Börsen stürzen ab", "artikel": [["2026-12-10|abend|0", "Zinssorgen fressen Erholung auf: US-Börsen stürzen ab"], ["2026-12-10|abend|1", "Post übernimmt Paket-Plattform Seven Senders"], ["2026-12-10|abend|2", "Wirecard-Prozess: 13 Jahre Haft für Ex-Chef Braun gefordert"]]}, {"id": "2026-12-10-nachmittag", "url": "archiv/2026-12-10-nachmittag.html", "label": "Donnerstag 10. Dezember · Nachmittags-Ausgabe", "top": "Wien fehlen 2027 wohl tausende Wohnungen", "artikel": [["2026-12-10|nachmittag|0", "Wien fehlen 2027 wohl tausende Wohnungen"], ["2026-12-10|nachmittag|1", "EU-Gipfel verkürzt, Sondertreffen erst Ende Jänner"]]}, {"id": "2026-12-10-mittag", "url": "archiv/2026-12-10-mittag.html", "label": "Donnerstag 10. Dezember · Mittags-Ausgabe", "top": "Iglo-Tiefkühlspinat kommt künftig aus Norddeutschland", "artikel": [["2026-12-10|mittag|0", "Iglo-Tiefkühlspinat kommt künftig aus Norddeutschland"], ["2026-12-10|mittag|1", "Russland verstärkt Militärpräsenz in Kaliningrad"]]}, {"id": "2026-12-10-morgen", "url": "archiv/2026-12-10-morgen.html", "label": "Donnerstag 10. Dezember · Morgen-Ausgabe", "top": "Nationalrat beschließt längeren Wehrdienst auf neun Monate", "artikel": [["2026-12-10|morgen|0", "Nationalrat beschließt längeren Wehrdienst auf neun Monate"], ["2026-12-10|morgen|1", "EU einigt sich auf Regelwerk für den digitalen Euro"], ["2026-12-10|morgen|2", "US-Notenbank Fed hebt Leitzins um punkte an"], ["2026-12-10|morgen|3", "Pflegebonus wird mit gesetzlich fixiert"], ["2026-12-10|morgen|4", "Nationalrat beschließt Strompreiskrisen-Mechanismus"]]}];window.__AKTUELLE_AUSGABE__="2026-12-11-abend";</script>
 <script>window.__ZAEHLER__={"base": "https://abacus.jasoncameron.dev", "ns": "auf-stand-lagebild"};</script>
 </div>
 </div>
@@ -601,7 +615,7 @@
   })();
   // Accordion: Story-Karten auf-/zuklappbar machen
   (function(){
-    document.querySelectorAll('.story-card').forEach(function(card){
+    document.querySelectorAll('.story-card').forEach(function(card,index){
       var h2=card.querySelector('h2');
       if(!h2) return;
       // "Deine Themen" und andere Sonder-h2 nicht als Accordion behandeln
@@ -621,21 +635,28 @@
       // Der Vollständigkeits-Beweis startet eingeklappt: Er ist Beleg, kein Inhalt.
       var zu=h2.classList.contains('pruef-head');
       if(zu) card.classList.add('pruef-card');
-      // Chevron-Button
+      // Native Taste in der Überschrift: Enter und Leertaste lösen click aus.
+      var toggle=document.createElement('button');
+      toggle.type='button';
+      body.id='story-body-'+index;
+      toggle.setAttribute('aria-controls',body.id);
+      var title=document.createElement('span');
+      while(h2.firstChild) title.appendChild(h2.firstChild);
       var chev=document.createElement('span');
-      chev.className='chev'; chev.textContent=zu?'+':'–';
-      // Head-Wrapper
-      var head=document.createElement('div');
-      head.className='story-head';
-      card.insertBefore(head,h2);
-      head.appendChild(h2);
-      head.appendChild(chev);
+      chev.className='chev';
+      chev.setAttribute('aria-hidden','true');
+      toggle.appendChild(title);
+      toggle.appendChild(chev);
+      h2.classList.add('story-head');
+      h2.appendChild(toggle);
       card.appendChild(body);
-      if(!zu) card.classList.add('open');
-      head.addEventListener('click',function(){
-        card.classList.toggle('open');
-        chev.textContent=card.classList.contains('open')?'–':'+';
-      });
+      function setOpen(open){
+        body.hidden=!open;
+        toggle.setAttribute('aria-expanded',String(open));
+        chev.textContent=open?'–':'+';
+      }
+      setOpen(!zu);
+      toggle.addEventListener('click',function(){ setOpen(body.hidden); });
     });
   })();
   // Artikel-Feedback
@@ -643,17 +664,24 @@
     var bar=btn.closest('.article-fb');
     var key='afb_'+bar.dataset.key;
     var vote=btn.dataset.vote;
-    var prev=localStorage.getItem(key);
+    var prev=btn.classList.contains('active')?vote:null;
     bar.querySelectorAll('.fb-btn').forEach(function(b){b.classList.remove('active');});
-    if(prev!==vote){localStorage.setItem(key,vote);btn.classList.add('active');
+    if(prev!==vote){
+      try{localStorage.setItem(key,vote);}catch(e){}
+      btn.classList.add('active');
       if(window.__zaehleFeedback) window.__zaehleFeedback(bar.dataset.key);
       if(window.__zaehleVote) window.__zaehleVote(bar.dataset.key,vote);}
-    else{localStorage.removeItem(key);}
+    else{try{localStorage.removeItem(key);}catch(e){}}
+    bar.querySelectorAll('.fb-btn').forEach(function(b){
+      b.setAttribute('aria-pressed',String(b.classList.contains('active')));
+    });
   }
   document.querySelectorAll('.article-fb').forEach(function(bar){
-    var saved=localStorage.getItem('afb_'+bar.dataset.key);
-    if(saved){var b=bar.querySelector('[data-vote="'+saved+'"]');if(b)b.classList.add('active');}
+    var saved=null;
+    try{saved=localStorage.getItem('afb_'+bar.dataset.key);}catch(e){}
     bar.querySelectorAll('.fb-btn').forEach(function(btn){
+      btn.classList.toggle('active',btn.dataset.vote===saved);
+      btn.setAttribute('aria-pressed',String(btn.dataset.vote===saved));
       btn.addEventListener('click',function(){castVote(btn);});
     });
   });
@@ -715,13 +743,21 @@
   (function(){
     var done=document.querySelector('.done');
     var akt=window.__AKTUELLE_AUSGABE__;
+    var presse=document.documentElement.lang==='de';
+    var header=document.querySelector('.lagebild-header[data-ausgabe]');
+    if(presse && header) akt=header.dataset.ausgabe;
     if(!done||!akt) return;
     done.style.cursor='pointer';
     done.setAttribute('title','Als gelesen markieren');
     function merken(){
       try{
-        localStorage.setItem('gelesen_bis',akt);
-        localStorage.setItem('gelesen_'+akt,'1');
+        if(presse){
+          localStorage.setItem('presse:gelesen:'+akt,'1');
+          if(!localStorage.getItem('presse:start')) localStorage.setItem('presse:start',akt);
+        } else {
+          localStorage.setItem('gelesen_bis',akt);
+          localStorage.setItem('gelesen_'+akt,'1');
+        }
         done.classList.add('gelesen');
         var bar=document.querySelector('.nachholen');
         if(bar) bar.remove();
@@ -731,13 +767,14 @@
     // Wer bis zur Abschlusszeile gescrollt hat, hat gelesen.
     if('IntersectionObserver' in window){
       new IntersectionObserver(function(entries,obs){
-        entries.forEach(function(e){ if(e.isIntersecting){ merken(); obs.disconnect(); } });
+        entries.forEach(function(e){ if(e.isIntersecting && e.intersectionRatio>=0.9){ merken(); obs.disconnect(); } });
       },{threshold:0.9}).observe(done);
     }
   })();
   // Nachhol-Leiste: Wer zwei Ausgaben verpasst hat, ist nicht auf Stand — auch
   // wenn die aktuelle Ausgabe nur das jüngste Delta zeigt.
   (function(){
+    if(document.getElementById('lesestand')) return;
     var liste=window.__AUSGABEN__;
     if(!liste||!liste.length) return;
     var wrap=document.querySelector('.wrap');
@@ -769,5 +806,89 @@
   }
 })();
 </script>
-</body>
+<script>// Der Lesestand bleibt auf diesem Gerät. Nur tatsächlich gelesene Ausgaben zählen.
+function rueckblick(liste, gelesen, start) {
+  const index = liste.findIndex(a => gelesen(a.id));
+  const bis = liste.findIndex(a => a.id === start);
+  const ende = bis >= 0 ? bis : (start ? liste.length : Math.max(index, 0));
+  return {
+    letzte: liste[index],
+    offen: liste.slice(1, ende).filter(a => !gelesen(a.id))
+  };
+}
+
+(function () {
+  const liste = window.__AUSGABEN__;
+  const stand = document.getElementById('lesestand');
+  if (!liste || !liste.length || !stand) return;
+  const titel = document.getElementById('begrussung');
+  const feld = document.getElementById('namensfeld');
+  const input = feld.querySelector('input');
+  function begruessen() {
+    const stunde = Number(new Intl.DateTimeFormat('de-AT', {
+      hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Vienna'
+    }).formatToParts(new Date()).find(p => p.type === 'hour').value);
+    const gruss = stunde < 5 || stunde >= 18 ? 'Guten Abend' :
+      stunde < 11 ? 'Guten Morgen' : 'Guten Tag';
+    const name = input.value.trim();
+    titel.textContent = gruss + (name ? ', ' + name : '') + '.';
+  }
+  begruessen();
+  function gruppe(label, links) {
+    if (!links.length) return;
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = label;
+    details.append(summary);
+    for (const [ausgabe, text] of links) {
+      const link = document.createElement('a');
+      link.href = ausgabe.url;
+      const datum = document.createElement('small');
+      datum.textContent = ausgabe.label;
+      link.append(datum, text);
+      details.append(link);
+    }
+    stand.append(details);
+  }
+  function anzeigen() {
+    const get = key => localStorage.getItem(key);
+    const gelesen = id => get('presse:gelesen:' + id) === '1';
+    const {letzte, offen} = rueckblick(liste, gelesen, get('presse:start'));
+    stand.replaceChildren();
+    if (letzte) {
+      stand.append(letzte === liste[0] ? 'Diese Ausgabe hast du schon gelesen.' :
+        'Seit deiner letzten Ausgabe (' + letzte.label + ') ' +
+        (liste.indexOf(letzte) === 1 ? 'ist eine Ausgabe erschienen.' :
+          'sind ' + liste.indexOf(letzte) + ' Ausgaben erschienen.'));
+    }
+    const nachholen = offen.map(a => [
+      a, a.artikel && a.artikel.length ? a.artikel.map(pair => pair[1]).join(' · ') : a.top
+    ]);
+    gruppe(offen.length + (offen.length === 1 ? ' frühere Ausgabe nachholen' :
+      ' frühere Ausgaben nachholen'), nachholen);
+    const relevant = [];
+    for (const a of liste.slice(1)) {
+      for (const [key, title] of a.artikel || []) {
+        if (get('afb_' + key) === 'up') relevant.push([a, title]);
+      }
+    }
+    gruppe('Von dir als relevant markiert (' + relevant.length + ')', relevant);
+  }
+  try {
+    input.value = localStorage.getItem('presse:name') || '';
+    feld.hidden = false;
+    begruessen();
+    input.addEventListener('input', () => {
+      begruessen();
+      try {
+        if (input.value.trim()) localStorage.setItem('presse:name', input.value.trim());
+        else localStorage.removeItem('presse:name');
+      } catch (_) { feld.hidden = true; }
+    });
+    anzeigen();
+    window.addEventListener('pageshow', event => { if (event.persisted) anzeigen(); });
+    window.addEventListener('storage', anzeigen);
+  } catch (_) { feld.hidden = true; }
+})();
+</script></body>
 </html>

@@ -198,11 +198,14 @@
     /* Fallback: h2 außerhalb story-card (dossier/archiv) */
     h2 { margin: 28px 0 10px; }
     /* ── Accordion (Story-Sektionen) ── */
-    .story-head {
-      display: flex; gap: 12px; align-items: flex-start;
-      cursor: pointer; padding: 0 0 12px;
+    h2.story-head { margin: 0; padding: 0; }
+    .story-head button {
+      display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;
+      width: 100%; padding: 0 0 12px; cursor: pointer;
+      border: 0; background: none; color: inherit; font: inherit;
+      letter-spacing: inherit; text-align: start;
     }
-    .story-head h2 { flex: 1; margin: 0; padding: 0; }
+    .story-head button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
     .story-head .chev {
       flex: none; width: 27px; height: 27px; border-radius: 50%;
       background: var(--surface-tint); color: var(--dim);
@@ -210,10 +213,8 @@
       display: flex; align-items: center; justify-content: center;
       line-height: 1; flex-shrink: 0; margin-top: 2px;
     }
-    .story-body { max-height: 0; opacity: 0; overflow: hidden;
-      transition: max-height .3s ease, opacity .2s ease; }
-    .story-card.open .story-body { max-height: 2000px; opacity: 1;
-      transition: max-height .45s ease, opacity .35s ease; }
+    .story-body { display: flow-root; }
+    .story-body[hidden] { display: none; }
     .story-body p { color: var(--fg); }
     /* ── „Was ist neu / Warum es zählt" als WARUM-Mikrozeile (Richtung C) ── */
     .story-body p > strong:first-child {
@@ -473,7 +474,39 @@
       border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600;
     }
   </style>
-</head>
+<style>#themen { padding: 22px 16px 8px; overflow-wrap: anywhere; }
+#themen [hidden] { display: none; }
+#themen h1 { margin: 0 0 18px; }
+#themen input { width: 100%; padding: 12px 14px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); border-radius: 12px; font: 400 16px var(--sans); }
+#themen .filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+#themen button, #themen summary, .themen-option summary { cursor: pointer; }
+#themen .filter button, #themen .entfernen { border-radius: 24px; padding: 8px 12px; min-height: 44px;
+  color: var(--accent); background: var(--accent-soft); border: none; font: 600 13px var(--sans); }
+#themen .filter [aria-pressed=true] { background: var(--accent); color: white; }
+#hinzu { margin-left: auto; }
+#themen #hinweis, #themen #speicher { font: 400 13px/1.5 var(--sans); color: var(--muted); }
+#themen .dossier-topic, #eigen { position: relative; margin: 10px 0; padding: 0 16px; }
+#eigen label, #eigen input { display: block; margin: 8px 0; }
+#themen summary, .themen-option summary { padding: 14px 0; color: var(--accent); font: 600 14px/1.4 var(--sans); }
+#themen article > details > summary { list-style: none; padding: 16px 44px 16px 0; }
+#themen article > details > summary::-webkit-details-marker { display:none; }
+.thema-meta { display: block; font: 600 12px/1.5 var(--sans); color: var(--accent); }
+.thema-meta time { display: inline-block; font-weight: 400; color: var(--muted); }
+.thema-titel { display: block; color: var(--text); font: 500 21px/1.16 var(--serif); margin-top: 6px; }
+summary .thema-titel::after { content: ' ＋'; color: var(--accent); font: 600 16px var(--sans); }
+details[open] > summary .thema-titel::after { content: ' −'; }
+#themen .merken { position: absolute; right: 6px; top: 8px; width: 48px; height: 48px;
+  border: none; background: none; font-size: 26px; color: var(--accent); }
+#themen .topic-stand, #themen .verlauf li { font: 400 15px/1.5 var(--sans); color: var(--fg); margin-bottom: 12px; }
+#themen time { font: 500 12px/1.6 var(--sans); color: var(--muted); }
+#themen .topic-stand time, #themen .verlauf time { display:block; }
+#themen .topic-article-title { min-width: 0; }
+#themen .verlauf ol { list-style: none; padding: 0; }
+#themen .as-card-q { padding-bottom: 14px; }
+#themen article:has(.entfernen) { padding: 16px 50px 16px 16px; }
+.themen-option { margin: 0 16px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+</style></head>
 <body>
 <div class="app">
 <div class="topbar">
@@ -485,203 +518,34 @@
 </div>
 <div class="scroll-area" id="__sa">
 <div class="wrap">
-<h1>Meine Themen</h1>
 
-<div id="as-intro">
-  <p class="as-intro-text">Wähle die Themen aus, über die du regelmäßig informiert werden möchtest. Die Fragen helfen dir einzuschätzen, was für dich relevant ist.</p>
-  <button class="as-btn-primary" onclick="asOpen()">Themen auswählen →</button>
-</div>
-
-<div id="as-cards" style="display:none">
-  <p style="font-size:13px;color:var(--muted);font-family:var(--sans);margin:0 0 16px">
-    Tippe auf ein Thema, um es auszuwählen oder abzuwählen.
-  </p>
-  <div class="as-toggle-card" data-name="US-Zölle und Folgen für die österreichische Exportwirtschaft" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">US-Zölle und Folgen für die österreichische Exportwirtschaft</div><div class="as-card-q">Interessiert dich, ob Trumps Zölle heimische Exporte treffen?</div></div></div>
-<div class="as-toggle-card" data-name="Mietrecht und Wohnkosten in Österreich" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Mietrecht und Wohnkosten in Österreich</div><div class="as-card-q">Betrifft dich die aktuelle Entwicklung der Mietpreise in Österreich?</div></div></div>
-<div class="as-toggle-card" data-name="US-Börsen: S&amp;P 500, Nasdaq, Dow Jones — Kursrichtung und Treiber" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">US-Börsen: S&amp;P 500, Nasdaq, Dow Jones — Kursrichtung und Treiber</div><div class="as-card-q">Verfolgt dich, ob die nächste Börsenblase bei Tech-Aktien platzt?</div></div></div>
-<div class="as-toggle-card" data-name="EZB-Zinsentscheidungen und Folgen für Österreich" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">EZB-Zinsentscheidungen und Folgen für Österreich</div><div class="as-card-q">Betrifft dich die EZB-Zinspolitik bei heimischen Banken?</div></div></div>
-<div class="as-toggle-card" data-name="Energiepreise und Stromkosten in Österreich" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Energiepreise und Stromkosten in Österreich</div><div class="as-card-q">Zwingen dich steigende Strompreise zum Sparen?</div></div></div>
-<div class="as-toggle-card" data-name="Inflation und Kaufkraft in Österreich" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Inflation und Kaufkraft in Österreich</div><div class="as-card-q">Bremst die Inflation deine Kaufkraft beim Einkaufen?</div></div></div>
-<div class="as-toggle-card" data-name="Österreichische Innenpolitik" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Österreichische Innenpolitik</div><div class="as-card-q">Verfolgt dich die neue Sozialhilfe-Reform der Regierung?</div></div></div>
-<div class="as-toggle-card" data-name="EU-Politik und Österreich" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">EU-Politik und Österreich</div><div class="as-card-q">Betrifft dich die schärfere Strafe für EU-Sanktionsbrüche?</div></div></div>
-<div class="as-toggle-card" data-name="Arbeitsmarkt und Beschäftigung" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Arbeitsmarkt und Beschäftigung</div><div class="as-card-q">Interessiert dich, wie hoch Löhne in deinem Bezirk sind?</div></div></div>
-<div class="as-toggle-card" data-name="Klimapolitik und Umwelt Österreich" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Klimapolitik und Umwelt Österreich</div><div class="as-card-q">Betrifft dich das Aus für Verbrenner zugunsten von Biokraftstoffen?</div></div></div>
-<div class="as-toggle-card" data-name="Künstliche Intelligenz und Digitalisierung" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Künstliche Intelligenz und Digitalisierung</div><div class="as-card-q">Verfolgt dich die KI-Entwicklung bei heimischen Firmen?</div></div></div>
-<div class="as-toggle-card" data-name="Ukraine-Krieg und Sicherheitspolitik" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Ukraine-Krieg und Sicherheitspolitik</div><div class="as-card-q">Verfolgt dich die Waffenruhe im Ukraine-Krieg?</div></div></div>
-<div class="as-toggle-card" data-name="Österreichische Unternehmen und Wirtschaft" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Österreichische Unternehmen und Wirtschaft</div><div class="as-card-q">Interessiert dich der Streit um die BAWAG-Bankübernahme?</div></div></div>
-<div class="as-toggle-card" data-name="Migration und Integration in Österreich" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Migration und Integration in Österreich</div><div class="as-card-q">Betrifft dich die neue Quote für den Familiennachzug?</div></div></div>
-<div class="as-toggle-card" data-name="Gesundheitssystem und Medizin Österreich" onclick="asToggle(this)"><div class="as-card-check">✓</div><div><div class="as-card-name">Gesundheitssystem und Medizin Österreich</div><div class="as-card-q">Freust du dich auf Impfungen in Apotheken ab 2027?</div></div></div>
-
-  <div class="as-custom-section">
-    <p style="font-size:14px;font-family:var(--sans);margin:0 0 4px;font-weight:600">Eigenes Thema hinzufügen</p>
-    <p style="font-size:13px;color:var(--muted);font-family:var(--sans);margin:0 0 10px">Trage ein Thema und ein kurzes Erkennungswort ein:</p>
-    <div class="as-custom-inputs">
-      <input id="custom-name" class="as-custom-input" placeholder="Thema (z.B. Pensionsreform)" type="text">
-      <input id="custom-kw" class="as-custom-input" placeholder="Kürzel (z.B. Pension)" type="text">
+<section id="themen">
+  <h1>Meine Themen</h1>
+  <div id="werkzeuge" hidden>
+    <input id="suche" type="search" aria-label="Themen und Artikel durchsuchen" placeholder="Thema oder Artikel suchen">
+    <div class="filter">
+      <button id="alle" aria-pressed="true">Alle</button>
+      <button id="meine" aria-pressed="false">Favoriten</button>
+      <button id="hinzu" aria-expanded="false" aria-controls="eigen">+ Thema</button>
     </div>
-    <button class="as-add-btn" onclick="asAddCustom()">+ Hinzufügen</button>
+    <form id="eigen" hidden>
+      <label>Eigenes Thema<input name="titel" required maxlength="90" placeholder="Pensionsreform"></label>
+      <label>Schlagwort<input name="wort" required maxlength="32" placeholder="Pension"></label>
+      <button class="as-btn-primary">Hinzufügen</button>
+      <p role="alert" id="fehler"></p>
+    </form>
+    <p id="hinweis" role="status"></p>
+    <p id="speicher" hidden>Deine Auswahl gilt nur, solange diese Seite geöffnet ist.</p>
+    <details id="sync" hidden><summary>Auswahl an Telegram übertragen</summary>
+      <p>Die Sterne gelten auf diesem Gerät. Sende die Befehle einzeln an deinen Bot, um auch das Lagebild anzupassen.</p>
+      <pre class="as-cmd-box" id="as-cmd-text"></pre>
+      <button id="kopieren" class="tg-copy-btn">Kopieren</button>
+    </details>
   </div>
-
-  <div class="as-confirm-row">
-    <span id="as-count" style="font-size:13px;color:var(--muted);font-family:var(--sans)">0 ausgewählt</span>
-    <button class="as-btn-primary" onclick="asConfirm()">Speichern</button>
+  <div id="topic-list"><article class="dossier-topic" data-topic-name="US-Börsen: S&amp;P 500, Nasdaq, Dow Jones — Kursrichtung und Treiber" data-kw="Börse"><details><summary><span class="thema-meta">#Börse · 2 Artikel <time datetime="2026-12-11">11.12.2026</time></span><span class="thema-titel">US-Börsen: S&amp;P 500, Nasdaq, Dow Jones — Kursrichtung und Treiber</span></summary><p class="topic-stand">Nvidia-Chef Jensen Huang bekommt 1-Dollar-Grundgehalt — Reaktion auf regulatorische und politische Druck im KI-Sektor.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41537466/platzt-nun-die-naechste-boersenblase" target="_blank" rel="noopener"><span class="topic-article-title">Platzt nun die nächste Börsenblase? [premium]</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen" target="_blank" rel="noopener"><span class="topic-article-title">Energiepreise setzen Österreichs Haushalten zu: Drei Viertel müssen Ausgaben kürzen</span><time datetime="2026-12-11">11.12.2026</time></a></li></ul><p class="as-card-q">Verfolgt dich, ob die nächste Börsenblase bei Tech-Aktien platzt?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Energiepreise und Stromkosten in Österreich" data-kw="Energie"><details><summary><span class="thema-meta">#Energie · 2 Artikel <time datetime="2026-12-11">11.12.2026</time></span><span class="thema-titel">Energiepreise und Stromkosten in Österreich</span></summary><p class="topic-stand">Chinas Clinch mit Russland beschert China einen massiven Energiepreis-Vorteil, der Europas Wettbewerbsnachteil weiter vergrößert.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen" target="_blank" rel="noopener"><span class="topic-article-title">Energiepreise setzen Österreichs Haushalten zu: Drei Viertel müssen Ausgaben kürzen</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41533700/verpatzte-energiewende-warum-die-strompreise-durch-die-decke-schiessen" target="_blank" rel="noopener"><span class="topic-article-title">Verpatzte Energiewende: Warum die Strompreise durch die Decke schießen [premium]</span><time datetime="2026-12-11">11.12.2026</time></a></li></ul><p class="as-card-q">Zwingen dich steigende Strompreise zum Sparen?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="EU-Politik und Österreich" data-kw="EU"><details><summary><span class="thema-meta">#EU · 3 Artikel <time datetime="2026-12-11">11.12.2026</time></span><span class="thema-titel">EU-Politik und Österreich</span></summary><p class="topic-stand">Einigung auf Regelwerk für digitalen Euro bringt konkrete Vorbereitung des Zahlungsverkehrs ab 2029.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41543531/lars-klingbeil-kandidiert-nicht-mehr-als-spd-chef" target="_blank" rel="noopener"><span class="topic-article-title">Lars Klingbeil kandidiert nicht mehr als SPD-Chef</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41543059/20-menschen-sterben-bei-russischem-angriff-auf-einen-stadtbus-in-der-ukraine" target="_blank" rel="noopener"><span class="topic-article-title">20 Menschen sterben bei russischem Angriff auf einen Stadtbus in der Ukraine</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41542983/wiederkehr-kuendigt-neuen-ahs-zweig-fuer-hochbegabte-an" target="_blank" rel="noopener"><span class="topic-article-title">Wiederkehr kündigt neuen AHS-Zweig für Hochbegabte an [premium]</span><time datetime="2026-12-11">11.12.2026</time></a></li></ul><p class="as-card-q">Betrifft dich die schärfere Strafe für EU-Sanktionsbrüche?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Klimapolitik und Umwelt Österreich" data-kw="Klima"><details><summary><span class="thema-meta">#Klima · 2 Artikel <time datetime="2026-12-11">11.12.2026</time></span><span class="thema-titel">Klimapolitik und Umwelt Österreich</span></summary><p class="topic-stand">Ein grazischer Forschungsbetrieb entwickelt den dünnsten E-Auto-Charger der Welt (fünf Zentimeter), der Ladesäulen zu Haushaltsstromspeichern macht.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41513359/der-klimawandel-stoert-auch-diesen-kreislauf" target="_blank" rel="noopener"><span class="topic-article-title">Der Klimawandel stört auch diesen Kreislauf [premium]</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen" target="_blank" rel="noopener"><span class="topic-article-title">Energiepreise setzen Österreichs Haushalten zu: Drei Viertel müssen Ausgaben kürzen</span><time datetime="2026-12-11">11.12.2026</time></a></li></ul><p class="as-card-q">Betrifft dich das Aus für Verbrenner zugunsten von Biokraftstoffen?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Künstliche Intelligenz und Digitalisierung" data-kw="KI"><details><summary><span class="thema-meta">#KI · 3 Artikel <time datetime="2026-12-11">11.12.2026</time></span><span class="thema-titel">Künstliche Intelligenz und Digitalisierung</span></summary><p class="topic-stand">Seit deinem letzten Stand liefert Nvidia nach dem Abgang von Jensen Huang bessere Quartalszahlen als erwartet — der KI-Boom hält an. Ex-Chef Huang wäre bereit zur Rückkehr. (Wirtschaft)</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41542838/bericht-ukrainischer-general-bei-autoexplosion-in-kiew-getoetet" target="_blank" rel="noopener"><span class="topic-article-title">Bericht: Ukrainischer General bei Autoexplosion in Kiew getötet</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41540315/deutschland-im-rueckspiegel-die-fpoe-auf-der-ueberholspur" target="_blank" rel="noopener"><span class="topic-article-title">Deutschland im Rückspiegel: Die FPÖ auf der Überholspur [premium]</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41517260/biker-fuhr-130-statt-50-km-h-strafe-gekippt" target="_blank" rel="noopener"><span class="topic-article-title">Biker fuhr 130 statt 50 km/h: Strafe gekippt [premium]</span><time datetime="2026-12-10">10.12.2026</time></a></li></ul><p class="as-card-q">Verfolgt dich die KI-Entwicklung bei heimischen Firmen?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Ukraine-Krieg und Sicherheitspolitik" data-kw="Ukraine"><details><summary><span class="thema-meta">#Ukraine · 3 Artikel <time datetime="2026-12-11">11.12.2026</time></span><span class="thema-titel">Ukraine-Krieg und Sicherheitspolitik</span></summary><p class="topic-stand">Russland droht nach Ausweisung von vier Diplomaten mit „unweigerlich schmerzhafter&quot; Vergeltung.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41543709/trump-putin-stimmt-zwei-zeitlich-begrenzten-waffenruhen-zu" target="_blank" rel="noopener"><span class="topic-article-title">Trump: Putin stimmt zwei zeitlich begrenzten Waffenruhen zu</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41543059/20-menschen-sterben-bei-russischem-angriff-auf-einen-stadtbus-in-der-ukraine" target="_blank" rel="noopener"><span class="topic-article-title">20 Menschen sterben bei russischem Angriff auf einen Stadtbus in der Ukraine</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41542838/bericht-ukrainischer-general-bei-autoexplosion-in-kiew-getoetet" target="_blank" rel="noopener"><span class="topic-article-title">Bericht: Ukrainischer General bei Autoexplosion in Kiew getötet</span><time datetime="2026-12-11">11.12.2026</time></a></li></ul><p class="as-card-q">Verfolgt dich die Waffenruhe im Ukraine-Krieg?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Österreichische Unternehmen und Wirtschaft" data-kw="Wirtschaft"><details><summary><span class="thema-meta">#Wirtschaft · 2 Artikel <time datetime="2026-12-11">11.12.2026</time></span><span class="thema-titel">Österreichische Unternehmen und Wirtschaft</span></summary><p class="topic-stand">US-Zölle und Folgen für die österreichische Exportwirtschaft: Die Schließung des Ardo-Tiefkühlwerks im Marchfeld macht unterdrückten Standort- und Kostendruck landesweit sichtbar. (Wirtschaft)</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41542856/verstoesse-gegen-eu-sanktionen-werden-in-oesterreich-kuenftig-schaerfer-bestraft" target="_blank" rel="noopener"><span class="topic-article-title">Verstöße gegen EU-Sanktionen werden in Österreich künftig schärfer bestraft</span><time datetime="2026-12-11">11.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41541247/hattmannsdorfer-zu-verbrennerverbot-ausnahmen-fuer-biokraftstoffe" target="_blank" rel="noopener"><span class="topic-article-title">Hattmannsdorfer zu Verbrennerverbot: „Ausnahmen für Biokraftstoffe“ [premium]</span><time datetime="2026-12-11">11.12.2026</time></a></li></ul><p class="as-card-q">Interessiert dich der Streit um die BAWAG-Bankübernahme?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Mietrecht und Wohnkosten in Österreich" data-kw="Miet"><details><summary><span class="thema-meta">#Miet · 3 Artikel <time datetime="2026-12-10">10.12.2026</time></span><span class="thema-titel">Mietrecht und Wohnkosten in Österreich</span></summary><p class="topic-stand">Wien zieht die Schraube bei Airbnb mit Beschränkung auf eine Wohnung und neuem Register weiter an — ein direkter Eingriff in lokale Nutzungsrechte.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41522048/umstieg-auf-fernwaerme-duerfen-mieter-dabei-mitreden" target="_blank" rel="noopener"><span class="topic-article-title">Umstieg auf Fernwärme: Dürfen Mieter dabei mitreden? [premium]</span><time datetime="2026-12-10">10.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41521680/mieten-in-oesterreich-stiegen-um-fuenf-prozent" target="_blank" rel="noopener"><span class="topic-article-title">Mieten in Österreich stiegen um fünf Prozent</span><time datetime="2026-12-04">04.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41156857/wohnung-mieten-oder-kaufen-der-presse-rechner-zeigt-was-sich-fuer-sie-mehr-lohnt" target="_blank" rel="noopener"><span class="topic-article-title">Wohnung mieten oder kaufen? Der „Presse“-Rechner zeigt, was sich für Sie mehr lohnt [premium]</span><time datetime="2026-11-25">25.11.2026</time></a></li></ul><p class="as-card-q">Betrifft dich die aktuelle Entwicklung der Mietpreise in Österreich?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Gesundheitssystem und Medizin Österreich" data-kw="Gesundheit"><details><summary><span class="thema-meta">#Gesundheit · 2 Artikel <time datetime="2026-12-10">10.12.2026</time></span><span class="thema-titel">Gesundheitssystem und Medizin Österreich</span></summary><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41537797/christian-stocker-gibt-in-der-zib-2-fast-den-buddha" target="_blank" rel="noopener"><span class="topic-article-title">Christian Stocker gibt in der „ZiB 2“ (fast) den Buddha [premium]</span><time datetime="2026-12-10">10.12.2026</time></a></li><li class="topic-article"><a href="https://www.diepresse.com/41416171/ist-fencheltee-gesundheitsschaedlich" target="_blank" rel="noopener"><span class="topic-article-title">Ist Fencheltee gesundheitsschädlich? [premium]</span><time datetime="2026-11-03">03.11.2026</time></a></li></ul><p class="as-card-q">Freust du dich auf Impfungen in Apotheken ab 2027?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="US-Zölle und Folgen für die österreichische Exportwirtschaft" data-kw="Zoll"><details><summary><span class="thema-meta">#Zoll · Verlauf </span><span class="thema-titel">US-Zölle und Folgen für die österreichische Exportwirtschaft</span></summary><p class="topic-stand">Seit deinem letzten Stand bereiten die USA eine neue Zollrunde gegen 16 Handelspartner inklusive der EU vor. Die Vorwürfe drehen sich um industrielle Überkapazitäten.</p><p class="as-card-q">Interessiert dich, ob Trumps Zölle heimische Exporte treffen?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="EZB-Zinsentscheidungen und Folgen für Österreich" data-kw="EZB"><details><summary><span class="thema-meta">#EZB · Verlauf </span><span class="thema-titel">EZB-Zinsentscheidungen und Folgen für Österreich</span></summary><p class="topic-stand">Fed hebt Leitzins um 0,25 Prozentpunkte an — veränderte US-Zinslage wirkt auf Eurowirtschaft und Österreichs Kreditzinsen.</p><p class="as-card-q">Betrifft dich die EZB-Zinspolitik bei heimischen Banken?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Inflation und Kaufkraft in Österreich" data-kw="Inflation"><details><summary><span class="thema-meta">#Inflation · Noch keine Beiträge </span><span class="thema-titel">Inflation und Kaufkraft in Österreich</span></summary><p class="as-card-q">Bremst die Inflation deine Kaufkraft beim Einkaufen?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Österreichische Innenpolitik" data-kw="Koalition"><details><summary><span class="thema-meta">#Koalition · Noch keine Beiträge </span><span class="thema-titel">Österreichische Innenpolitik</span></summary><p class="as-card-q">Verfolgt dich die neue Sozialhilfe-Reform der Regierung?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Arbeitsmarkt und Beschäftigung" data-kw="Arbeitsmarkt"><details><summary><span class="thema-meta">#Arbeitsmarkt · Verlauf </span><span class="thema-titel">Arbeitsmarkt und Beschäftigung</span></summary><p class="topic-stand">Loxone sicherte durch die Übernahme von Betten Reiter die Jobs der 385 Beschäftigten vorerst.</p><p class="as-card-q">Interessiert dich, wie hoch Löhne in deinem Bezirk sind?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article><article class="dossier-topic" data-topic-name="Migration und Integration in Österreich" data-kw="Migration"><details><summary><span class="thema-meta">#Migration · Noch keine Beiträge </span><span class="thema-titel">Migration und Integration in Österreich</span></summary><p class="as-card-q">Betrifft dich die neue Quote für den Familiennachzug?</p></details><button type="button" class="merken" aria-pressed="false" hidden>☆</button></article>
   </div>
-</div>
-
-<div id="as-sync" style="display:none">
-  <p style="font-size:14px;font-family:var(--sans);margin:0 0 8px;font-weight:600">Telegram-Bot synchronisieren</p>
-  <p style="font-size:13px;color:var(--muted);font-family:var(--sans);margin:0 0 6px">Sende diese Befehle an deinen Bot, damit auch die täglichen Lagebilder angepasst werden:</p>
-  <div class="as-cmd-box" id="as-cmd-text"></div>
-  <button class="tg-copy-btn" onclick="asCopyCmd()">Kopieren</button>
-  <div style="margin-top:20px">
-    <button class="as-btn-primary" onclick="asDone()">Fertig →</button>
-  </div>
-</div>
-
-<div id="topic-list" style="display:none">
-<div class="dossier-topic" data-topic-name="US-Zölle und Folgen für die österreichische Exportwirtschaft"><h2>US-Zölle und Folgen für die österreichische Exportwirtschaft<span class="schlagwort-badge">#Zoll</span></h2><p class="topic-stand">Stand: Seit deinem letzten Stand bereiten die USA eine neue Zollrunde gegen 16 Handelspartner inklusive der EU vor. Die Vorwürfe drehen sich um industrielle Überkapazitäten.</p><p class="dossier-empty">Keine aktuellen Artikel zu diesem Thema.</p></div>
-<div class="dossier-topic" data-topic-name="Mietrecht und Wohnkosten in Österreich"><h2>Mietrecht und Wohnkosten in Österreich<span class="schlagwort-badge">#Miet</span></h2><p class="topic-stand">Stand: Wien zieht die Schraube bei Airbnb mit Beschränkung auf eine Wohnung und neuem Register weiter an — ein direkter Eingriff in lokale Nutzungsrechte.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41522048/umstieg-auf-fernwaerme-duerfen-mieter-dabei-mitreden" target="_blank" rel="noopener"><span class="topic-article-title">Umstieg auf Fernwärme: Dürfen Mieter dabei mitreden? [premium]</span><span class="topic-article-date">10.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41521680/mieten-in-oesterreich-stiegen-um-fuenf-prozent" target="_blank" rel="noopener"><span class="topic-article-title">Mieten in Österreich stiegen um fünf Prozent</span><span class="topic-article-date">04.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41156857/wohnung-mieten-oder-kaufen-der-presse-rechner-zeigt-was-sich-fuer-sie-mehr-lohnt" target="_blank" rel="noopener"><span class="topic-article-title">Wohnung mieten oder kaufen? Der „Presse“-Rechner zeigt, was sich für Sie mehr lohnt [premium]</span><span class="topic-article-date">25.11</span></a></li></ul></div>
-<div class="dossier-topic" data-topic-name="US-Börsen: S&amp;P 500, Nasdaq, Dow Jones — Kursrichtung und Treiber"><h2>US-Börsen: S&amp;P 500, Nasdaq, Dow Jones — Kursrichtung und Treiber<span class="schlagwort-badge">#Börse</span></h2><p class="topic-stand">Stand: Nvidia-Chef Jensen Huang bekommt 1-Dollar-Grundgehalt — Reaktion auf regulatorische und politische Druck im KI-Sektor.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41537466/platzt-nun-die-naechste-boersenblase" target="_blank" rel="noopener"><span class="topic-article-title">Platzt nun die nächste Börsenblase? [premium]</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen" target="_blank" rel="noopener"><span class="topic-article-title">Energiepreise setzen Österreichs Haushalten zu: Drei Viertel müssen Ausgaben kürzen</span><span class="topic-article-date">11.12</span></a></li></ul></div>
-<div class="dossier-topic" data-topic-name="EZB-Zinsentscheidungen und Folgen für Österreich"><h2>EZB-Zinsentscheidungen und Folgen für Österreich<span class="schlagwort-badge">#EZB</span></h2><p class="topic-stand">Stand: Fed hebt Leitzins um 0,25 Prozentpunkte an — veränderte US-Zinslage wirkt auf Eurowirtschaft und Österreichs Kreditzinsen.</p><p class="dossier-empty">Keine aktuellen Artikel zu diesem Thema.</p></div>
-<div class="dossier-topic" data-topic-name="Energiepreise und Stromkosten in Österreich"><h2>Energiepreise und Stromkosten in Österreich<span class="schlagwort-badge">#Energie</span></h2><p class="topic-stand">Stand: Chinas Clinch mit Russland beschert China einen massiven Energiepreis-Vorteil, der Europas Wettbewerbsnachteil weiter vergrößert.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen" target="_blank" rel="noopener"><span class="topic-article-title">Energiepreise setzen Österreichs Haushalten zu: Drei Viertel müssen Ausgaben kürzen</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41533700/verpatzte-energiewende-warum-die-strompreise-durch-die-decke-schiessen" target="_blank" rel="noopener"><span class="topic-article-title">Verpatzte Energiewende: Warum die Strompreise durch die Decke schießen [premium]</span><span class="topic-article-date">11.12</span></a></li></ul></div>
-<div class="dossier-topic" data-topic-name="Inflation und Kaufkraft in Österreich"><h2>Inflation und Kaufkraft in Österreich<span class="schlagwort-badge">#Inflation</span></h2><p class="dossier-empty">Keine aktuellen Artikel zu diesem Thema.</p></div>
-<div class="dossier-topic" data-topic-name="Österreichische Innenpolitik"><h2>Österreichische Innenpolitik<span class="schlagwort-badge">#Koalition</span></h2><p class="dossier-empty">Keine aktuellen Artikel zu diesem Thema.</p></div>
-<div class="dossier-topic" data-topic-name="EU-Politik und Österreich"><h2>EU-Politik und Österreich<span class="schlagwort-badge">#EU</span></h2><p class="topic-stand">Stand: Einigung auf Regelwerk für digitalen Euro bringt konkrete Vorbereitung des Zahlungsverkehrs ab 2029.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41543531/lars-klingbeil-kandidiert-nicht-mehr-als-spd-chef" target="_blank" rel="noopener"><span class="topic-article-title">Lars Klingbeil kandidiert nicht mehr als SPD-Chef</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41543059/20-menschen-sterben-bei-russischem-angriff-auf-einen-stadtbus-in-der-ukraine" target="_blank" rel="noopener"><span class="topic-article-title">20 Menschen sterben bei russischem Angriff auf einen Stadtbus in der Ukraine</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41542983/wiederkehr-kuendigt-neuen-ahs-zweig-fuer-hochbegabte-an" target="_blank" rel="noopener"><span class="topic-article-title">Wiederkehr kündigt neuen AHS-Zweig für Hochbegabte an [premium]</span><span class="topic-article-date">11.12</span></a></li></ul></div>
-<div class="dossier-topic" data-topic-name="Arbeitsmarkt und Beschäftigung"><h2>Arbeitsmarkt und Beschäftigung<span class="schlagwort-badge">#Arbeitsmarkt</span></h2><p class="topic-stand">Stand: Loxone sicherte durch die Übernahme von Betten Reiter die Jobs der 385 Beschäftigten vorerst.</p><p class="dossier-empty">Keine aktuellen Artikel zu diesem Thema.</p></div>
-<div class="dossier-topic" data-topic-name="Klimapolitik und Umwelt Österreich"><h2>Klimapolitik und Umwelt Österreich<span class="schlagwort-badge">#Klima</span></h2><p class="topic-stand">Stand: Ein grazischer Forschungsbetrieb entwickelt den dünnsten E-Auto-Charger der Welt (fünf Zentimeter), der Ladesäulen zu Haushaltsstromspeichern macht.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41513359/der-klimawandel-stoert-auch-diesen-kreislauf" target="_blank" rel="noopener"><span class="topic-article-title">Der Klimawandel stört auch diesen Kreislauf [premium]</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen" target="_blank" rel="noopener"><span class="topic-article-title">Energiepreise setzen Österreichs Haushalten zu: Drei Viertel müssen Ausgaben kürzen</span><span class="topic-article-date">11.12</span></a></li></ul></div>
-<div class="dossier-topic" data-topic-name="Künstliche Intelligenz und Digitalisierung"><h2>Künstliche Intelligenz und Digitalisierung<span class="schlagwort-badge">#KI</span></h2><p class="topic-stand">Stand: Seit deinem letzten Stand liefert Nvidia nach dem Abgang von Jensen Huang bessere Quartalszahlen als erwartet — der KI-Boom hält an. Ex-Chef Huang wäre bereit zur Rückkehr. (Wirtschaft)</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41542838/bericht-ukrainischer-general-bei-autoexplosion-in-kiew-getoetet" target="_blank" rel="noopener"><span class="topic-article-title">Bericht: Ukrainischer General bei Autoexplosion in Kiew getötet</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41540315/deutschland-im-rueckspiegel-die-fpoe-auf-der-ueberholspur" target="_blank" rel="noopener"><span class="topic-article-title">Deutschland im Rückspiegel: Die FPÖ auf der Überholspur [premium]</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41517260/biker-fuhr-130-statt-50-km-h-strafe-gekippt" target="_blank" rel="noopener"><span class="topic-article-title">Biker fuhr 130 statt 50 km/h: Strafe gekippt [premium]</span><span class="topic-article-date">10.12</span></a></li></ul></div>
-<div class="dossier-topic" data-topic-name="Ukraine-Krieg und Sicherheitspolitik"><h2>Ukraine-Krieg und Sicherheitspolitik<span class="schlagwort-badge">#Ukraine</span></h2><p class="topic-stand">Stand: Russland droht nach Ausweisung von vier Diplomaten mit „unweigerlich schmerzhafter" Vergeltung.</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41543709/trump-putin-stimmt-zwei-zeitlich-begrenzten-waffenruhen-zu" target="_blank" rel="noopener"><span class="topic-article-title">Trump: Putin stimmt zwei zeitlich begrenzten Waffenruhen zu</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41543059/20-menschen-sterben-bei-russischem-angriff-auf-einen-stadtbus-in-der-ukraine" target="_blank" rel="noopener"><span class="topic-article-title">20 Menschen sterben bei russischem Angriff auf einen Stadtbus in der Ukraine</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41542838/bericht-ukrainischer-general-bei-autoexplosion-in-kiew-getoetet" target="_blank" rel="noopener"><span class="topic-article-title">Bericht: Ukrainischer General bei Autoexplosion in Kiew getötet</span><span class="topic-article-date">11.12</span></a></li></ul></div>
-<div class="dossier-topic" data-topic-name="Österreichische Unternehmen und Wirtschaft"><h2>Österreichische Unternehmen und Wirtschaft<span class="schlagwort-badge">#Wirtschaft</span></h2><p class="topic-stand">Stand: US-Zölle und Folgen für die österreichische Exportwirtschaft: Die Schließung des Ardo-Tiefkühlwerks im Marchfeld macht unterdrückten Standort- und Kostendruck landesweit sichtbar. (Wirtschaft)</p><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41542856/verstoesse-gegen-eu-sanktionen-werden-in-oesterreich-kuenftig-schaerfer-bestraft" target="_blank" rel="noopener"><span class="topic-article-title">Verstöße gegen EU-Sanktionen werden in Österreich künftig schärfer bestraft</span><span class="topic-article-date">11.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41541247/hattmannsdorfer-zu-verbrennerverbot-ausnahmen-fuer-biokraftstoffe" target="_blank" rel="noopener"><span class="topic-article-title">Hattmannsdorfer zu Verbrennerverbot: „Ausnahmen für Biokraftstoffe“ [premium]</span><span class="topic-article-date">11.12</span></a></li></ul></div>
-<div class="dossier-topic" data-topic-name="Migration und Integration in Österreich"><h2>Migration und Integration in Österreich<span class="schlagwort-badge">#Migration</span></h2><p class="dossier-empty">Keine aktuellen Artikel zu diesem Thema.</p></div>
-<div class="dossier-topic" data-topic-name="Gesundheitssystem und Medizin Österreich"><h2>Gesundheitssystem und Medizin Österreich<span class="schlagwort-badge">#Gesundheit</span></h2><ul class="topic-articles"><li class="topic-article"><a href="https://www.diepresse.com/41537797/christian-stocker-gibt-in-der-zib-2-fast-den-buddha" target="_blank" rel="noopener"><span class="topic-article-title">Christian Stocker gibt in der „ZiB 2“ (fast) den Buddha [premium]</span><span class="topic-article-date">10.12</span></a></li>
-<li class="topic-article"><a href="https://www.diepresse.com/41416171/ist-fencheltee-gesundheitsschaedlich" target="_blank" rel="noopener"><span class="topic-article-title">Ist Fencheltee gesundheitsschädlich? [premium]</span><span class="topic-article-date">03.11</span></a></li></ul></div>
-  <button class="reset-link" onclick="asReset()">Themen-Auswahl bearbeiten</button>
-</div>
-
-<script>
-(function(){
-var TOPICS=[{"name": "US-Zölle und Folgen für die österreichische Exportwirtschaft", "kw": "Zoll", "q": "Interessiert dich, ob Trumps Zölle heimische Exporte treffen?"}, {"name": "Mietrecht und Wohnkosten in Österreich", "kw": "Miet", "q": "Betrifft dich die aktuelle Entwicklung der Mietpreise in Österreich?"}, {"name": "US-Börsen: S&P 500, Nasdaq, Dow Jones — Kursrichtung und Treiber", "kw": "Börse", "q": "Verfolgt dich, ob die nächste Börsenblase bei Tech-Aktien platzt?"}, {"name": "EZB-Zinsentscheidungen und Folgen für Österreich", "kw": "EZB", "q": "Betrifft dich die EZB-Zinspolitik bei heimischen Banken?"}, {"name": "Energiepreise und Stromkosten in Österreich", "kw": "Energie", "q": "Zwingen dich steigende Strompreise zum Sparen?"}, {"name": "Inflation und Kaufkraft in Österreich", "kw": "Inflation", "q": "Bremst die Inflation deine Kaufkraft beim Einkaufen?"}, {"name": "Österreichische Innenpolitik", "kw": "Koalition", "q": "Verfolgt dich die neue Sozialhilfe-Reform der Regierung?"}, {"name": "EU-Politik und Österreich", "kw": "EU", "q": "Betrifft dich die schärfere Strafe für EU-Sanktionsbrüche?"}, {"name": "Arbeitsmarkt und Beschäftigung", "kw": "Arbeitsmarkt", "q": "Interessiert dich, wie hoch Löhne in deinem Bezirk sind?"}, {"name": "Klimapolitik und Umwelt Österreich", "kw": "Klima", "q": "Betrifft dich das Aus für Verbrenner zugunsten von Biokraftstoffen?"}, {"name": "Künstliche Intelligenz und Digitalisierung", "kw": "KI", "q": "Verfolgt dich die KI-Entwicklung bei heimischen Firmen?"}, {"name": "Ukraine-Krieg und Sicherheitspolitik", "kw": "Ukraine", "q": "Verfolgt dich die Waffenruhe im Ukraine-Krieg?"}, {"name": "Österreichische Unternehmen und Wirtschaft", "kw": "Wirtschaft", "q": "Interessiert dich der Streit um die BAWAG-Bankübernahme?"}, {"name": "Migration und Integration in Österreich", "kw": "Migration", "q": "Betrifft dich die neue Quote für den Familiennachzug?"}, {"name": "Gesundheitssystem und Medizin Österreich", "kw": "Gesundheit", "q": "Freust du dich auf Impfungen in Apotheken ab 2027?"}];
-var PREF_KEY='copilot_prefs';
-var CUSTOM_KEY='copilot_custom';
-var OLD_PREF_KEY='auf_stand_prefs';
-var OLD_CUSTOM_KEY='auf_stand_custom';
-if(!localStorage.getItem(PREF_KEY) && localStorage.getItem(OLD_PREF_KEY)){
-  localStorage.setItem(PREF_KEY, localStorage.getItem(OLD_PREF_KEY));
-}
-if(!localStorage.getItem(CUSTOM_KEY) && localStorage.getItem(OLD_CUSTOM_KEY)){
-  localStorage.setItem(CUSTOM_KEY, localStorage.getItem(OLD_CUSTOM_KEY));
-}
-var selected=new Set();
-var customTopics=[];
-
-function show(id){['as-intro','as-cards','as-sync','topic-list'].forEach(function(i){
-  document.getElementById(i).style.display=i===id?'':'none';
-});}
-
-function filterTopics(prefs){
-  document.getElementById('topic-list').querySelectorAll('.dossier-topic').forEach(function(el){
-    el.style.display=(!prefs||prefs.indexOf(el.dataset.topicName)>=0)?'':'none';
-  });
-}
-
-function updateCount(){
-  document.getElementById('as-count').textContent=selected.size+customTopics.length+' ausgewählt';
-}
-
-try{
-  var saved=JSON.parse(localStorage.getItem(PREF_KEY)||'null');
-  customTopics=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');
-  if(saved&&saved.length){show('topic-list');filterTopics(saved);}
-  else{show('as-intro');}
-}catch(e){show('as-intro');}
-
-window.asOpen=function(){
-  try{
-    var saved=JSON.parse(localStorage.getItem(PREF_KEY)||'[]');
-    selected=new Set(saved||[]);
-  }catch(e){selected=new Set();}
-  document.querySelectorAll('.as-toggle-card').forEach(function(el){
-    if(selected.has(el.dataset.name))el.classList.add('selected');
-    else el.classList.remove('selected');
-  });
-  customTopics=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');
-  updateCount();
-  show('as-cards');
-};
-
-window.asToggle=function(el){
-  var name=el.dataset.name;
-  if(selected.has(name)){selected.delete(name);el.classList.remove('selected');}
-  else{selected.add(name);el.classList.add('selected');}
-  updateCount();
-};
-
-window.asAddCustom=function(){
-  var name=document.getElementById('custom-name').value.trim();
-  var kw=document.getElementById('custom-kw').value.trim();
-  if(!name||!kw)return;
-  customTopics.push({name:name,kw:kw});
-  localStorage.setItem(CUSTOM_KEY,JSON.stringify(customTopics));
-  selected.add(name);
-  var cards=document.getElementById('as-cards');
-  var section=cards.querySelector('.as-custom-section');
-  var div=document.createElement('div');
-  div.className='as-toggle-card selected';
-  div.dataset.name=name;
-  div.onclick=function(){window.asToggle(div);};
-  div.innerHTML='<div class="as-card-check">✓</div><div><div class="as-card-name">'+name+'</div><div class="as-card-q">#'+kw+'</div></div>';
-  cards.insertBefore(div,section);
-  document.getElementById('custom-name').value='';
-  document.getElementById('custom-kw').value='';
-  updateCount();
-};
-
-window.asConfirm=function(){
-  var prefs=Array.from(selected);
-  localStorage.setItem(PREF_KEY,JSON.stringify(prefs));
-  var kws=prefs.map(function(n){
-    var t=TOPICS.find(function(t){return t.name===n;});
-    return t?t.kw:null;
-  }).filter(Boolean);
-  var lines=['/themen '+kws.join(' ')];
-  customTopics.forEach(function(c){lines.push('/thema-neu '+c.name+'|'+c.kw);});
-  document.getElementById('as-cmd-text').textContent=lines.join('\n');
-  show('as-sync');
-};
-
-window.asCopyCmd=function(){
-  var t=document.getElementById('as-cmd-text').textContent;
-  navigator.clipboard&&navigator.clipboard.writeText(t).then(function(){
-    var b=document.querySelector('.tg-copy-btn');
-    b.textContent='✓ Kopiert';setTimeout(function(){b.textContent='Kopieren';},2000);
-  });
-};
-
-window.asDone=function(){
-  var prefs=JSON.parse(localStorage.getItem(PREF_KEY)||'[]');
-  show('topic-list');
-  filterTopics(prefs.length?prefs:null);
-};
-
-window.asReset=function(){
-  window.asOpen();
-};
-})();
-</script>
-
-<div id="profil-section" style="border-top:1px solid var(--border);padding-top:24px;margin-top:36px">
+</section>
+<details class="themen-option"><summary>Mein Wirkungs-Profil</summary><div id="profil-section" style="border-top:1px solid var(--border);padding-top:24px;margin-top:36px">
   <p style="font-size:15px;font-weight:600;font-family:var(--sans);margin:0 0 4px">🎯 Dein Wirkungs-Profil</p>
   <p class="as-intro-text">
     Themen sagen, was dich interessiert. Diese zehn Angaben sagen, wie dich eine
@@ -746,7 +610,7 @@ window.asReset=function(){
   });
   sichtbarkeit(); code();
 })();
-</script>
+</script></details><details class="themen-option"><summary>Podcast und Benachrichtigungen</summary>
 
 <div style="border-top:1px solid var(--border);padding-top:24px;margin-top:36px">
   <p style="font-size:15px;font-weight:600;font-family:var(--sans);margin:0 0 4px">🎧 Als Podcast hören</p>
@@ -826,7 +690,7 @@ window.podcastCopy=function(){
   };
 })();
 </script>
-
+</details>
 </div>
 </div>
 <nav class="tabbar">
@@ -916,7 +780,7 @@ window.podcastCopy=function(){
   })();
   // Accordion: Story-Karten auf-/zuklappbar machen
   (function(){
-    document.querySelectorAll('.story-card').forEach(function(card){
+    document.querySelectorAll('.story-card').forEach(function(card,index){
       var h2=card.querySelector('h2');
       if(!h2) return;
       // "Deine Themen" und andere Sonder-h2 nicht als Accordion behandeln
@@ -936,21 +800,28 @@ window.podcastCopy=function(){
       // Der Vollständigkeits-Beweis startet eingeklappt: Er ist Beleg, kein Inhalt.
       var zu=h2.classList.contains('pruef-head');
       if(zu) card.classList.add('pruef-card');
-      // Chevron-Button
+      // Native Taste in der Überschrift: Enter und Leertaste lösen click aus.
+      var toggle=document.createElement('button');
+      toggle.type='button';
+      body.id='story-body-'+index;
+      toggle.setAttribute('aria-controls',body.id);
+      var title=document.createElement('span');
+      while(h2.firstChild) title.appendChild(h2.firstChild);
       var chev=document.createElement('span');
-      chev.className='chev'; chev.textContent=zu?'+':'–';
-      // Head-Wrapper
-      var head=document.createElement('div');
-      head.className='story-head';
-      card.insertBefore(head,h2);
-      head.appendChild(h2);
-      head.appendChild(chev);
+      chev.className='chev';
+      chev.setAttribute('aria-hidden','true');
+      toggle.appendChild(title);
+      toggle.appendChild(chev);
+      h2.classList.add('story-head');
+      h2.appendChild(toggle);
       card.appendChild(body);
-      if(!zu) card.classList.add('open');
-      head.addEventListener('click',function(){
-        card.classList.toggle('open');
-        chev.textContent=card.classList.contains('open')?'–':'+';
-      });
+      function setOpen(open){
+        body.hidden=!open;
+        toggle.setAttribute('aria-expanded',String(open));
+        chev.textContent=open?'–':'+';
+      }
+      setOpen(!zu);
+      toggle.addEventListener('click',function(){ setOpen(body.hidden); });
     });
   })();
   // Artikel-Feedback
@@ -958,17 +829,24 @@ window.podcastCopy=function(){
     var bar=btn.closest('.article-fb');
     var key='afb_'+bar.dataset.key;
     var vote=btn.dataset.vote;
-    var prev=localStorage.getItem(key);
+    var prev=btn.classList.contains('active')?vote:null;
     bar.querySelectorAll('.fb-btn').forEach(function(b){b.classList.remove('active');});
-    if(prev!==vote){localStorage.setItem(key,vote);btn.classList.add('active');
+    if(prev!==vote){
+      try{localStorage.setItem(key,vote);}catch(e){}
+      btn.classList.add('active');
       if(window.__zaehleFeedback) window.__zaehleFeedback(bar.dataset.key);
       if(window.__zaehleVote) window.__zaehleVote(bar.dataset.key,vote);}
-    else{localStorage.removeItem(key);}
+    else{try{localStorage.removeItem(key);}catch(e){}}
+    bar.querySelectorAll('.fb-btn').forEach(function(b){
+      b.setAttribute('aria-pressed',String(b.classList.contains('active')));
+    });
   }
   document.querySelectorAll('.article-fb').forEach(function(bar){
-    var saved=localStorage.getItem('afb_'+bar.dataset.key);
-    if(saved){var b=bar.querySelector('[data-vote="'+saved+'"]');if(b)b.classList.add('active');}
+    var saved=null;
+    try{saved=localStorage.getItem('afb_'+bar.dataset.key);}catch(e){}
     bar.querySelectorAll('.fb-btn').forEach(function(btn){
+      btn.classList.toggle('active',btn.dataset.vote===saved);
+      btn.setAttribute('aria-pressed',String(btn.dataset.vote===saved));
       btn.addEventListener('click',function(){castVote(btn);});
     });
   });
@@ -1030,13 +908,21 @@ window.podcastCopy=function(){
   (function(){
     var done=document.querySelector('.done');
     var akt=window.__AKTUELLE_AUSGABE__;
+    var presse=document.documentElement.lang==='de';
+    var header=document.querySelector('.lagebild-header[data-ausgabe]');
+    if(presse && header) akt=header.dataset.ausgabe;
     if(!done||!akt) return;
     done.style.cursor='pointer';
     done.setAttribute('title','Als gelesen markieren');
     function merken(){
       try{
-        localStorage.setItem('gelesen_bis',akt);
-        localStorage.setItem('gelesen_'+akt,'1');
+        if(presse){
+          localStorage.setItem('presse:gelesen:'+akt,'1');
+          if(!localStorage.getItem('presse:start')) localStorage.setItem('presse:start',akt);
+        } else {
+          localStorage.setItem('gelesen_bis',akt);
+          localStorage.setItem('gelesen_'+akt,'1');
+        }
         done.classList.add('gelesen');
         var bar=document.querySelector('.nachholen');
         if(bar) bar.remove();
@@ -1046,13 +932,14 @@ window.podcastCopy=function(){
     // Wer bis zur Abschlusszeile gescrollt hat, hat gelesen.
     if('IntersectionObserver' in window){
       new IntersectionObserver(function(entries,obs){
-        entries.forEach(function(e){ if(e.isIntersecting){ merken(); obs.disconnect(); } });
+        entries.forEach(function(e){ if(e.isIntersecting && e.intersectionRatio>=0.9){ merken(); obs.disconnect(); } });
       },{threshold:0.9}).observe(done);
     }
   })();
   // Nachhol-Leiste: Wer zwei Ausgaben verpasst hat, ist nicht auf Stand — auch
   // wenn die aktuelle Ausgabe nur das jüngste Delta zeigt.
   (function(){
+    if(document.getElementById('lesestand')) return;
     var liste=window.__AUSGABEN__;
     if(!liste||!liste.length) return;
     var wrap=document.querySelector('.wrap');
@@ -1084,5 +971,141 @@ window.podcastCopy=function(){
   }
 })();
 </script>
-</body>
+<script>(() => {
+  const id = key => document.getElementById(key);
+  const list = id('topic-list');
+  const cards = new Map([...list.querySelectorAll('.dossier-topic')].map(c => [c.dataset.topicName, c]));
+  const normalize = s => s.trim().toLocaleLowerCase('de').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const valid = s => typeof s === 'string' && s.trim() && !/[|\r\n]/.test(s);
+  function read(key) {
+    try {
+      const value = JSON.parse(localStorage.getItem('copilot_' + key) ??
+        localStorage.getItem('auf_stand_' + key) ?? '[]');
+      return Array.isArray(value) ? value : [];
+    } catch { id('speicher').hidden = false; return []; }
+  }
+  const selected = new Set(read('prefs').filter(valid));
+  const custom = new Map();
+  function save() {
+    try {
+      localStorage.setItem('copilot_custom', JSON.stringify([...custom.values()]));
+      localStorage.setItem('copilot_prefs', JSON.stringify([...selected]));
+    } catch { id('speicher').hidden = false; }
+  }
+  function add(name, kw) {
+    custom.set(name, {name, kw});
+    const card = document.createElement('article');
+    card.className = 'dossier-topic';
+    card.dataset.topicName = name;
+    card.dataset.kw = kw;
+    card.innerHTML = '<div class="thema-meta"></div><div class="thema-titel"></div>' +
+      '<p class="as-card-q">Lokal angelegt. Über Telegram aktivieren, um Beiträge zu erhalten.</p>' +
+      '<button class="merken"></button><button class="entfernen">Lokal entfernen</button>';
+    card.querySelector('.thema-meta').textContent = '#' + kw;
+    card.querySelector('.thema-titel').textContent = name;
+    card.querySelector('.entfernen').onclick = () => {
+      selected.delete(name);
+      custom.delete(name);
+      cards.delete(name);
+      card.remove();
+      save();
+      render();
+    };
+    list.prepend(card);
+    cards.set(name, card);
+  }
+  for (const item of read('custom')) {
+    if (valid(item?.name) && valid(item?.kw) && !cards.has(item.name)) add(item.name, item.kw);
+  }
+  let favorites = [...selected].some(name => cards.has(name));
+  function render() {
+    const query = normalize(id('suche').value).replace(/^#/, '');
+    let shown = 0, count = 0;
+    const keywords = [], commands = [];
+    for (const [name, card] of cards) {
+      const active = selected.has(name);
+      const star = card.querySelector('.merken');
+      star.hidden = false;
+      star.textContent = active ? '★' : '☆';
+      star.setAttribute('aria-pressed', String(active));
+      star.setAttribute('aria-label', 'Favorit für ' + name);
+      star.onclick = () => {
+        if (selected.has(name)) selected.delete(name);
+        else selected.add(name);
+        save();
+        render();
+        if (card.hidden) id('meine').focus();
+      };
+      if (active) {
+        count++;
+        if (custom.has(name)) commands.push('/thema-neu ' + name + '|' + card.dataset.kw);
+        if (valid(card.dataset.kw)) keywords.push(card.dataset.kw);
+      }
+      const match = normalize(name + ' ' + card.dataset.kw + ' ' +
+        [...card.querySelectorAll('.topic-article-title')].map(el => el.textContent).join(' '));
+      card.hidden = (favorites && !active) || !match.includes(query);
+      if (!card.hidden) shown++;
+      const details = card.querySelector('details');
+      if (details && query) {
+        if (!('vorher' in details.dataset)) details.dataset.vorher = String(details.open);
+        details.open = !card.hidden;
+      } else if (details && 'vorher' in details.dataset) {
+        details.open = details.dataset.vorher === 'true';
+        delete details.dataset.vorher;
+      }
+    }
+    id('meine').textContent = 'Favoriten (' + count + ')';
+    id('alle').textContent = 'Alle (' + cards.size + ')';
+    id('meine').setAttribute('aria-pressed', String(favorites));
+    id('alle').setAttribute('aria-pressed', String(!favorites));
+    id('hinweis').textContent = shown ? (query ? shown + ' Treffer' :
+      'Neueste Beiträge zuerst · Mit dem Stern merken') :
+      favorites && !count ? 'Wähle unter „Alle“ deine Favoriten mit dem Stern aus.' :
+      query ? 'Kein Treffer. Prüfe den Suchbegriff oder wechsle zu „Alle“.' : 'Noch keine Themen.';
+    if (keywords.length) commands.push('/themen ' + keywords.join(' '));
+    id('sync').hidden = !commands.length;
+    id('as-cmd-text').textContent = commands.join('\n');
+    id('kopieren').textContent = 'Kopieren';
+  }
+  id('alle').onclick = () => { favorites = false; render(); };
+  id('meine').onclick = () => { favorites = true; render(); };
+  id('suche').oninput = render;
+  const form = id('eigen');
+  id('hinzu').onclick = () => {
+    form.hidden = !form.hidden;
+    id('hinzu').setAttribute('aria-expanded', String(!form.hidden));
+    if (!form.hidden) form.elements.titel.focus();
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    const name = form.elements.titel.value.trim(), kw = form.elements.wort.value.trim().replace(/^#/, '').trim();
+    if (!valid(name) || !valid(kw) || /\s/.test(kw)) {
+      id('fehler').textContent = 'Bitte Thema und ein einzelnes Schlagwort ohne | eingeben.';
+      return;
+    }
+    if ([...cards].some(([n, c]) => normalize(n) === normalize(name) ||
+        normalize(c.dataset.kw) === normalize(kw))) {
+      id('fehler').textContent = 'Thema oder Schlagwort schon vorhanden.';
+      return;
+    }
+    add(name, kw);
+    selected.add(name);
+    id('fehler').textContent = '';
+    id('suche').value = '';
+    form.reset();
+    id('hinzu').click();
+    save();
+    render();
+    cards.get(name).querySelector('.merken').focus();
+  };
+  id('kopieren').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(id('as-cmd-text').textContent);
+      id('kopieren').textContent = 'Kopiert';
+    } catch { id('kopieren').textContent = 'Bitte Text manuell kopieren'; }
+  };
+  render();
+  id('werkzeuge').hidden = false;
+})();
+</script></body>
 </html>
