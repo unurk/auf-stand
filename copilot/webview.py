@@ -1493,40 +1493,6 @@ def _iso_to_display(iso: str) -> str:
 # Seiten-Generatoren
 # ---------------------------------------------------------------------------
 
-def _topic_card_html(topic, dossier: dict, topic_articles: dict) -> str:
-    """HTML für eine einzelne Topic-Karte (nach abgeschlossenem Assessment)."""
-    from .synthesize import topic_keyword, topic_name as get_topic_name
-    name = get_topic_name(topic)
-    kw = topic_keyword(topic)
-    badge = f'<span class="schlagwort-badge">#{kw}</span>' if kw else ""
-    dossier_entries = sorted(
-        dossier.get(name, []), key=lambda e: e.get("date", ""), reverse=True
-    )
-    stand_html = ""
-    if dossier_entries and dossier_entries[0].get("summary"):
-        stand_html = f'<p class="topic-stand">Stand: {dossier_entries[0]["summary"]}</p>'
-    arts = topic_articles.get(name, [])
-    if arts:
-        items = "\n".join(
-            f'<li class="topic-article">'
-            f'<a href="{a["link"]}" target="_blank" rel="noopener">'
-            f'<span class="topic-article-title">{a["title"]}</span>'
-            f'<span class="topic-article-date">{_iso_to_display(a["date"])[:5]}</span>'
-            f"</a></li>"
-            for a in arts
-            if a.get("link") and a.get("title")
-        )
-        body_html = f'<ul class="topic-articles">{items}</ul>'
-    else:
-        body_html = '<p class="dossier-empty">Keine aktuellen Artikel zu diesem Thema.</p>'
-    return (
-        f'<div class="dossier-topic" data-topic-name="{_html.escape(name)}">'
-        f"<h2>{_html.escape(name)}{badge}</h2>"
-        f"{stand_html}{body_html}"
-        f"</div>"
-    )
-
-
 def build_dossier(
     dossier: dict,
     topics: list,
@@ -1535,200 +1501,19 @@ def build_dossier(
     profil_state: dict | None = None,
     site_url: str = "https://unurk.github.io/auf-stand/",
 ) -> None:
-    """Erzeugt site/dossier.html mit Toggle-Karten-Assessment und Topic-Karten."""
-    from .synthesize import topic_keyword, topic_name as get_topic_name
+    """Erzeugt die deutsche Themenübersicht."""
+    from . import themen
+
     SITE_DIR.mkdir(parents=True, exist_ok=True)
-
-    topic_cards = "\n".join(_topic_card_html(t, dossier, topic_articles) for t in topics)
-    if not topic_cards:
-        topic_cards = '<p class="empty-state">Keine Themen konfiguriert.</p>'
-
-    dyn_q = {q["name"]: q["question"] for q in (assessment_questions or [])}
-    topics_data = [
-        {
-            "name": get_topic_name(t),
-            "kw": topic_keyword(t),
-            "q": dyn_q.get(get_topic_name(t)) or (
-                t.get("assessment_question", "") if isinstance(t, dict) else ""
-            ),
-        }
-        for t in topics
-        if isinstance(t, dict) and (t.get("assessment_question") or dyn_q.get(get_topic_name(t)))
-    ]
-    topics_js = json.dumps(topics_data, ensure_ascii=False)
-
-    toggle_cards_html = "\n".join(
-        f'<div class="as-toggle-card" data-name="{_html.escape(td["name"])}" onclick="asToggle(this)">'
-        f'<div class="as-card-check">✓</div>'
-        f'<div><div class="as-card-name">{_html.escape(td["name"])}</div>'
-        f'<div class="as-card-q">{_html.escape(td["q"])}</div></div>'
-        f"</div>"
-        for td in topics_data
-    )
-
-    assessment_html = f"""
-<div id="as-intro">
-  <p class="as-intro-text">Wähle die Themen aus, über die du regelmäßig informiert werden möchtest. Die Fragen helfen dir einzuschätzen, was für dich relevant ist.</p>
-  <button class="as-btn-primary" onclick="asOpen()">Themen auswählen →</button>
-</div>
-
-<div id="as-cards" style="display:none">
-  <p style="font-size:13px;color:var(--muted);font-family:var(--sans);margin:0 0 16px">
-    Tippe auf ein Thema, um es auszuwählen oder abzuwählen.
-  </p>
-  {toggle_cards_html}
-
-  <div class="as-custom-section">
-    <p style="font-size:14px;font-family:var(--sans);margin:0 0 4px;font-weight:600">Eigenes Thema hinzufügen</p>
-    <p style="font-size:13px;color:var(--muted);font-family:var(--sans);margin:0 0 10px">Trage ein Thema und ein kurzes Erkennungswort ein:</p>
-    <div class="as-custom-inputs">
-      <input id="custom-name" class="as-custom-input" placeholder="Thema (z.B. Pensionsreform)" type="text">
-      <input id="custom-kw" class="as-custom-input" placeholder="Kürzel (z.B. Pension)" type="text">
-    </div>
-    <button class="as-add-btn" onclick="asAddCustom()">+ Hinzufügen</button>
-  </div>
-
-  <div class="as-confirm-row">
-    <span id="as-count" style="font-size:13px;color:var(--muted);font-family:var(--sans)">0 ausgewählt</span>
-    <button class="as-btn-primary" onclick="asConfirm()">Speichern</button>
-  </div>
-</div>
-
-<div id="as-sync" style="display:none">
-  <p style="font-size:14px;font-family:var(--sans);margin:0 0 8px;font-weight:600">Telegram-Bot synchronisieren</p>
-  <p style="font-size:13px;color:var(--muted);font-family:var(--sans);margin:0 0 6px">Sende diese Befehle an deinen Bot, damit auch die täglichen Lagebilder angepasst werden:</p>
-  <div class="as-cmd-box" id="as-cmd-text"></div>
-  <button class="tg-copy-btn" onclick="asCopyCmd()">Kopieren</button>
-  <div style="margin-top:20px">
-    <button class="as-btn-primary" onclick="asDone()">Fertig →</button>
-  </div>
-</div>
-
-<div id="topic-list" style="display:none">
-{topic_cards}
-  <button class="reset-link" onclick="asReset()">Themen-Auswahl bearbeiten</button>
-</div>
-
-<script>
-(function(){{
-var TOPICS={topics_js};
-var PREF_KEY='copilot_prefs';
-var CUSTOM_KEY='copilot_custom';
-var OLD_PREF_KEY='auf_stand_prefs';
-var OLD_CUSTOM_KEY='auf_stand_custom';
-if(!localStorage.getItem(PREF_KEY) && localStorage.getItem(OLD_PREF_KEY)){{
-  localStorage.setItem(PREF_KEY, localStorage.getItem(OLD_PREF_KEY));
-}}
-if(!localStorage.getItem(CUSTOM_KEY) && localStorage.getItem(OLD_CUSTOM_KEY)){{
-  localStorage.setItem(CUSTOM_KEY, localStorage.getItem(OLD_CUSTOM_KEY));
-}}
-var selected=new Set();
-var customTopics=[];
-
-function show(id){{['as-intro','as-cards','as-sync','topic-list'].forEach(function(i){{
-  document.getElementById(i).style.display=i===id?'':'none';
-}});}}
-
-function filterTopics(prefs){{
-  document.getElementById('topic-list').querySelectorAll('.dossier-topic').forEach(function(el){{
-    el.style.display=(!prefs||prefs.indexOf(el.dataset.topicName)>=0)?'':'none';
-  }});
-}}
-
-function updateCount(){{
-  document.getElementById('as-count').textContent=selected.size+customTopics.length+' ausgewählt';
-}}
-
-try{{
-  var saved=JSON.parse(localStorage.getItem(PREF_KEY)||'null');
-  customTopics=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');
-  if(saved&&saved.length){{show('topic-list');filterTopics(saved);}}
-  else{{show('as-intro');}}
-}}catch(e){{show('as-intro');}}
-
-window.asOpen=function(){{
-  try{{
-    var saved=JSON.parse(localStorage.getItem(PREF_KEY)||'[]');
-    selected=new Set(saved||[]);
-  }}catch(e){{selected=new Set();}}
-  document.querySelectorAll('.as-toggle-card').forEach(function(el){{
-    if(selected.has(el.dataset.name))el.classList.add('selected');
-    else el.classList.remove('selected');
-  }});
-  customTopics=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');
-  updateCount();
-  show('as-cards');
-}};
-
-window.asToggle=function(el){{
-  var name=el.dataset.name;
-  if(selected.has(name)){{selected.delete(name);el.classList.remove('selected');}}
-  else{{selected.add(name);el.classList.add('selected');}}
-  updateCount();
-}};
-
-window.asAddCustom=function(){{
-  var name=document.getElementById('custom-name').value.trim();
-  var kw=document.getElementById('custom-kw').value.trim();
-  if(!name||!kw)return;
-  customTopics.push({{name:name,kw:kw}});
-  localStorage.setItem(CUSTOM_KEY,JSON.stringify(customTopics));
-  selected.add(name);
-  var cards=document.getElementById('as-cards');
-  var section=cards.querySelector('.as-custom-section');
-  var div=document.createElement('div');
-  div.className='as-toggle-card selected';
-  div.dataset.name=name;
-  div.onclick=function(){{window.asToggle(div);}};
-  div.innerHTML='<div class="as-card-check">✓</div><div><div class="as-card-name">'+name+'</div><div class="as-card-q">#'+kw+'</div></div>';
-  cards.insertBefore(div,section);
-  document.getElementById('custom-name').value='';
-  document.getElementById('custom-kw').value='';
-  updateCount();
-}};
-
-window.asConfirm=function(){{
-  var prefs=Array.from(selected);
-  localStorage.setItem(PREF_KEY,JSON.stringify(prefs));
-  var kws=prefs.map(function(n){{
-    var t=TOPICS.find(function(t){{return t.name===n;}});
-    return t?t.kw:null;
-  }}).filter(Boolean);
-  var lines=['/themen '+kws.join(' ')];
-  customTopics.forEach(function(c){{lines.push('/thema-neu '+c.name+'|'+c.kw);}});
-  document.getElementById('as-cmd-text').textContent=lines.join('\\n');
-  show('as-sync');
-}};
-
-window.asCopyCmd=function(){{
-  var t=document.getElementById('as-cmd-text').textContent;
-  navigator.clipboard&&navigator.clipboard.writeText(t).then(function(){{
-    var b=document.querySelector('.tg-copy-btn');
-    b.textContent='✓ Kopiert';setTimeout(function(){{b.textContent='Kopieren';}},2000);
-  }});
-}};
-
-window.asDone=function(){{
-  var prefs=JSON.parse(localStorage.getItem(PREF_KEY)||'[]');
-  show('topic-list');
-  filterTopics(prefs.length?prefs:null);
-}};
-
-window.asReset=function(){{
-  window.asOpen();
-}};
-}})();
-</script>
-"""
-
     content = (
-        "<h1>Meine Themen</h1>\n" + assessment_html
-        + _profil_section(profil_state)
-        + _podcast_section(site_url)
-        + _PUSH_SECTION
+        themen.uebersicht(topics, dossier, topic_articles, assessment_questions)
+        + '<details class="themen-option"><summary>Mein Wirkungs-Profil</summary>'
+        + _profil_section(profil_state) + "</details>"
+        + '<details class="themen-option"><summary>Podcast und Benachrichtigungen</summary>'
+        + _podcast_section(site_url) + _PUSH_SECTION + "</details>"
     )
-    html = _render_page("Meine Themen", content, "dossier")
-    (SITE_DIR / "dossier.html").write_text(html, encoding="utf-8")
+    page = _render_page("Meine Themen", content, "dossier")
+    (SITE_DIR / "dossier.html").write_text(themen.ausstatten(page), encoding="utf-8")
 
 
 def _build_nyt_dossier(site_dir: Path, state: dict, topics: list, config: dict) -> None:
