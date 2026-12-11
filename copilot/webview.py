@@ -12,6 +12,7 @@ import yaml
 
 from . import i18n as _i18n
 from . import podcast as _podcast
+from . import startseite
 from . import qualitaet as _qualitaet
 from . import render as _render
 
@@ -691,17 +692,24 @@ __CONTENT__
     var bar=btn.closest('.article-fb');
     var key='afb_'+bar.dataset.key;
     var vote=btn.dataset.vote;
-    var prev=localStorage.getItem(key);
+    var prev=btn.classList.contains('active')?vote:null;
     bar.querySelectorAll('.fb-btn').forEach(function(b){b.classList.remove('active');});
-    if(prev!==vote){localStorage.setItem(key,vote);btn.classList.add('active');
+    if(prev!==vote){
+      try{localStorage.setItem(key,vote);}catch(e){}
+      btn.classList.add('active');
       if(window.__zaehleFeedback) window.__zaehleFeedback(bar.dataset.key);
       if(window.__zaehleVote) window.__zaehleVote(bar.dataset.key,vote);}
-    else{localStorage.removeItem(key);}
+    else{try{localStorage.removeItem(key);}catch(e){}}
+    bar.querySelectorAll('.fb-btn').forEach(function(b){
+      b.setAttribute('aria-pressed',String(b.classList.contains('active')));
+    });
   }
   document.querySelectorAll('.article-fb').forEach(function(bar){
-    var saved=localStorage.getItem('afb_'+bar.dataset.key);
-    if(saved){var b=bar.querySelector('[data-vote="'+saved+'"]');if(b)b.classList.add('active');}
+    var saved=null;
+    try{saved=localStorage.getItem('afb_'+bar.dataset.key);}catch(e){}
     bar.querySelectorAll('.fb-btn').forEach(function(btn){
+      btn.classList.toggle('active',btn.dataset.vote===saved);
+      btn.setAttribute('aria-pressed',String(btn.dataset.vote===saved));
       btn.addEventListener('click',function(){castVote(btn);});
     });
   });
@@ -763,13 +771,21 @@ __CONTENT__
   (function(){
     var done=document.querySelector('.done');
     var akt=window.__AKTUELLE_AUSGABE__;
+    var presse=document.documentElement.lang==='de';
+    var header=document.querySelector('.lagebild-header[data-ausgabe]');
+    if(presse && header) akt=header.dataset.ausgabe;
     if(!done||!akt) return;
     done.style.cursor='pointer';
     done.setAttribute('title','Als gelesen markieren');
     function merken(){
       try{
-        localStorage.setItem('gelesen_bis',akt);
-        localStorage.setItem('gelesen_'+akt,'1');
+        if(presse){
+          localStorage.setItem('presse:gelesen:'+akt,'1');
+          if(!localStorage.getItem('presse:start')) localStorage.setItem('presse:start',akt);
+        } else {
+          localStorage.setItem('gelesen_bis',akt);
+          localStorage.setItem('gelesen_'+akt,'1');
+        }
         done.classList.add('gelesen');
         var bar=document.querySelector('.nachholen');
         if(bar) bar.remove();
@@ -779,13 +795,14 @@ __CONTENT__
     // Wer bis zur Abschlusszeile gescrollt hat, hat gelesen.
     if('IntersectionObserver' in window){
       new IntersectionObserver(function(entries,obs){
-        entries.forEach(function(e){ if(e.isIntersecting){ merken(); obs.disconnect(); } });
+        entries.forEach(function(e){ if(e.isIntersecting && e.intersectionRatio>=0.9){ merken(); obs.disconnect(); } });
       },{threshold:0.9}).observe(done);
     }
   })();
   // Nachhol-Leiste: Wer zwei Ausgaben verpasst hat, ist nicht auf Stand — auch
   // wenn die aktuelle Ausgabe nur das jüngste Delta zeigt.
   (function(){
+    if(document.getElementById('lesestand')) return;
     var liste=window.__AUSGABEN__;
     if(!liste||!liste.length) return;
     var wrap=document.querySelector('.wrap');
@@ -2228,12 +2245,13 @@ def _ausgaben_script(editions: list, lang: str = "de", root: str = "") -> str:
             "url": f"{root}archiv/{path.name}",
             "label": _label(d, edition, lang),
             "top": _erster_punkt(roh),
+            **({"artikel": startseite.artikel(roh)} if lang == "de" else {}),
         })
     if not eintraege:
         return ""
     return (
         "<script>window.__AUSGABEN__="
-        + json.dumps(eintraege, ensure_ascii=False)
+        + json.dumps(eintraege, ensure_ascii=False).replace("<", r"\u003c")
         + ";window.__AKTUELLE_AUSGABE__="
         + json.dumps(eintraege[0]["id"])
         + ";</script>"
@@ -2375,12 +2393,13 @@ def _build_presse_site() -> Path:
 
     # Nachhol-Leiste: Liste der letzten Ausgaben für den Client (statische Site,
     # der Lese-Stand liegt im Browser).
+    latest_content = startseite.einstieg(latest_content)
     latest_content += "\n" + _ausgaben_script(editions, "de")
     latest_content += _zaehler_script(config)
 
     title = _label(latest_d, latest_edition, "de")
     index_html = _render_page(title, latest_content, "lagebild")
-    index.write_text(index_html, encoding="utf-8")
+    index.write_text(startseite.ausstatten(index_html), encoding="utf-8")
 
     # Podcast-Feed: bringt die Audio-Ausgabe nach CarPlay, Spotify und Co.
     config_site_url = config.get("site_url", "https://unurk.github.io/auf-stand/")

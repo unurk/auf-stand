@@ -1,0 +1,16 @@
+.lagebild-header { padding-bottom: 18px; }
+.lagebild-header .byline { margin: 8px 0 0; padding: 0; border: 0; color: var(--fg); }
+.leitzeile { font: 500 1.2rem/1.3 var(--serif); margin: 10px 0 0; }
+.ausgabe-info, #lesestand { font: 400 14px/1.5 var(--sans); }
+.ausgabe-info { margin-top: 8px; color: var(--muted); }
+.ausgabe-info summary, #lesestand summary { cursor: pointer; padding: 10px 0; }
+.ausgabe-info input { display: block; width: 100%; padding: 10px; font-size: 16px;
+  color: var(--fg); background: var(--surface-tint); border: 1px solid var(--border); border-radius: 8px; }
+#lesestand:not(:empty) { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+#lesestand summary { font-weight: 600; color: var(--accent); }
+#lesestand a { display: block; padding: 10px 0; color: var(--fg); text-decoration: none; }
+#lesestand a:hover { text-decoration: underline; }
+#lesestand small { display: block; color: var(--muted); }
+.story-body .analyse { border-inline-start: 3px solid var(--accent); padding: 10px 14px;
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.story-body .ausblick { color: var(--muted); }
