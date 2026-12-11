@@ -1,0 +1,20 @@
+#fuer-dich { background:var(--surface); padding:16px; border:1px solid var(--card-border);
+  border-radius:16px; margin:0 0 18px; font:400 15px/1.45 var(--sans); overflow-wrap:anywhere; }
+.wrap > #fuer-dich { margin: 0 16px 16px; }
+#fuer-dich[hidden] { display:none; }
+#fuer-dich .rubrik { display:inline-block; font:700 12px var(--sans); color:var(--accent);
+  text-transform:uppercase; letter-spacing:.12em; }
+#fuer-dich .anpassen { float:right; color:var(--accent); font-size:14px; }
+#fuer-dich summary { font:500 21px/1.2 var(--serif); color:var(--text); padding:10px 0; }
+#fuer-dich label { display:block; font-size:14px; font-weight:600; margin:10px 0 5px; }
+#fuer-dich textarea, #fuer-dich input { box-sizing:border-box; width:100%; min-width:0;
+  background:var(--surface-tint); padding:12px; font:400 16px/1.4 var(--sans); resize:vertical;
+  color:var(--fg); border:1px solid var(--border); border-radius:10px; }
+#fuer-dich p, #fuer-dich small { display:block; color:var(--muted); font:400 13px/1.45 var(--sans); margin:10px 0 0; }
+#fuer-dich p:empty { display:none; }
+#fuer-dich button { padding:12px 14px; margin-top:10px; font-size:14px; min-height:44px; }
+#vergessen { color:var(--accent); background:none; border:none; }
+#vorschlaege a { display:block; font:500 19px/1.25 var(--serif); color:var(--text);
+  padding:12px 0; border-top:1px solid var(--border); margin-top:10px; }
+#vorschlaege a:last-child { padding-bottom:0; }
+#vorschlaege small { color:var(--accent); margin:0 0 5px; }

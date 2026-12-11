@@ -506,6 +506,26 @@ details[open] > summary .thema-titel::after { content: ' −'; }
 #themen .as-card-q { padding-bottom: 14px; }
 #themen article:has(.entfernen) { padding: 16px 50px 16px 16px; }
 .themen-option { margin: 0 16px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+</style><style>#fuer-dich { background:var(--surface); padding:16px; border:1px solid var(--card-border);
+  border-radius:16px; margin:0 0 18px; font:400 15px/1.45 var(--sans); overflow-wrap:anywhere; }
+.wrap > #fuer-dich { margin: 0 16px 16px; }
+#fuer-dich[hidden] { display:none; }
+#fuer-dich .rubrik { display:inline-block; font:700 12px var(--sans); color:var(--accent);
+  text-transform:uppercase; letter-spacing:.12em; }
+#fuer-dich .anpassen { float:right; color:var(--accent); font-size:14px; }
+#fuer-dich summary { font:500 21px/1.2 var(--serif); color:var(--text); padding:10px 0; }
+#fuer-dich label { display:block; font-size:14px; font-weight:600; margin:10px 0 5px; }
+#fuer-dich textarea, #fuer-dich input { box-sizing:border-box; width:100%; min-width:0;
+  background:var(--surface-tint); padding:12px; font:400 16px/1.4 var(--sans); resize:vertical;
+  color:var(--fg); border:1px solid var(--border); border-radius:10px; }
+#fuer-dich p, #fuer-dich small { display:block; color:var(--muted); font:400 13px/1.45 var(--sans); margin:10px 0 0; }
+#fuer-dich p:empty { display:none; }
+#fuer-dich button { padding:12px 14px; margin-top:10px; font-size:14px; min-height:44px; }
+#vergessen { color:var(--accent); background:none; border:none; }
+#vorschlaege a { display:block; font:500 19px/1.25 var(--serif); color:var(--text);
+  padding:12px 0; border-top:1px solid var(--border); margin-top:10px; }
+#vorschlaege a:last-child { padding-bottom:0; }
+#vorschlaege small { color:var(--accent); margin:0 0 5px; }
 </style></head>
 <body>
 <div class="app">
@@ -521,6 +541,26 @@ details[open] > summary .thema-titel::after { content: ' −'; }
 
 <section id="themen">
   <h1>Meine Themen</h1>
+    <section class="auswahl" id="fuer-dich" hidden aria-label="Für dich">
+      <div class="rubrik">Für dich</div>
+      
+      <details id="interessen">
+        <summary>Was interessiert dich?</summary>
+        <form id="wunsch" autocomplete="off">
+          <label for="freitext">Beschreibe deine Interessen</label>
+          <textarea id="freitext" rows="3" maxlength="600" spellcheck="false"
+            placeholder="Mich interessieren Mieten in Wien und Strompreise, aber kein Fußball."></textarea>
+          <label for="ausschluss">Ausblenden (optional)</label>
+          <input id="ausschluss" maxlength="200" placeholder="z. B. Promis, Motorsport">
+          <p>Wir vergleichen Begriffe und Synonyme mit aktuellen Überschriften. Dein Text bleibt in diesem Browser. Die reguläre Ausgabe und Telegram bleiben unverändert.</p>
+          <button type="submit" class="as-btn-primary">Auswahl anzeigen</button>
+          <button type="button" id="vergessen">Löschen</button>
+        </form>
+      </details>
+      <p id="trefferinfo" role="status"></p>
+      <div id="vorschlaege"></div>
+    </section>
+    <script type="application/json" id="katalog">[{"date": "2026-12-11", "title": "Platzt nun die nächste Börsenblase? [premium]", "link": "https://www.diepresse.com/41537466/platzt-nun-die-naechste-boersenblase"}, {"date": "2026-12-11", "title": "Energiepreise setzen Österreichs Haushalten zu: Drei Viertel müssen Ausgaben kürzen", "link": "https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen"}, {"date": "2026-12-11", "title": "Verpatzte Energiewende: Warum die Strompreise durch die Decke schießen [premium]", "link": "https://www.diepresse.com/41533700/verpatzte-energiewende-warum-die-strompreise-durch-die-decke-schiessen"}, {"date": "2026-12-11", "title": "Lars Klingbeil kandidiert nicht mehr als SPD-Chef", "link": "https://www.diepresse.com/41543531/lars-klingbeil-kandidiert-nicht-mehr-als-spd-chef"}, {"date": "2026-12-11", "title": "20 Menschen sterben bei russischem Angriff auf einen Stadtbus in der Ukraine", "link": "https://www.diepresse.com/41543059/20-menschen-sterben-bei-russischem-angriff-auf-einen-stadtbus-in-der-ukraine"}, {"date": "2026-12-11", "title": "Wiederkehr kündigt neuen AHS-Zweig für Hochbegabte an [premium]", "link": "https://www.diepresse.com/41542983/wiederkehr-kuendigt-neuen-ahs-zweig-fuer-hochbegabte-an"}, {"date": "2026-12-11", "title": "Der Klimawandel stört auch diesen Kreislauf [premium]", "link": "https://www.diepresse.com/41513359/der-klimawandel-stoert-auch-diesen-kreislauf"}, {"date": "2026-12-11", "title": "Bericht: Ukrainischer General bei Autoexplosion in Kiew getötet", "link": "https://www.diepresse.com/41542838/bericht-ukrainischer-general-bei-autoexplosion-in-kiew-getoetet"}, {"date": "2026-12-11", "title": "Deutschland im Rückspiegel: Die FPÖ auf der Überholspur [premium]", "link": "https://www.diepresse.com/41540315/deutschland-im-rueckspiegel-die-fpoe-auf-der-ueberholspur"}, {"date": "2026-12-11", "title": "Trump: Putin stimmt zwei zeitlich begrenzten Waffenruhen zu", "link": "https://www.diepresse.com/41543709/trump-putin-stimmt-zwei-zeitlich-begrenzten-waffenruhen-zu"}, {"date": "2026-12-11", "title": "Verstöße gegen EU-Sanktionen werden in Österreich künftig schärfer bestraft", "link": "https://www.diepresse.com/41542856/verstoesse-gegen-eu-sanktionen-werden-in-oesterreich-kuenftig-schaerfer-bestraft"}, {"date": "2026-12-11", "title": "Hattmannsdorfer zu Verbrennerverbot: „Ausnahmen für Biokraftstoffe“ [premium]", "link": "https://www.diepresse.com/41541247/hattmannsdorfer-zu-verbrennerverbot-ausnahmen-fuer-biokraftstoffe"}, {"date": "2026-12-11", "title": "Nationalrat stoppt Klage-Geschäftsmodell gegen Webseiten-Betreiber", "link": "https://www.diepresse.com/41541195/nationalrat-unterbindet-geschaeftsmodell-klage"}, {"date": "2026-12-11", "title": "Familiennachzug schrumpft weiter: Regierung beschließt Quoten für 2026 und 2027 [premium]", "link": "https://www.diepresse.com/41541208/familiennachzug-schrumpft-weiter-regierung-beschliesst-quoten-fuer-2026-und-2027"}, {"date": "2026-12-11", "title": "Börsen brechen ein: ATX folgt US-Abwärtstrend nach unten", "link": "https://www.diepresse.com/41541212/die-boersen-fallen-schon-wieder-in-sich-zusammen"}, {"date": "2026-12-11", "title": "Nationalrat beschließt 550-Euro-Zuschuss für selbstständige Mütter", "link": "https://www.diepresse.com/41541354/550-euro-fuer-selbststaendige-jungmuetter-nationalrat-beschliesst-neuen-betriebszuschuss"}, {"date": "2026-12-11", "title": "Nationalrat beschließt neue Sozialhilfe trotz heftiger Kritik", "link": "https://www.diepresse.com/41540861/sozialhilfereform-im-nationalrat-beschlossen"}, {"date": "2026-12-11", "title": "Nationalrat macht Impfungen in Apotheken ab 2027 möglich", "link": "https://www.diepresse.com/41541025/nationalrat-macht-impfungen-in-apotheken-ab-2027-moeglich"}, {"date": "2026-12-11", "title": "Finnland sperrt Luftraum über Ostsee nach Drohnen-Abschüssen", "link": "https://www.diepresse.com/41541014/ueber-50-drohnen-abgeschossen-finnland-sperrt-luftraum-ueber-ostsee"}, {"date": "2026-12-11", "title": "Tiroler ÖVP-Chef Mattle kündigt Klage gegen Sozialhilfereform an", "link": "https://www.diepresse.com/41543231/oevp-interner-widerstand-gegen-sozialhilfe-reform-anton-mattle-findet-signal-grundfalsch"}, {"date": "2026-12-10", "title": "Biker fuhr 130 statt 50 km/h: Strafe gekippt [premium]", "link": "https://www.diepresse.com/41517260/biker-fuhr-130-statt-50-km-h-strafe-gekippt"}, {"date": "2026-12-10", "title": "Umstieg auf Fernwärme: Dürfen Mieter dabei mitreden? [premium]", "link": "https://www.diepresse.com/41522048/umstieg-auf-fernwaerme-duerfen-mieter-dabei-mitreden"}, {"date": "2026-12-10", "title": "Christian Stocker gibt in der „ZiB 2“ (fast) den Buddha [premium]", "link": "https://www.diepresse.com/41537797/christian-stocker-gibt-in-der-zib-2-fast-den-buddha"}, {"date": "2026-12-10", "title": "Nationalrat beschließt längeren Wehrdienst auf neun Monate", "link": "https://www.diepresse.com/41537473/nationalrat-beschliesst-laengeren-wehrdienst"}, {"date": "2026-12-10", "title": "EU einigt sich auf Regelwerk für den digitalen Euro", "link": "https://www.diepresse.com/41537675/eu-einigt-sich-auf-regelwerk-fuer-digitalen-euro"}, {"date": "2026-12-10", "title": "US-Notenbank Fed hebt Leitzins um punkte an", "link": "https://www.diepresse.com/41534046/fed-hebt-leitzins-um-0-25-prozentpunkte-an-trump-bedraengt-us-notenbank-immer-unverfrorener"}, {"date": "2026-12-10", "title": "Pflegebonus wird mit gesetzlich fixiert", "link": "https://www.diepresse.com/41533017/2460-euro-jaehrlich-pflegebonus-wird-gesetzlich-fixiert"}, {"date": "2026-12-10", "title": "Nationalrat beschließt Strompreiskrisen-Mechanismus", "link": "https://www.diepresse.com/41537550/gruene-ermoeglichen-beschluss-von-energiegesetzen"}, {"date": "2026-12-10", "title": "Iglo-Tiefkühlspinat kommt künftig aus Norddeutschland", "link": "https://www.diepresse.com/41537963/iglo-tiefkuehlspinat-kommt-kuenftig-aus-norddeutschland"}, {"date": "2026-12-10", "title": "Russland verstärkt Militärpräsenz in Kaliningrad", "link": "https://www.diepresse.com/41538464/putin-russland-wird-militaerpraesenz-in-kaliningrad-verstaerken"}, {"date": "2026-12-10", "title": "Wien fehlen 2027 wohl tausende Wohnungen", "link": "https://www.diepresse.com/41539837/zu-wenig-neubau-wien-fehlen-2027-wohl-tausende-wohnungen"}, {"date": "2026-12-10", "title": "EU-Gipfel verkürzt, Sondertreffen erst Ende Jänner", "link": "https://www.diepresse.com/41539515/eu-gipfel-wird-verkuerzt-sondertreffen-zu-budget-erst-ende-jaenner"}, {"date": "2026-12-10", "title": "Zinssorgen fressen Erholung auf: US-Börsen stürzen ab", "link": "https://www.diepresse.com/41540810/us-boersen-weiten-verluste-im-verlauf-aus-dow-jones-verliert-2-5-prozent"}, {"date": "2026-12-10", "title": "Post übernimmt Paket-Plattform Seven Senders", "link": "https://www.diepresse.com/41540830/post-uebernimmt-90-prozent-an-seven-senders-fuer-100-mio-euro"}, {"date": "2026-12-10", "title": "Wirecard-Prozess: 13 Jahre Haft für Ex-Chef Braun gefordert", "link": "https://www.diepresse.com/41540104/wirecard-prozess-staatsanwaltschaft-fordert-13-jahre-haft-fuer-braun"}, {"date": "2026-12-09", "title": "Gesundheitsreform nimmt Patientensteuerung und Klinik-Ausbau in Angriff", "link": "https://www.diepresse.com/41533832/die-zwei-spannendsten-punkte-der-gesundheitsreform-mit-viel-potenzial"}, {"date": "2026-12-09", "title": "Tirol: Durchgehende Fahrverbote für Ausweichverkehr ab 19. Dezember", "link": "https://www.diepresse.com/41536176/tiroler-fahrverbote-fuer-den-ausweichverkehr-ab-19-dezember-erstmals-durchgaengig"}, {"date": "2026-12-09", "title": "Kammer: Pensionsdauer sinkt, keine Belastung für Staatshaushalt", "link": "https://www.diepresse.com/41534066/doch-kein-pensionsproblem-arbeiterkammer-legt-berechnung-vor"}, {"date": "2026-12-09", "title": "Reformpartnerschaft ändert Alltag in Verwaltung und Mobilität", "link": "https://www.diepresse.com/41532615/reformpartnerschaft-im-praxistest-wie-sich-durch-die-beschluesse-das-taegliche-leben-veraendert"}, {"date": "2026-12-09", "title": "Wiener Ortstaxe steigt 2027 auf acht Prozent", "link": "https://www.diepresse.com/41533137/wiener-hoteliers-schlagen-wegen-ortstaxe-alarm-und-warnen-vor-schliessungen"}, {"date": "2026-12-09", "title": "Chinas Handelsüberschuss erreicht Rekordhöhe", "link": "https://www.diepresse.com/41532653/chinas-handelsueberschuss-knackt-rekordmarke"}, {"date": "2026-12-04", "title": "Mieten in Österreich stiegen um fünf Prozent", "link": "https://www.diepresse.com/41521680/mieten-in-oesterreich-stiegen-um-fuenf-prozent"}, {"date": "2026-11-25", "title": "Wohnung mieten oder kaufen? Der „Presse“-Rechner zeigt, was sich für Sie mehr lohnt [premium]", "link": "https://www.diepresse.com/41156857/wohnung-mieten-oder-kaufen-der-presse-rechner-zeigt-was-sich-fuer-sie-mehr-lohnt"}, {"date": "2026-11-03", "title": "Ist Fencheltee gesundheitsschädlich? [premium]", "link": "https://www.diepresse.com/41416171/ist-fencheltee-gesundheitsschaedlich"}]</script>
   <div id="werkzeuge" hidden>
     <input id="suche" type="search" aria-label="Themen und Artikel durchsuchen" placeholder="Thema oder Artikel suchen">
     <div class="filter">
@@ -1106,6 +1146,152 @@ window.podcastCopy=function(){
   };
   render();
   id('werkzeuge').hidden = false;
+})();
+</script><script>(() => {
+  const id = key => document.getElementById(key);
+  const panel = id('fuer-dich');
+  if (!panel) return;
+  const items = JSON.parse(id('katalog').textContent);
+  const form = id('wunsch');
+  const key = 'presse:interessen:v1';
+  const words = text => text.toLowerCase().replace(/ß/g, 'ss').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{2,}/g) || [];
+  const ignore = new Set(words(`ich mich mir meine mein meinen meiner wir uns unsere du dein deine die der dem den das ein eine
+    einem einer einen von bei fur in aus mit auf als und zum zur zu im oder an am uber vom nach durch wie was welche
+    wenn weil wo ist wird hat sind auch aber und bitte mehr nur vor allem besonders speziell mochte will mag suche
+    wissen lesen sehen gerne gern finde zeigen zeig wichtige wichtig relevant interessieren interessiert interessiertes
+    berichte artikel themen thema nachrichten news informationen aktuelle aktuellen aktuell geht rund alles verfolge
+    wohne lebe arbeite habe dabei etwa beispiel neue neuen neues neu gibt auswirkungen folgen osterreichischen
+    bitte lieber gerne lesen neuesten dabei soll sollen interessiere interessanten zwischen nachrichten zeige such suche
+    interessieren informieren mir alles vor allem mochte nichts dazu uberhaupt wichtig uberwiegend sowohl als auch`));
+  // Kurze Kürzel nur als ganze Wörter werten. Längere Stämme erfassen auch Komposita.
+  const groups = [
+    ['miet','wohnkosten','mietpreis','mieter','mieten','mietrecht'],
+    ['wohn','wohnung','immobilien','wohnraum'],
+    ['strom','strompreise','stromkosten','elektrizitat','energiepreis'],
+    ['energie','strom','gaspreis','fernwarme'],
+    ['ki','ai','chatgpt','openai','kunstliche intelligenz','kunstlicher intelligenz'],
+    ['aktie','aktien','borse','borsen','nasdaq','dax','atx','wertpapier'],
+    ['krypto','crypto','bitcoin','ethereum','blockchain'],
+    ['zinsen','zins','ezb','leitzins'],
+    ['inflation','teuerung','kaufkraft'],
+    ['fussball','bundesliga','champions league','uefa','fifa'],
+    ['sport','fussball','tennis','bundesliga','formel 1','skisport'],
+    ['klima','klimawandel','klimaschutz'],
+    ['offis','nahverkehr','wiener linien','strassenbahn','offentlicher verkehr'],
+    ['wien','wiener'], ['osterreich','osterreichische','osterreichisch']
+  ];
+  const names = {ki:'KI', ai:'KI', eu:'EU', krypto:'Krypto', borse:'Börse', borsen:'Börsen',
+    osterreich:'Österreich', fussball:'Fußball', offis:'Öffis', ezb:'EZB', etf:'ETF'};
+  const label = word => names[word] || word[0].toUpperCase() + word.slice(1);
+  function terms(text) {
+    const result = [];
+    let tokens = words(text);
+    while (tokens.length && result.length < 36) {
+      let token = tokens.shift();
+      if (ignore.has(token)) continue;
+      const pair = token + ' ' + tokens[0];
+      if (groups.some(group => group.includes(pair))) {
+        token = pair;
+        tokens.shift();
+      }
+      if (!result.includes(token)) result.push(token);
+    }
+    return result;
+  }
+  function parse(profile) {
+    const yes = [], no = terms(profile.exclude);
+    for (const sentence of profile.text.split(/[.!?;\n]+/)) {
+      const reversed = sentence.match(/^(.*?)\s+(?:interessiert|interessieren)\s+mich\s+nicht\s*$/i);
+      if (reversed) { no.push(...terms(reversed[1])); continue; }
+      const [positive, negative] = sentence.split(/\b(?:kein(?:e|en|er|em|es)?|ohne|außer|ausser|nicht)\b/i, 2);
+      yes.push(...terms(positive));
+      if (negative) no.push(...terms(negative));
+    }
+    return {yes: [...new Set(yes)].filter(t => !no.includes(t)).slice(0,36), no: [...new Set(no)]};
+  }
+  function matches(term, tokens) {
+    const variants = groups.find(g => g[0] === term) || groups.find(g => g.includes(term)) || [term];
+    return variants.some(v => v.includes(' ') ? (' ' + tokens.join(' ') + ' ').includes(' ' + v + ' ') :
+      tokens.some(word => word === v || (v.length >= 4 && word.startsWith(v)) ||
+        (v.length >= 6 && word.includes(v))));
+  }
+  function rank(profile) {
+    const {yes, no} = parse(profile);
+    const locations = ['wien','wiener','osterreich','osterreichisch','osterreichische'];
+    const meaningful = yes.filter(t => !locations.includes(t));
+    const hits = [];
+    for (const item of items) {
+      const tokens = words(item.title);
+      if (no.some(t => matches(t, tokens))) continue;
+      const reasons = yes.filter(t => matches(t, tokens));
+      if (!reasons.length || (meaningful.length && !reasons.some(t => meaningful.includes(t)))) continue;
+      hits.push({...item, reasons});
+    }
+    return hits.sort((a,b) => b.reasons.length - a.reasons.length || b.date.localeCompare(a.date));
+  }
+  const empty = {text:'', exclude:''};
+  function show(profile, notice = '') {
+    panel.hidden = !form && !profile.text;
+    const out = id('vorschlaege');
+    out.replaceChildren();
+    const results = profile.text ? rank(profile).slice(0, form ? 5 : 3) : [];
+    for (const {title, link, date, reasons} of results) {
+      const a = document.createElement('a');
+      a.href = link;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      const meta = document.createElement('small');
+      meta.textContent = date.split('-').reverse().join('.') + ' · ' + reasons.slice(0,3).map(label).join(' · ');
+      a.append(meta, title);
+      out.append(a);
+    }
+    id('trefferinfo').textContent = notice || (!profile.text ? '' : results.length ?
+      'Passend zu deinen Interessen' : 'Gerade kein passender Artikel. Versuche ein breiteres Thema.');
+  }
+  function restore() {
+    let profile = empty;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (typeof saved?.text === 'string' && typeof saved.exclude === 'string') profile = saved;
+    } catch {}
+    if (form) {
+      id('freitext').value = profile.text;
+      id('ausschluss').value = profile.exclude;
+      id('interessen').open = !profile.text || location.hash === '#interessen';
+      id('interessen').querySelector('summary').textContent = profile.text ? 'Interessen bearbeiten' : 'Was interessiert dich?';
+    }
+    show(profile);
+  }
+  if (form) {
+    form.onsubmit = event => {
+      event.preventDefault();
+      const profile = {text:id('freitext').value.trim(), exclude:id('ausschluss').value.trim()};
+      if (!parse(profile).yes.length) {
+        id('trefferinfo').textContent = 'Nenne mindestens ein Interesse, etwa „Strompreise“.';
+        return;
+      }
+      try {
+        localStorage.setItem(key, JSON.stringify(profile));
+        id('interessen').open = false;
+        id('interessen').querySelector('summary').textContent = 'Interessen bearbeiten';
+        show(profile);
+      } catch { show(profile, 'Speichern ist blockiert. Diese Auswahl gilt nur hier.'); }
+    };
+    id('vergessen').onclick = () => {
+      try { localStorage.removeItem(key); }
+      catch {
+        form.reset();
+        show(empty, 'Der Browserspeicher ist blockiert. Löschen nicht bestätigt.');
+        return;
+      }
+      restore();
+      id('freitext').focus();
+    };
+  }
+  restore();
+  window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
+  window.addEventListener('storage', event => { if (!event.key || event.key === key) restore(); });
 })();
 </script></body>
 </html>
