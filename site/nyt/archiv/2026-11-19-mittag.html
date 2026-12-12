@@ -198,11 +198,14 @@
     /* Fallback: h2 außerhalb story-card (dossier/archiv) */
     h2 { margin: 28px 0 10px; }
     /* ── Accordion (Story-Sektionen) ── */
-    .story-head {
-      display: flex; gap: 12px; align-items: flex-start;
-      cursor: pointer; padding: 0 0 12px;
+    h2.story-head { margin: 0; padding: 0; }
+    .story-head button {
+      display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;
+      width: 100%; padding: 0 0 12px; cursor: pointer;
+      border: 0; background: none; color: inherit; font: inherit;
+      letter-spacing: inherit; text-align: start;
     }
-    .story-head h2 { flex: 1; margin: 0; padding: 0; }
+    .story-head button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
     .story-head .chev {
       flex: none; width: 27px; height: 27px; border-radius: 50%;
       background: var(--surface-tint); color: var(--dim);
@@ -210,10 +213,8 @@
       display: flex; align-items: center; justify-content: center;
       line-height: 1; flex-shrink: 0; margin-top: 2px;
     }
-    .story-body { max-height: 0; opacity: 0; overflow: hidden;
-      transition: max-height .3s ease, opacity .2s ease; }
-    .story-card.open .story-body { max-height: 2000px; opacity: 1;
-      transition: max-height .45s ease, opacity .35s ease; }
+    .story-body { display: flow-root; }
+    .story-body[hidden] { display: none; }
     .story-body p { color: var(--fg); }
     /* ── „Was ist neu / Warum es zählt" als WARUM-Mikrozeile (Richtung C) ── */
     .story-body p > strong:first-child {
@@ -605,7 +606,7 @@
   })();
   // Accordion: Story-Karten auf-/zuklappbar machen
   (function(){
-    document.querySelectorAll('.story-card').forEach(function(card){
+    document.querySelectorAll('.story-card').forEach(function(card,index){
       var h2=card.querySelector('h2');
       if(!h2) return;
       // "Deine Themen" und andere Sonder-h2 nicht als Accordion behandeln
@@ -625,21 +626,28 @@
       // Der Vollständigkeits-Beweis startet eingeklappt: Er ist Beleg, kein Inhalt.
       var zu=h2.classList.contains('pruef-head');
       if(zu) card.classList.add('pruef-card');
-      // Chevron-Button
+      // Native Taste in der Überschrift: Enter und Leertaste lösen click aus.
+      var toggle=document.createElement('button');
+      toggle.type='button';
+      body.id='story-body-'+index;
+      toggle.setAttribute('aria-controls',body.id);
+      var title=document.createElement('span');
+      while(h2.firstChild) title.appendChild(h2.firstChild);
       var chev=document.createElement('span');
-      chev.className='chev'; chev.textContent=zu?'+':'–';
-      // Head-Wrapper
-      var head=document.createElement('div');
-      head.className='story-head';
-      card.insertBefore(head,h2);
-      head.appendChild(h2);
-      head.appendChild(chev);
+      chev.className='chev';
+      chev.setAttribute('aria-hidden','true');
+      toggle.appendChild(title);
+      toggle.appendChild(chev);
+      h2.classList.add('story-head');
+      h2.appendChild(toggle);
       card.appendChild(body);
-      if(!zu) card.classList.add('open');
-      head.addEventListener('click',function(){
-        card.classList.toggle('open');
-        chev.textContent=card.classList.contains('open')?'–':'+';
-      });
+      function setOpen(open){
+        body.hidden=!open;
+        toggle.setAttribute('aria-expanded',String(open));
+        chev.textContent=open?'–':'+';
+      }
+      setOpen(!zu);
+      toggle.addEventListener('click',function(){ setOpen(body.hidden); });
     });
   })();
   // Artikel-Feedback
@@ -647,17 +655,24 @@
     var bar=btn.closest('.article-fb');
     var key='afb_'+bar.dataset.key;
     var vote=btn.dataset.vote;
-    var prev=localStorage.getItem(key);
+    var prev=btn.classList.contains('active')?vote:null;
     bar.querySelectorAll('.fb-btn').forEach(function(b){b.classList.remove('active');});
-    if(prev!==vote){localStorage.setItem(key,vote);btn.classList.add('active');
+    if(prev!==vote){
+      try{localStorage.setItem(key,vote);}catch(e){}
+      btn.classList.add('active');
       if(window.__zaehleFeedback) window.__zaehleFeedback(bar.dataset.key);
       if(window.__zaehleVote) window.__zaehleVote(bar.dataset.key,vote);}
-    else{localStorage.removeItem(key);}
+    else{try{localStorage.removeItem(key);}catch(e){}}
+    bar.querySelectorAll('.fb-btn').forEach(function(b){
+      b.setAttribute('aria-pressed',String(b.classList.contains('active')));
+    });
   }
   document.querySelectorAll('.article-fb').forEach(function(bar){
-    var saved=localStorage.getItem('afb_'+bar.dataset.key);
-    if(saved){var b=bar.querySelector('[data-vote="'+saved+'"]');if(b)b.classList.add('active');}
+    var saved=null;
+    try{saved=localStorage.getItem('afb_'+bar.dataset.key);}catch(e){}
     bar.querySelectorAll('.fb-btn').forEach(function(btn){
+      btn.classList.toggle('active',btn.dataset.vote===saved);
+      btn.setAttribute('aria-pressed',String(btn.dataset.vote===saved));
       btn.addEventListener('click',function(){castVote(btn);});
     });
   });
@@ -719,13 +734,21 @@
   (function(){
     var done=document.querySelector('.done');
     var akt=window.__AKTUELLE_AUSGABE__;
+    var presse=document.documentElement.lang==='de';
+    var header=document.querySelector('.lagebild-header[data-ausgabe]');
+    if(presse && header) akt=header.dataset.ausgabe;
     if(!done||!akt) return;
     done.style.cursor='pointer';
     done.setAttribute('title','Mark as read');
     function merken(){
       try{
-        localStorage.setItem('gelesen_bis',akt);
-        localStorage.setItem('gelesen_'+akt,'1');
+        if(presse){
+          localStorage.setItem('presse:gelesen:'+akt,'1');
+          if(!localStorage.getItem('presse:start')) localStorage.setItem('presse:start',akt);
+        } else {
+          localStorage.setItem('gelesen_bis',akt);
+          localStorage.setItem('gelesen_'+akt,'1');
+        }
         done.classList.add('gelesen');
         var bar=document.querySelector('.nachholen');
         if(bar) bar.remove();
@@ -735,13 +758,14 @@
     // Wer bis zur Abschlusszeile gescrollt hat, hat gelesen.
     if('IntersectionObserver' in window){
       new IntersectionObserver(function(entries,obs){
-        entries.forEach(function(e){ if(e.isIntersecting){ merken(); obs.disconnect(); } });
+        entries.forEach(function(e){ if(e.isIntersecting && e.intersectionRatio>=0.9){ merken(); obs.disconnect(); } });
       },{threshold:0.9}).observe(done);
     }
   })();
   // Nachhol-Leiste: Wer zwei Ausgaben verpasst hat, ist nicht auf Stand — auch
   // wenn die aktuelle Ausgabe nur das jüngste Delta zeigt.
   (function(){
+    if(document.getElementById('lesestand')) return;
     var liste=window.__AUSGABEN__;
     if(!liste||!liste.length) return;
     var wrap=document.querySelector('.wrap');
