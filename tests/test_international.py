@@ -1,0 +1,81 @@
+"""External news and local matching without downloading any model during CI."""
+from datetime import date
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+from copilot import international as news
+
+
+def test_reuters():
+    xml = b"""<rss><channel><item>
+      <title>New climate targets - Reuters</title>
+      <source url="https://www.reuters.com">Reuters</source>
+      <pubDate>Fri, 11 Dec 2026 23:30:00 GMT</pubDate>
+      <link>https://news.google.com/rss/articles/CBMi123?oc=5</link>
+    </item></channel></rss>"""
+    today = date(2026, 12, 12)
+    rows = news.parse_feed("Reuters", xml, today)
+    assert rows[0]["date"] == "2026-12-12" and rows[0]["title"] == "New climate targets"
+    assert rows[0]["link"].endswith("CBMi123")
+    for bad in (xml.replace(b"www.reuters.com", b"example.org"),
+                xml.replace(b"news.google.com", b"news.google.com.example.org"),
+                xml.replace(b"/rss/articles/", b"/redirect/"),
+                xml.replace(b"GMT", b"")):
+        assert not news.parse_feed("Reuters", bad, today)
+    with pytest.raises(ValueError):
+        news.parse_feed("Reuters", b"<!DOCTYPE rss>" + xml, today)
+
+
+def test_refresh(monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    today = datetime.now(ZoneInfo("Europe/Vienna")).date()
+    def entry(source, number, age=0):
+        return dict(source=source, date=date.fromordinal(today.toordinal()-age).isoformat(),
+                    title=f"News {number}", link=news.FEEDS[source].rsplit("/", 1)[0]+f"/{number}")
+    old = entry("Import AI", 31, 12)
+    state = {"international": [old, old, entry("One Useful Thing", 5, 14), entry("OpenAI", 7, 7)]}
+    monkeypatch.setattr(news, "collect", lambda source, day:
+                        [entry(source, i) for i in range(10)] if source=="Interconnects" else [])
+    news.refresh(state)
+    assert len(state["international"]) == 6
+    assert state["international"][-1]["source"] == "Import AI"
+
+
+def test_local_model():
+    if not shutil.which("node"):
+        pytest.skip("Node fehlt")
+    subprocess.run(["node", "-e", """
+const assert=require('node:assert/strict');
+const {compute,selection,job}=require('./copilot/kompass.js');
+const {compare}=require('./site/semantic.js');
+const data={edition:'2026-12-12-mittag',rows:['Rooftop panels','Urban transport','Clean energy',
+  'Rent rises in Graz','Power grid congestion','Space','Sport'].map((title,i)=>({
+    title,id:String(i),date:'2026-12-12',earlier:[],source:i===6?'OpenAI':'Reuters',edition:''
+  }))};
+const memory={read:{},votes:{},radar:['Sonnenstrom'],disabled:['OpenAI']};
+const prefs={text:'Photovoltaik. Mieten in Wien. Kein Sport.',exclude:'Raumfahrt'};
+const input=job(data,prefs,memory);
+assert.deepEqual(input.interests,['Photovoltaik','Mieten in Wien']);
+assert.equal(input.stories.length,6);
+assert.equal(compute(data,{text:'Strom',exclude:''},memory)[0].id,'4');
+assert.deepEqual(selection(data,compute(data,prefs,memory),true),[]);
+const vector=t=>t==='Mieten in Wien'||t.startsWith('Rent')?[0,1,0]:
+  ['Raumfahrt','Space','Sport'].includes(t)?[0,0,1]:[1,0,0];
+const mock=async texts=>({tolist:()=>texts.map(vector)});
+(async()=>{
+  let progress;
+  const scores=await compare(mock,input,p=>progress=p);
+  assert.equal(progress,100);
+  const rows=compute(data,prefs,memory,scores);
+  assert.equal(rows.find(r=>r.id==='3').semantic,undefined);
+  assert.equal(rows.find(r=>r.id==='5').excluded,true);
+  const result=selection(data,rows,true);
+  assert.equal(result.length,2);
+  assert.deepEqual(result[0].watches,['Sonnenstrom']);
+  assert.equal(result[0].semantic,'Photovoltaik');
+})().catch(err=>{console.error(err);process.exit(1)});
+"""], cwd=Path(__file__).resolve().parents[1], check=True)

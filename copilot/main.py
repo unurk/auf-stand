@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from . import budget as budget_mod
 from . import (
     deliver, epaper, i18n, karte, leserprofil, profil, qualitaet, render, slot, state, synthesize, titelcheck,
-    telegram, tts, vorausschau, webpush, kompass,
+    telegram, tts, vorausschau, webpush, kompass, international,
 )
 from .fetch import fetch_all, filter_recent
 
@@ -437,6 +437,8 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
 
     if not keep_seen:
         points = len(re.findall(r"^## [0-9]", lagebild, re.MULTILINE))
+        if lang == "de":
+            international.refresh(current_state)
         state.save_topic_articles(current_state, all_topics, result.articles)
         state.mark_seen(articles, current_state, edition)
         state.record_stats(
@@ -505,6 +507,8 @@ def _ruhe_ausgabe(
 
     telegram.send_telegram(md, config.get("telegram_chat_ids", []))
     if not keep_seen:
+        if lang == "de":
+            international.refresh(current_state)
         state.record_stats(
             current_state, edition, 0, len(md.split()), 0,
             secs=qualitaet.lesezeit_sekunden(md, float(i18n.t(lang, "words_per_sec"))),
@@ -649,7 +653,7 @@ def main() -> int:
             print("VAPID-Schlüsselpaar erzeugt — als GitHub-Secrets / in .env hinterlegen:\n")
             print(f"VAPID_PUBLIC_KEY={pub}")
             print(f"VAPID_PRIVATE_KEY={priv}")
-            print("VAPID_SUBJECT=mailto:unur@gmx.at")
+            print("VAPID_SUBJECT=mailto:admin@example.org  # Eigene Kontaktadresse einsetzen")
             return 0
         return run_edition(args.command, config, args.dry_run, args.keep_seen)
     except Exception as exc:
