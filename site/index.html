@@ -808,10 +808,10 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
   const lex = text => ' ' + words(text).join(' ') + ' ';
   const unique = a => [...new Set(a)];
   const providers=['Reuters','Import AI','Interconnects','One Useful Thing','OpenAI','Google DeepMind','Google Research'];
-  const names=new Map(providers.map(name=>[norm(name).replaceAll(' ',''),name]));
+  const names=new Map([...providers,'ORF','ORF Wien','tagesschau','Die Presse'].map(name=>[norm(name).replaceAll(' ',''),name]));
   function tokens(s) {
     // Treat publisher names as units. “One Useful Thing” must not match “one”.
-    const text=norm(s).replace(/\b(import ai|one useful thing|google research|google deepmind)\b/g,
+    const text=norm(s).replace(/\b(import ai|one useful thing|google research|google deepmind|orf wien|die presse)\b/g,
       name=>name.replaceAll(' ',''));
     return unique(words(text).filter(w => !stopWords.has(w)));
   }
@@ -900,7 +900,7 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
     const age = d => (Date.parse(today)-Date.parse(d))/86400000;
     return data.rows.filter(row=>enabled(row,memory)).map(row=>{
       const text=lex([row.title,row.fact||'',...(row.tags||[]),row.group||'',row.source==='ORF Wien'?'Wien':''].join(' '));
-      const named=[...names].filter(([,label])=>label===row.source).map(([term])=>term);
+      const named=[norm(origin(row)).replaceAll(' ','')];
       const hits=unique([...related(p.yes,text),...named.filter(t=>p.yes.includes(t))]).filter(term=>{
         const scoped=p.scopes.filter(pair=>pair.includes(term));
         return !scoped.length || scoped.some(pair=>pair.every(t=>match(t,text)));
@@ -939,7 +939,7 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
       if(sorted.length>=5)break;
       if(!sorted.some(r=>origin(r)===source))sorted.push(local.find(r=>origin(r)===source));
     }
-    if(memory.mode==='subs' || (!sorted.length && memory.disabled?.includes('Die Presse'))) {
+    if(memory.mode==='subs' || (!sorted.length && (memory.mode==='free' || memory.disabled?.includes('Die Presse')))) {
       for(const row of usable)if(!sorted.includes(row))sorted.push(row);
     }
     // Ein Platz bleibt für die wichtigste aktuelle Nachricht reserviert.
@@ -1084,7 +1084,7 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
     const missed=rows.filter(r=>r.edition===data.edition && (r.excluded||r.muted)).length;
     const read=rows.filter(r=>r.seen && r.days<3);
     const panel=slot==='abend' ? rows.filter(r=>r.days===0 && r.fact && !r.excluded && !r.muted) : [];
-    const finished=memory.batch.ids.length && !n;
+    const finished=!n && (memory.batch.ids.length>0 || read.some(r=>r.edition===data.edition));
     const welcome=n?greeting+(name?', '+name:'')+'.':finished?'Du bist auf Stand.':'Keine Treffer.';
     const scope=modes[memory.mode]||'Alle Quellen';
     return `<div class="cover">
@@ -1169,7 +1169,7 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
       return `<div class="publication">
         ${badge(source)}
         <div><b>${esc(publisher(row))}</b>
-          <span>${isEnglish(row)?'EN':'DE'} · ${count?count+(count===1?' Titel':' Titel'):'Keine Titel'}${isOpen(row)?' · Ohne Abo':''}</span>
+          <span>${isEnglish(row)?'EN':'DE'} · ${count?count+' Titel':'Keine Titel'}${isOpen(row)?' · Ohne Abo':''}</span>
         </div>
         ${isOpen(row)?'':`<button data-act="subscribe" data-name="${esc(source)}" aria-pressed="${isSub}" aria-label="Mein Abo bei ${esc(source)}" class="abo">${isSub?icon('check'):icon('plus')} Abo</button>`}
         <input aria-label="${esc(source)} im Briefing" type="checkbox" role="switch" name="feed" value="${esc(source)}" ${active?'checked':''} ${selectable?'':'disabled'}>
@@ -1263,6 +1263,7 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
     release();
     active=id; scores={};
     if(!input)return showStatus('');
+    if(!input.stories.length)return showStatus('');
     if(!input.interests.length && !input.questions.length && !input.avoid.length)
       return showStatus('Für die semantische Auswahl fehlt noch ein Interesse oder eine Radarfrage.');
     const failed=()=>{
@@ -1285,7 +1286,7 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
         showStatus('Nach Bedeutung ausgewählt · auf diesem Gerät');
         if(!memory.batch?.semantic) delete memory.batch;
         // Never interrupt a draft, audio or an article already being read.
-        if(tab==='heute' && !playing && !$('details[open]') && !$('main').scrollTop){
+        if(tab==='heute' && !playing && !$('dialog[open]') && !$('details[open]') && !$('main').scrollTop){
           draw(false);
         } else if(tab!=='welt'){
           $('#apply-model').hidden=false;
@@ -1350,8 +1351,8 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
       const label=d.get('label').trim();
       let url;
       try{ url=new URL(d.get('url')); }catch{return toast('Bitte gib eine gültige Adresse an.');}
-      if(!label||url.protocol!=='https:'||url.username||url.password)
-        return toast('Name und HTTPS-Adresse ohne Anmeldedaten eingeben.');
+      if(!label||url.protocol!=='https:'||url.username||url.password||url.search||url.hash)
+        return toast('Bitte nur Name und HTTPS-Adresse ohne Parameter oder Anmeldedaten eingeben.');
       if(memory.links.some(l=>l.url===url.href))return toast('Schon gespeichert.');
       memory.links.push({label,url:url.href});
       save();draw(false);toast('Direktlink gespeichert.');return;

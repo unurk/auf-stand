@@ -55,7 +55,10 @@ def test_zwei_titel_eine_quelle(tmp_path):
 
 def test_start_ohne_externen_zaehler():
     page = kompass.einbauen('<head></head><body><script>window.__ZAEHLER__={}</script>'
-                            '<script>sendExternalFeedback()</script></body>', {"rows": []})
+                            '<script>sendExternalFeedback()</script>'
+                            '<div class="streak">8 Tage in Folge</div>'
+                            '<div class="done">8. Tag in Folge</div></body>', {"rows": []})
+    assert "in Folge" not in page
     assert "__ZAEHLER__" not in page and "sendExternalFeedback" not in page
     assert "serviceWorker.register" in page
 
@@ -104,7 +107,9 @@ def test_mobil(tmp_path):
                             '<div class="app"></div></body></html>', data)
     script = """
     const find=s=>document.querySelector('#briefing '+s);
-    const check=value=>{if(!value)throw Error('Assertion failed');};
+    let step=0;
+    window.addEventListener('error',e=>document.body.dataset.error=step+' '+e.message);
+    const check=value=>{step++;if(!value)throw Error('Assertion failed');};
     const nav=hash=>{location.hash=hash;window.dispatchEvent(new Event('hashchange'));};
     check(find('article h2').textContent==='Mieten in Wien');
     find('[data-act=pin]').click();
@@ -180,26 +185,4 @@ def test_mobil(tmp_path):
     result = subprocess.run([browser, "--headless", "--no-sandbox", "--disable-background-networking",
                              f"--user-data-dir={tmp_path / 'profile'}", "--window-size=390,844",
                              "--dump-dom", path.as_uri()], capture_output=True, text=True, timeout=30)
-    assert 'data-test="passed"' in result.stdout, result.stderr[-1000:]
-
-
-def test_check_mobile_design(tmp_path):
-    """Review a fresh, public issue on a narrow phone while developing the theme."""
-    import base64
-    import warnings
-    from PIL import Image
-    browser = shutil.which("google-chrome")
-    if not browser:
-        pytest.skip("Chrome fehlt")
-    page = (ASSETS.parent/"site/index.html").resolve()
-    for i, suffix in enumerate(["", "#quellen"]):
-        dest = tmp_path / f"view{i}.png"
-        subprocess.run([browser, "--headless", "--no-sandbox", "--disable-background-networking",
-                        f"--user-data-dir={tmp_path / 'clean'}", "--window-size=390,844",
-                        "--hide-scrollbars", f"--screenshot={dest}", page.as_uri()+suffix],
-                       check=True, capture_output=True, timeout=30)
-        frame = Image.open(dest)
-        frame.save(dest.with_suffix(".webp"), quality=82)
-        encoded = base64.b64encode(dest.with_suffix(".webp").read_bytes()).decode()
-        warnings.warn(f"Design view {i}\n"+"\n".join(f"VIEW{i}_{k}: "+encoded[k:k+1500]
-                                                    for k in range(0,len(encoded),1500)))
+    assert 'data-test="passed"' in result.stdout, result.stdout.partition('<body')[2][:300]
