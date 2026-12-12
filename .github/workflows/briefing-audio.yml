@@ -1,0 +1,33 @@
+name: Briefing audio
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/briefing-audio.yml'
+      - 'copilot/briefing_audio.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pocket TTS on CPU
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          python -m pip install pocket-tts==4.0.1
+      - name: German voice check
+        run: |
+          pocket-tts generate --language german --voice juergen --text "Guten Morgen aus Wien. Hier ist dein persönliches Briefing von Auf Stand." --output-path juergen.wav
+          python -c "import wave; w=wave.open('juergen.wav'); assert 1 < w.getnframes()/w.getframerate() < 18"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juergen
+          path: juergen.wav
+          retention-days: 2
