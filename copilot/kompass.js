@@ -201,7 +201,8 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const short=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.';
   const icons={
-    heute:'M3 19h18M1 22h22M6 16a6 6 0 0 1 12 0M12 3v3M3.3 7.3l2.2 2.2M20.7 7.3l-2.2 2.2M2 14h1M21 14h1',
+    heute:'M5 3h12q2 0 2 2v14q0 2 2 2H5q-2 0-2-2V5q0-2 2-2z M21 21q1 0 1-2V8 M7 8h8M7 12h8M7 16h4',
+    wave:'M2 10v4m4-8v12m4-16v20m4-15v10m4-13v16m4-10v4',
     quellen:'M3 4q5-1 9 2 4-3 9-2v15q-4-1-9 2-5-3-9-2zM12 6v15',
     saved:'M5 5q0-2 2-2h10q2 0 2 2v16l-7-5-7 5z',
     adjust:'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
@@ -278,7 +279,7 @@
         playing?(speech?icon('stop')+' Stoppen':icon('pause')+' Pause'):
         objectUrl&&!player.ended?icon('play')+' Weiter':playLabel();
     msg.textContent=speech?'Gerätestimme':busy?'Audio wird geladen …':
-      voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Studioaufnahme noch nicht verfügbar';
+      voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Noch keine Aufnahme';
     $('#audio-tools').hidden=!objectUrl;
     $('#device-audio').hidden=!!(busy||objectUrl||speech||voices||loading||!window.speechSynthesis);
     $('#speed').textContent=String(speed).replace('.',',')+'×';
@@ -436,15 +437,14 @@
     const welcome=n?greeting+(name?', '+name:'')+'.':finished?'Du bist auf Stand.':'Keine Treffer.';
     const scope=modes[memory.mode]||'Alle Quellen';
     return `<div class="cover">
-      ${document.getElementById('horizon').innerHTML}
       <div class="coverText">
-        <div class="eyebrow">${esc(stamp)}</div>
-        <h1 class="${welcome.length>16?'long':''}">${esc(welcome)}</h1>
+        <div class="edition">${n?icon('wave'):''}${slot==='catchup'||edition==='Ausgabe'?edition:edition+'ausgabe'}</div>
+        <h1>${esc(welcome)}</h1>
+      </div>
         ${n?'<button class="listen" data-act="audio">'+playLabel()+'</button>':
           '<a class="listen" href="'+(finished?'#radar':'#quellen')+'">'+(finished?'Zum Radar':n?n+' Meldungen':'Quellen wählen')+'</a>'}
-      </div>
+      ${n?playerMarkup():''}
     </div>
-    ${n?playerMarkup():''}
     ${n?'<div class="sectionHead"><b>Dein Briefing <span>'+n+'</span></b><a href="#quellen">'+icon('adjust')+scope+'</a></div>':
         '<p class="sub">'+(finished?'Du hast alle Meldungen dieser Auswahl gelesen.':memory.mode==='subs'?'Markiere deine Abos unter Quellen oder ändere deine Auswahl.':'Für diese Auswahl gibt es gerade keine neuen Meldungen.')+'</p>'}
     ${brief.map(card).join('')}
@@ -555,7 +555,7 @@
         `<button data-act="${key}" data-item="${value}" aria-pressed="${(memory[key]||defaultKey)===value}">${label}</button>`).join('');
     }
     return `<div class="masthead">
-      <a href="#heute" class="logo"><img src="zeichen.svg" width="32" height="32" alt="">Auf Stand</a>
+      <a href="#heute" class="logo">Auf Stand${tab==='heute'?'<span>'+esc(stamp)+'</span>':''}</a>
       <button data-act="appearance" class="round type" aria-label="Darstellung" aria-haspopup="dialog">Aa</button>
       <a href="${tab==='saved'?'#heute':'#saved'}" class="round library" aria-label="${tab==='saved'?'Schließen':'Leseliste'}">${icon(tab==='saved'?'close':'saved')}</a>
     </div>
@@ -666,6 +666,7 @@
       ${({welt:world,radar,heute:today,quellen:sources,saved:savedPage})[tab]()}</main>
       <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',quellen:'Quellen',welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
       <div role="status" id="meldung"></div>`;
+    root.dataset.tab=tab;
     appearance();
     if($('#recording')){checkClips();paintAudio();}
     $('main').scrollTop=reset?0:previous;

@@ -176,13 +176,12 @@ def einbauen(page, data):
     js = (folder / "kompass.js").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     # Die bisherige Ausgabe bleibt ein funktionierender Fallback ohne JavaScript.
-    artwork = (folder / "horizont.svg").read_text(encoding="utf-8")
     page = re.sub(r"<title>.*?</title>", "<title>Auf Stand · Dein tägliches Briefing</title>", page, count=1)
     page = page.replace('content="auf-stand"', 'content="Auf Stand"')
     page = page.replace('href="apple-touch-icon.png"', 'href="aufstand-touch.png"')
     page = page.replace('href="favicon-32.png" sizes="32x32" type="image/png"',
                         'href="zeichen.svg" type="image/svg+xml"')
-    shell = f'<div id="briefing" hidden></div><template id="horizon">{artwork}</template>'
+    shell = '<div id="briefing" hidden></div>'
     scripts = f'<script type="application/json" id="briefing-data">{payload}</script><script>{js}</script>'
     return (page.replace("</head>", f"<style>{css}</style></head>", 1)
             .replace("<body>", "<body>" + shell, 1)
