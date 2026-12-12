@@ -13,6 +13,7 @@
     ['miet','wohnkosten','mieter','mieten','mietrecht','mietpreis','wohnungsmarkt','wohnungen','wohnungsbestand'],
     ['wohn','wohnung','wohnen','wohnungsmarkt','immobilien'],
     ['strom','strompreise','stromkosten','elektrizitat','energiepreis','electricity','power grid','power demand'],
+    ['stromnetz','stromnetze','stromnetzen','stromnetzbetreiber','power grid','electricity grid','grid congestion'],
     ['energie','strom','fernwarme','energiepreis','gaspreis'],
     ['ki','ai','openai','chatgpt','kunstliche intelligenz','artificial intelligence','machine learning','deepmind','llm','gpt'],
     ['agent','agenten','agentic','agentensysteme','kiagenten','agents','autonomous agents'],
@@ -32,8 +33,16 @@
   ];
   const lex = text => ' ' + words(text).join(' ') + ' ';
   const unique = a => [...new Set(a)];
-  const tokens = s => unique(words(s).filter(w => !stopWords.has(w)));
+  const providers=['Reuters','Import AI','Interconnects','One Useful Thing','OpenAI','Google DeepMind','Google Research'];
+  const names=new Map(providers.map(name=>[norm(name).replaceAll(' ',''),name]));
+  function tokens(s) {
+    // Treat publisher names as units. “One Useful Thing” must not match “one”.
+    const text=norm(s).replace(/\b(import ai|one useful thing|google research|google deepmind)\b/g,
+      name=>name.replaceAll(' ',''));
+    return unique(words(text).filter(w => !stopWords.has(w)));
+  }
   function match(term, text) {
+    if(names.has(term))return text.includes(' '+norm(names.get(term))+' ');
     const group = concepts.find(c=>c[0]===term) || concepts.find(c=>c.includes(term)) || [term];
     return group.some(t => text.includes(' '+t+(t.length<=3?' ':''))
       || (t.length>=6 && text.includes(t)));
@@ -57,7 +66,7 @@
     return {yes:unique(yes),no:unique(no),scopes};
   }
   const geo = t => /^(wien|osterreich)/.test(t);
-  const pretty = w => ({ki:'KI',ai:'AI',eu:'EU',usa:'USA',ezb:'EZB',atx:'ATX',borse:'Börse',
+  const pretty = w => names.get(w) || ({ki:'KI',ai:'AI',eu:'EU',usa:'USA',ezb:'EZB',atx:'ATX',borse:'Börse',
     osterreich:'Österreich',fussball:'Fußball',offis:'Öffis'}[w] || w[0].toUpperCase()+w.slice(1));
   function related(terms, text, strict=false) {
     const hits=terms.filter(t=>match(t,text));
@@ -67,7 +76,6 @@
         hits.filter(t=>!geo(t)).length < Math.min(2, subject.length))) return [];
     return hits;
   }
-  const providers=['Reuters','Import AI','Interconnects','One Useful Thing','OpenAI','Google DeepMind','Google Research'];
   const publisher=r=>r.source==='Reuters'?'Reuters via Google News':r.source;
   const enabled=(row,memory)=>!row.source || !(memory.disabled||[]).includes(row.source);
   function prompts(prefs) {
@@ -91,7 +99,7 @@
       }))};
   }
   function compatible(scope,text) {
-    return scope.yes.filter(geo).every(t=>match(t,text)) &&
+    return scope.yes.filter(t=>geo(t) || names.has(t)).every(t=>match(t,text)) &&
       scope.scopes.every(([,b])=>match(b,text));
   }
   function compute(data, prefs, memory, scores={}) {
@@ -138,18 +146,27 @@
     // Ein Platz bleibt für die wichtigste aktuelle Nachricht reserviert.
     const lead=editorial.find(r=>r.edition===data.edition);
     const result=[],titles=new Set(),links=new Set();
+    const deferred=[];
+    // Prefer a second perspective when two sources cover the same interest.
     for(const row of sorted){
+      if(row.source && result.some(r=>r.source===row.source)){
+        deferred.push(row);continue;
+      }
       if(row.source && result.filter(r=>r.source).length>=2)continue;
       const key=lex(row.title);
       if(titles.has(key) || (row.link && links.has(row.link)))continue;
       titles.add(key);links.add(row.link);result.push(row);
       if(result.length===5)break;
     }
+    if(result.length<5 && result.filter(r=>r.source).length===1) {
+      const second=deferred.find(r=>!titles.has(lex(r.title)) && (!r.link || !links.has(r.link)));
+      if(second)result.push(second);
+    }
     if (lead && !result.includes(lead)) {
       const identical=result.findIndex(r=>lex(r.title)===lex(lead.title) || (r.link && r.link===lead.link));
       result[identical<0?Math.min(result.length,4):identical]=lead;
     }
-    return result;
+    return result.sort((a,b)=>b.score-a.score);
   }
   if (typeof document==='undefined') { module.exports={compute,selection,parse,job}; return; }
 

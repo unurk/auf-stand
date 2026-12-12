@@ -63,6 +63,14 @@ assert.deepEqual(input.interests,['Photovoltaik','Mieten in Wien']);
 assert.equal(input.stories.length,6);
 assert.equal(compute(data,{text:'Strom',exclude:''},memory)[0].id,'4');
 assert.deepEqual(selection(data,compute(data,prefs,memory),true),[]);
+assert.equal(compute(data,{text:'Stromnetze',exclude:''},memory)[0].id,'4');
+const titles={...data,rows:[
+  {...data.rows[0],source:'One Useful Thing'},
+  {...data.rows[1],title:'One thing to remember'}
+]};
+const named=compute(titles,{text:'One Useful Thing',exclude:''},memory,
+  {'1':{interests:[.9],questions:[0],avoid:0}});
+assert.deepEqual(selection(titles,named,true).map(r=>r.id),['0']);
 const vector=t=>t==='Mieten in Wien'||t.startsWith('Rent')?[0,1,0]:
   ['Raumfahrt','Space','Sport'].includes(t)?[0,0,1]:[1,0,0];
 const mock=async texts=>({tolist:()=>texts.map(vector)});
