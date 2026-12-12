@@ -12,7 +12,7 @@ import yaml
 
 from . import i18n as _i18n
 from . import podcast as _podcast
-from . import startseite, auswahl
+from . import startseite, auswahl, kompass
 from . import qualitaet as _qualitaet
 from . import render as _render
 
@@ -2194,12 +2194,12 @@ def _build_presse_site() -> Path:
     # der Lese-Stand liegt im Browser).
     latest_content = startseite.einstieg(latest_content)
     latest_content += "\n" + _ausgaben_script(editions, "de")
-    latest_content += _zaehler_script(config)
 
     title = _label(latest_d, latest_edition, "de")
     index_html = _render_page(title, latest_content, "lagebild")
     index_html = auswahl.einbauen(startseite.ausstatten(index_html), presse_titel)
-    index.write_text(index_html, encoding="utf-8")
+    data = kompass.paket(editions, auswahl.katalog(presse_titel), state.get("signale", {}))
+    index.write_text(kompass.einbauen(index_html, data), encoding="utf-8")
 
     # Podcast-Feed: bringt die Audio-Ausgabe nach CarPlay, Spotify und Co.
     config_site_url = config.get("site_url", "https://unurk.github.io/auf-stand/")

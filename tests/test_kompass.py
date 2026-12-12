@@ -1,0 +1,127 @@
+"""Auf Stand: Ausgabenwechsel, private Auswahl und Rückfall bei KI-Ausfall."""
+from datetime import date
+from pathlib import Path
+import json
+import shutil
+import subprocess
+from types import SimpleNamespace
+
+import pytest
+
+from copilot import kompass, synthesize
+
+LINK = "https://www.diepresse.com/123/artikel"
+MD = f"[Lesen]({LINK})"
+ASSETS = Path(kompass.__file__).parent
+
+
+def test_signale_ohne_profil(monkeypatch):
+    a = SimpleNamespace(title="Stromtarif sinkt", teaser="Für Mieter", link=LINK)
+    monkeypatch.setattr(synthesize, "_provider_configured", lambda config: True)
+    calls = []
+
+    def model(prompt, *args, **kwargs):
+        calls.append(prompt)
+        return '{"123":{"tags":["Strom"],"gruppe":"Mieter","wichtig":true,"neu":true}}'
+
+    monkeypatch.setattr(synthesize, "_complete", model)
+    s = kompass.einordnen([a], MD, {"profile": "Geheim"}, {})
+    assert "Geheim" not in calls[0] and not s["123"]["changed"]
+    assert s["123"]["group"] == "Mieter"
+    assert kompass.einordnen([a], MD, {}, s) == s and len(calls) == 1
+    sent = {"123": s["123"]["rev"]}
+    assert not kompass.push_erlaubt("mittag", MD, s, sent)
+    assert kompass.push_erlaubt("abend", MD, s, sent)
+    a.title = "Stromtarif steigt wieder"
+    updated = kompass.einordnen([a], MD, {}, s)
+    assert kompass.push_erlaubt("nachmittag", MD, updated, sent)
+    updated["123"]["urgent"] = False
+    assert not kompass.push_erlaubt("nachmittag", MD, updated, {})
+    monkeypatch.setattr(synthesize, "_complete", lambda *a, **k: "kaputt")
+    assert kompass.push_erlaubt("mittag", MD, kompass.einordnen([a], MD, {}, {}), {})
+
+
+def test_zwei_titel_eine_quelle(tmp_path):
+    editions = []
+    for i, slot in enumerate(["abend", "morgen"]):
+        path = tmp_path / slot
+        path.write_text(f'<h2>Titel {i}</h2><p><strong>Was ist neu:</strong> Inhalt</p>'
+                        f'<a class="source-link" href="{LINK}-{i}">Lesen</a>', encoding="utf-8")
+        editions.append(((date(2026, 12, 12), 1, slot), path))
+    rows = kompass.paket(editions, [{"date": "2026-09-11", "link": LINK+"alt"}], {})["rows"]
+    assert len(rows) == 1 and rows[0]["earlier"] == ["2026-12-12-morgen"]
+    assert rows[0]["fact"] == "Inhalt" and rows[0]["title"] == "Titel 0"
+
+
+def test_start_ohne_externen_zaehler():
+    page = kompass.einbauen('<head></head><body><script>window.__ZAEHLER__={}</script>'
+                            '<script>sendExternalFeedback()</script></body>', {"rows": []})
+    assert "__ZAEHLER__" not in page and "sendExternalFeedback" not in page
+    assert "serviceWorker.register" in page
+
+
+def test_relevanz():
+    if not shutil.which("node"):
+        pytest.skip("Node fehlt")
+    subprocess.run(["node", "-e", """
+const assert=require('node:assert/strict');
+const {compute,selection}=require('./kompass.js');
+const mem={read:{},votes:{},radar:['Mieten in Wien']};
+const data={edition:'2026-12-12-mittag',rows:['Mietrecht in Wien','Mietrecht in Tirol',
+  'KI in der Arztpraxis','KI-Agenten','Kinder','Energiepreise steigen'].map((title,i)=>({
+    title,id:String(i),date:'2026-12-12',earlier:[],edition:'',position:1
+  }))};
+const calc=()=>compute(data,{text:'KI-Agenten und Mieten in Wien, kein Fußball',exclude:'Tirol'},mem);
+const result=()=>selection(data,calc(),true);
+assert.deepEqual(result().map(r=>r.id),['0','3']);
+assert.equal(result()[0].watches.length,1);
+mem.read['0']='abc';
+assert.deepEqual(result().map(r=>r.id),['3']);
+Object.assign(data.rows[0],{changed:true,rev:'def'});
+assert.equal(result()[0].changed,true);
+const all=calc().map(r=>({...r,edition:data.edition,seen:false,excluded:false}));
+assert.equal(selection(data,all,true).length,5);
+assert.equal(selection(data,[],true).length,0);
+"""], cwd=ASSETS, check=True)
+
+
+def test_mobil(tmp_path):
+    browser = shutil.which("google-chrome") or shutil.which("chromium")
+    if not browser:
+        pytest.skip("Chrome fehlt")
+    data = {"edition":"2026-12-12-mittag", "rows":[
+        dict(id="123", edition="2026-12-12-mittag", title="Mieten in Wien",
+             link=LINK, date="2026-12-12", fact="Mieten steigen.", earlier=[], position=0)
+    ]}
+    page = kompass.einbauen('<html><head><meta charset="utf-8"></head><body>'
+                            '<div class="app"></div></body></html>', data)
+    script = """
+    const find=s=>document.querySelector('#briefing '+s);
+    const check=value=>{if(!value)throw Error('Assertion failed');};
+    const nav=hash=>{location.hash=hash;window.dispatchEvent(new Event('hashchange'));};
+    check(find('article h2').textContent==='Mieten in Wien');
+    nav('welt');
+    find('textarea').value='Mieten in Wien';
+    find('input[name=name]').value='A <B>';
+    find('#profile').requestSubmit();
+    nav('heute');
+    check(find('h1').textContent.includes('A <B>') && !find('h1 b'));
+    find('[data-act=watch]').click();
+    nav('radar');
+    find('textarea').value='Wie entwickeln sich Mieten in Wien?';
+    find('#track').requestSubmit();
+    find('[data-act=note]').click();
+    check(find('[data-act=note]').getAttribute('aria-pressed')==='true');
+    nav('heute');
+    check(!find('article') && find('h1').textContent==='Du bist auf Stand.');
+    find('[data-act=undo]').click();
+    find('[data-act=finish]').click();
+    check(!find('article'));
+    document.body.dataset.test='passed';
+    """
+    path = tmp_path / "kompass.html"
+    path.write_text(page.replace("</body>", f"<script>{script}</script></body>"), encoding="utf-8")
+    result = subprocess.run([browser, "--headless", "--no-sandbox", "--disable-background-networking",
+                             f"--user-data-dir={tmp_path / 'profile'}", "--window-size=390,844",
+                             "--dump-dom", path.as_uri()], capture_output=True, text=True, timeout=30)
+    assert 'data-test="passed"' in result.stdout, result.stderr[-1000:]

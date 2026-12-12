@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from . import budget as budget_mod
 from . import (
     deliver, epaper, i18n, karte, leserprofil, profil, qualitaet, render, slot, state, synthesize, titelcheck,
-    telegram, tts, vorausschau, webpush,
+    telegram, tts, vorausschau, webpush, kompass,
 )
 from .fetch import fetch_all, filter_recent
 
@@ -416,12 +416,24 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     )
 
     # Web-Push an PWA-Abonnenten (nur wenn VAPID konfiguriert ist).
-    if webpush.webpush_configured():
+    push = True
+    if lang == "de" and not keep_seen:
+        signals = kompass.einordnen(result.articles, lagebild, config, current_state.get("signale", {}))
+        previous = current_state.get("signale", {})
+        retained = {k: v for k, v in previous.items() if k not in signals}
+        current_state["signale"] = dict(list({**retained, **signals}.items())[-240:])
+        announced = current_state.setdefault("push_stand", {})
+        push = kompass.push_erlaubt(edition, lagebild, signals, announced)
+    if push and webpush.webpush_configured():
         title_match = re.search(r"^#\s+(.+)$", lagebild, re.MULTILINE)
         push_title = title_match.group(1).strip() if title_match else i18n.t(lang, "push_title_fallback")
         push_body = article_headings[0] if article_headings else i18n.t(lang, "push_body_fallback")
         site_url = config.get("site_url", "https://unurk.github.io/auf-stand/")
-        webpush.send_push(push_title, push_body, site_url, current_state, config)
+        sent = webpush.send_push(push_title, push_body, site_url, current_state, config)
+        if sent and lang == "de" and not keep_seen:
+            for key in kompass.quellen(lagebild):
+                announced[key] = signals.get(key, {}).get("rev", "")
+            current_state["push_stand"] = dict(list(announced.items())[-100:])
 
     if not keep_seen:
         points = len(re.findall(r"^## [0-9]", lagebild, re.MULTILINE))
@@ -434,9 +446,10 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
         state.update_dossier(
             current_state, lagebild_fuer_dossier, all_topics, f"{datetime.now():%Y-%m-%d}"
         )
-        questions = synthesize.generate_assessment_questions(result.articles, all_topics, config)
-        if questions:
-            current_state["assessment_questions"] = questions
+        if lang != "de":
+            questions = synthesize.generate_assessment_questions(result.articles, all_topics, config)
+            if questions:
+                current_state["assessment_questions"] = questions
         state.save_state(current_state)
     return 0
 
