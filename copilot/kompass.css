@@ -1,0 +1,72 @@
+/* Die bestehende Ausgabe ist der Fallback, bis die neue Ansicht bereit ist. */
+.app[hidden], #briefing[hidden] {display:none!important}
+#briefing {
+  --ink:#142e2d;--quiet:#506765;--paper:#fbfaf5;--line:#d9ded5;--brand:#ac3921;--tint:#e9eee5;
+  color:var(--ink);background:var(--paper);width:min(100%,720px);margin:auto;
+  height:100%;height:100dvh;display:flex;flex-direction:column;
+  font:400 16px/1.5 var(--sans);overflow-wrap:anywhere;position:relative;
+  box-shadow:0 0 64px #162b2814;
+}
+#briefing :is(a,button,summary){color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#briefing :is(button,a,summary,input,textarea):focus-visible{outline:3px solid #368881;outline-offset:3px}
+#briefing svg:not(.dial){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#briefing .brand,#briefing main,#briefing nav{padding-inline:clamp(18px,5vw,44px)}
+#briefing .brand{display:flex;justify-content:space-between;align-items:center;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:15px;border-bottom:1px solid var(--line)}
+#briefing .brand a{display:flex;gap:10px;align-items:center;font:600 24px/1 var(--serif);letter-spacing:-.7px;text-decoration:none}
+#briefing .brand i{background:var(--brand);height:15px;width:15px;border-radius:50%;box-shadow:inset 0 0 0 4px var(--brand),inset 0 0 0 6px var(--paper)}
+#briefing .brand span{font:600 16px var(--serif);color:var(--quiet);letter-spacing:-.4px}
+#briefing main{overflow-y:auto;flex:1;overscroll-behavior:contain;padding-block:28px 44px;scroll-padding-block:20px}
+#briefing .intro{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#briefing .dial{width:clamp(66px,19vw,90px);flex:none}
+#briefing .dial text{font:500 32px var(--serif);fill:var(--ink)}
+#briefing h1,#briefing h2,#briefing .question{font:500 clamp(36px,9vw,45px)/1.01 var(--serif);letter-spacing:-1.3px;color:inherit;margin:10px 0 6px}
+#briefing h2{font-size:clamp(26px,6.6vw,32px);line-height:1.1;letter-spacing:-.65px;margin:12px 0}
+#briefing p{color:inherit;font:400 16px/1.52 var(--sans);margin:8px 0}
+#briefing .sub{font-size:15px;color:var(--quiet);margin:4px 0 0}
+#briefing .eyebrow,#briefing .over,#briefing h3,#briefing small{font:600 11px/1.4 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--quiet)}
+#briefing .over{color:var(--brand);display:flex;gap:9px;align-items:center}
+#briefing .num{border-right:1px solid var(--line);padding-right:10px;font-variant-numeric:tabular-nums}
+#briefing time{margin-left:auto;color:var(--quiet);letter-spacing:.03em}
+#briefing button,#briefing .source{min-height:44px;background:transparent;border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 14px var(--sans);color:var(--ink)}
+#briefing .primary,#briefing .listen{background:var(--ink);color:var(--paper);border-radius:100px;padding:12px 18px;margin:16px 0 6px}
+#briefing .listen{padding:10px 16px;font-size:13px}
+#briefing .wide{width:100%;min-height:48px}
+#briefing article{border-top:1px solid var(--line);padding:22px 0 0;margin-top:18px}
+#briefing article:first-of-type{border-top:2px solid var(--ink)}
+#briefing .why{font:500 13px/1.45 var(--sans);margin:16px 0 6px;padding:10px 13px;background:var(--tint);border-radius:8px}
+#briefing summary,#briefing .simple{display:flex;list-style:none;align-items:center;justify-content:space-between;gap:10px;min-height:48px;font:600 15px var(--sans)}
+#briefing summary::-webkit-details-marker{display:none}
+#briefing details[open]>summary svg{transform:rotate(180deg)}
+#briefing .source,#briefing .simple{color:var(--brand)}
+#briefing .actions,#briefing .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#briefing .actions{justify-content:space-between;border-top:1px solid var(--line);padding-top:6px}
+#briefing .actions button:last-child{color:var(--brand)}
+#briefing .tools button,#briefing .chip{padding:8px 13px;border:1px solid var(--line);border-radius:50px;font-size:13px;margin:4px 0 8px}
+#briefing .tools [aria-pressed=true]{color:var(--paper);background:var(--ink)}
+#briefing .invite{display:block;position:relative;background:var(--tint);border-radius:14px;padding:18px 42px 18px 16px;margin:20px 0}
+#briefing .invite b{font:600 21px var(--serif);display:block}
+#briefing .invite span{font-size:14px;color:var(--quiet)}
+#briefing .invite svg{position:absolute;top:21px;right:14px}
+#briefing .foot,#briefing .hint,#briefing .alert{font:400 13px/1.55 var(--sans);color:var(--quiet);margin:12px 0}
+#briefing .alert{color:var(--brand);font-weight:600}
+#briefing nav{display:flex;flex:none;gap:8px;justify-content:space-around;border-top:1px solid var(--line);padding-block:7px calc(7px + env(safe-area-inset-bottom))}
+#briefing nav a{flex:1;display:grid;place-items:center;gap:3px;font:600 12px var(--sans);padding:7px 0;color:var(--quiet);text-decoration:none;border-radius:16px}
+#briefing nav svg{height:23px;width:23px}
+#briefing nav [aria-current]{background:var(--tint);color:var(--ink)}
+#briefing form{padding:16px 0 20px}
+#briefing label{display:block;font:600 14px var(--sans);margin:10px 0 16px}
+#briefing input,#briefing textarea{font:400 16px/1.45 var(--sans);display:block;background:transparent;color:inherit;resize:vertical;width:100%;padding:12px 14px;border:1px solid #82918b;border-radius:12px;margin-top:7px}
+#briefing main>details,#briefing .simple,#briefing .mini{border-top:1px solid var(--line);margin-top:12px;padding:8px 0}
+#briefing .track>summary{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0}
+#briefing .question{font-size:24px;line-height:1.15;letter-spacing:-.45px;margin:0}
+#briefing .track>summary svg{grid-column:2;grid-row:1/3}
+#briefing .track .eyebrow{color:var(--brand)}
+#briefing .mini a,#briefing .mini small{display:block;margin:6px 0}
+#briefing .mini a{font:500 20px/1.23 var(--serif)}
+#briefing .mini svg{width:15px;height:15px}
+#briefing .event{padding-left:12px;border-left:2px solid var(--line)}
+#briefing #meldung:not(:empty){position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:16px;right:16px;background:var(--ink);color:var(--paper);padding:12px 18px;font-size:14px;border-radius:12px;pointer-events:none}
+@media (prefers-color-scheme: dark) {
+ body:has(#briefing:not([hidden])){background:#0b1414}
+ #briefing{--ink:#f4f0e2;--paper:#142321;--quiet:#b8c5bd;--line:#3a4b45;--tint:#243b35;--brand:#ff9878;color-scheme:dark}
+}

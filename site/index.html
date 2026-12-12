@@ -6,16 +6,16 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="manifest.webmanifest">
-  <script src="push-config.js"></script>
+  
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="auf-stand">
   <meta name="application-name" content="auf-stand">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  
+  
   <title>Samstag 12. Dezember · Mittags-Ausgabe · Die Presse · auf-stand</title>
   <style>
     /* Copilot · Die Presse — Richtung C „Briefing-Timeline" (Light, Presse-Stil)
@@ -510,8 +510,80 @@
   padding:12px 0; border-top:1px solid var(--border); margin-top:10px; }
 #vorschlaege a:last-child { padding-bottom:0; }
 #vorschlaege small { color:var(--accent); margin:0 0 5px; }
+</style><style>/* Die bestehende Ausgabe ist der Fallback, bis die neue Ansicht bereit ist. */
+.app[hidden], #briefing[hidden] {display:none!important}
+#briefing {
+  --ink:#142e2d;--quiet:#506765;--paper:#fbfaf5;--line:#d9ded5;--brand:#ac3921;--tint:#e9eee5;
+  color:var(--ink);background:var(--paper);width:min(100%,720px);margin:auto;
+  height:100%;height:100dvh;display:flex;flex-direction:column;
+  font:400 16px/1.5 var(--sans);overflow-wrap:anywhere;position:relative;
+  box-shadow:0 0 64px #162b2814;
+}
+#briefing :is(a,button,summary){color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#briefing :is(button,a,summary,input,textarea):focus-visible{outline:3px solid #368881;outline-offset:3px}
+#briefing svg:not(.dial){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#briefing .brand,#briefing main,#briefing nav{padding-inline:clamp(18px,5vw,44px)}
+#briefing .brand{display:flex;justify-content:space-between;align-items:center;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:15px;border-bottom:1px solid var(--line)}
+#briefing .brand a{display:flex;gap:10px;align-items:center;font:600 24px/1 var(--serif);letter-spacing:-.7px;text-decoration:none}
+#briefing .brand i{background:var(--brand);height:15px;width:15px;border-radius:50%;box-shadow:inset 0 0 0 4px var(--brand),inset 0 0 0 6px var(--paper)}
+#briefing .brand span{font:600 16px var(--serif);color:var(--quiet);letter-spacing:-.4px}
+#briefing main{overflow-y:auto;flex:1;overscroll-behavior:contain;padding-block:28px 44px;scroll-padding-block:20px}
+#briefing .intro{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#briefing .dial{width:clamp(66px,19vw,90px);flex:none}
+#briefing .dial text{font:500 32px var(--serif);fill:var(--ink)}
+#briefing h1,#briefing h2,#briefing .question{font:500 clamp(36px,9vw,45px)/1.01 var(--serif);letter-spacing:-1.3px;color:inherit;margin:10px 0 6px}
+#briefing h2{font-size:clamp(26px,6.6vw,32px);line-height:1.1;letter-spacing:-.65px;margin:12px 0}
+#briefing p{color:inherit;font:400 16px/1.52 var(--sans);margin:8px 0}
+#briefing .sub{font-size:15px;color:var(--quiet);margin:4px 0 0}
+#briefing .eyebrow,#briefing .over,#briefing h3,#briefing small{font:600 11px/1.4 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--quiet)}
+#briefing .over{color:var(--brand);display:flex;gap:9px;align-items:center}
+#briefing .num{border-right:1px solid var(--line);padding-right:10px;font-variant-numeric:tabular-nums}
+#briefing time{margin-left:auto;color:var(--quiet);letter-spacing:.03em}
+#briefing button,#briefing .source{min-height:44px;background:transparent;border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 14px var(--sans);color:var(--ink)}
+#briefing .primary,#briefing .listen{background:var(--ink);color:var(--paper);border-radius:100px;padding:12px 18px;margin:16px 0 6px}
+#briefing .listen{padding:10px 16px;font-size:13px}
+#briefing .wide{width:100%;min-height:48px}
+#briefing article{border-top:1px solid var(--line);padding:22px 0 0;margin-top:18px}
+#briefing article:first-of-type{border-top:2px solid var(--ink)}
+#briefing .why{font:500 13px/1.45 var(--sans);margin:16px 0 6px;padding:10px 13px;background:var(--tint);border-radius:8px}
+#briefing summary,#briefing .simple{display:flex;list-style:none;align-items:center;justify-content:space-between;gap:10px;min-height:48px;font:600 15px var(--sans)}
+#briefing summary::-webkit-details-marker{display:none}
+#briefing details[open]>summary svg{transform:rotate(180deg)}
+#briefing .source,#briefing .simple{color:var(--brand)}
+#briefing .actions,#briefing .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#briefing .actions{justify-content:space-between;border-top:1px solid var(--line);padding-top:6px}
+#briefing .actions button:last-child{color:var(--brand)}
+#briefing .tools button,#briefing .chip{padding:8px 13px;border:1px solid var(--line);border-radius:50px;font-size:13px;margin:4px 0 8px}
+#briefing .tools [aria-pressed=true]{color:var(--paper);background:var(--ink)}
+#briefing .invite{display:block;position:relative;background:var(--tint);border-radius:14px;padding:18px 42px 18px 16px;margin:20px 0}
+#briefing .invite b{font:600 21px var(--serif);display:block}
+#briefing .invite span{font-size:14px;color:var(--quiet)}
+#briefing .invite svg{position:absolute;top:21px;right:14px}
+#briefing .foot,#briefing .hint,#briefing .alert{font:400 13px/1.55 var(--sans);color:var(--quiet);margin:12px 0}
+#briefing .alert{color:var(--brand);font-weight:600}
+#briefing nav{display:flex;flex:none;gap:8px;justify-content:space-around;border-top:1px solid var(--line);padding-block:7px calc(7px + env(safe-area-inset-bottom))}
+#briefing nav a{flex:1;display:grid;place-items:center;gap:3px;font:600 12px var(--sans);padding:7px 0;color:var(--quiet);text-decoration:none;border-radius:16px}
+#briefing nav svg{height:23px;width:23px}
+#briefing nav [aria-current]{background:var(--tint);color:var(--ink)}
+#briefing form{padding:16px 0 20px}
+#briefing label{display:block;font:600 14px var(--sans);margin:10px 0 16px}
+#briefing input,#briefing textarea{font:400 16px/1.45 var(--sans);display:block;background:transparent;color:inherit;resize:vertical;width:100%;padding:12px 14px;border:1px solid #82918b;border-radius:12px;margin-top:7px}
+#briefing main>details,#briefing .simple,#briefing .mini{border-top:1px solid var(--line);margin-top:12px;padding:8px 0}
+#briefing .track>summary{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0}
+#briefing .question{font-size:24px;line-height:1.15;letter-spacing:-.45px;margin:0}
+#briefing .track>summary svg{grid-column:2;grid-row:1/3}
+#briefing .track .eyebrow{color:var(--brand)}
+#briefing .mini a,#briefing .mini small{display:block;margin:6px 0}
+#briefing .mini a{font:500 20px/1.23 var(--serif)}
+#briefing .mini svg{width:15px;height:15px}
+#briefing .event{padding-left:12px;border-left:2px solid var(--line)}
+#briefing #meldung:not(:empty){position:absolute;bottom:calc(86px + env(safe-area-inset-bottom));left:16px;right:16px;background:var(--ink);color:var(--paper);padding:12px 18px;font-size:14px;border-radius:12px;pointer-events:none}
+@media (prefers-color-scheme: dark) {
+ body:has(#briefing:not([hidden])){background:#0b1414}
+ #briefing{--ink:#f4f0e2;--paper:#142321;--quiet:#b8c5bd;--line:#3a4b45;--tint:#243b35;--brand:#ff9878;color-scheme:dark}
+}
 </style></head>
-<body>
+<body><div id="briefing" hidden></div>
 <div class="app">
 <div class="topbar">
   <div class="brandrow">
@@ -522,26 +594,21 @@
 </div>
 <div class="scroll-area" id="__sa">
 <div class="wrap">
-<header class="lagebild-header" data-ausgabe="2026-12-12-mittag"><p class="kicker">Samstag, 12. Dezember · Mittags-Ausgabe</p><h1 id="begrussung">Dein Überblick</h1><p class="leitzeile">Explosionen zerstören Munitionsfabrik in Serbien</p><p class="byline">1 Meldung · ca. 60 Sekunden Lesezeit</p><div id="lesestand"></div><details class="ausgabe-info"><summary>Ausgabe &amp; Begrüßung</summary><p>KI-generierte Zusammenfassung auf Basis von „Die Presse“.</p><label hidden id="namensfeld">Vorname auf diesem Gerät <input maxlength="32" autocomplete="off" placeholder="Optional"></label><div class="streak">🔥 31 Tage in Folge geliefert</div>
+<header class="lagebild-header" data-ausgabe="2026-12-12-mittag"><p class="kicker">Samstag, 12. Dezember · Mittags-Ausgabe</p><h1 id="begrussung">Dein Überblick</h1><p class="leitzeile">Explosionen zerstören Munitionsfabrik in Serbien</p><p class="byline">1 Meldung · ca. 60 Sekunden Lesezeit</p><div id="lesestand"></div><details class="ausgabe-info"><summary>Ausgabe &amp; Begrüßung</summary><p>KI-generierte Zusammenfassung auf Basis von „Die Presse“.</p><div class="streak">🔥 31 Tage in Folge geliefert</div>
 
 <div class="timeline"><div class="tl-label">Kuratiert um</div><div class="tl-track"><span class="tl-fill" style="width:33%"></span><span class="tl-node done">06</span><span class="tl-node now">11</span><span class="tl-node">16</span><span class="tl-node">20</span></div><p class="tl-caption">Nächste Aktualisierung: <b>heute 16:00 Uhr</b></p></div>
 </details></header>
-    <section class="auswahl" id="fuer-dich" hidden aria-label="Für dich">
-      <div class="rubrik">Für dich</div>
-      <a class="anpassen" href="dossier.html#interessen">Anpassen</a>
-      <p id="trefferinfo" role="status"></p>
-      <div id="vorschlaege"></div>
-    </section>
-    <script type="application/json" id="katalog">[{"date": "2026-12-12", "title": "Explosionen in serbischem Rüstungsbetrieb: Hunderte Verletzte", "link": "https://www.diepresse.com/41544214/explosionen-in-serbischem-ruestungsbetrieb-hunderte-verletzte"}, {"date": "2026-12-12", "title": "Mikrobiom: Auf Spurensuche im Pansen der Kuh [premium]", "link": "https://www.diepresse.com/41522969/mikrobiom-auf-spurensuche-im-pansen-der-kuh"}, {"date": "2026-12-11", "title": "Tourengeher wird in Tirol von Lawine verschüttet und von Kameraden gerettet", "link": "https://www.diepresse.com/41543736/tourengeher-wird-in-tirol-von-lawine-verschuettet-und-von-kameraden-gerettet"}, {"date": "2026-12-11", "title": "Kolosseum an Youtuber MrBeast vermietet: Ärger in Rom", "link": "https://www.diepresse.com/41543889/kolosseum-an-youtuber-mrbeast-vermietet-aerger-in-rom"}, {"date": "2026-12-11", "title": "Trump: Putin stimmt zwei zeitlich begrenzten Waffenruhen zu", "link": "https://www.diepresse.com/41543709/trump-putin-stimmt-zwei-zeitlich-begrenzten-waffenruhen-zu"}, {"date": "2026-12-11", "title": "Lars Klingbeil kandidiert nicht mehr als SPD-Chef", "link": "https://www.diepresse.com/41543531/lars-klingbeil-kandidiert-nicht-mehr-als-spd-chef"}, {"date": "2026-12-11", "title": "ÖVP-interner Widerstand gegen Sozialhilfe-Reform: Anton Mattle findet Signal „grundfalsch“", "link": "https://www.diepresse.com/41543231/oevp-interner-widerstand-gegen-sozialhilfe-reform-anton-mattle-findet-signal-grundfalsch"}, {"date": "2026-12-11", "title": "Bericht: Ukrainischer General bei Autoexplosion in Kiew getötet", "link": "https://www.diepresse.com/41542838/bericht-ukrainischer-general-bei-autoexplosion-in-kiew-getoetet"}, {"date": "2026-12-11", "title": "Wiederkehr kündigt neuen AHS-Zweig für Hochbegabte an [premium]", "link": "https://www.diepresse.com/41542983/wiederkehr-kuendigt-neuen-ahs-zweig-fuer-hochbegabte-an"}, {"date": "2026-12-11", "title": "Obwohl sie Hubschrauber-Bergung mehrfach ablehnte: Frau sollte 8000 Euro für ungewollten Transport zahlen", "link": "https://www.diepresse.com/41541930/obwohl-sie-hubschrauber-bergung-mehrfach-ablehnte-frau-sollte-8000-euro-fuer-ungewollten-transport-zahlen"}, {"date": "2026-12-11", "title": "Nationalrat unterbindet Geschäftsmodell „Klage“ [premium]", "link": "https://www.diepresse.com/41541195/nationalrat-unterbindet-geschaeftsmodell-klage"}, {"date": "2026-12-11", "title": "Eine blaue Welle rollt durch die Länder [premium]", "link": "https://www.diepresse.com/41537835/eine-blaue-welle-rollt-durch-die-laender"}, {"date": "2026-12-11", "title": "Familiennachzug schrumpft weiter: Regierung beschließt Quoten für 2026 und 2027 [premium]", "link": "https://www.diepresse.com/41541208/familiennachzug-schrumpft-weiter-regierung-beschliesst-quoten-fuer-2026-und-2027"}, {"date": "2026-12-11", "title": "Verstöße gegen EU-Sanktionen werden in Österreich künftig schärfer bestraft", "link": "https://www.diepresse.com/41542856/verstoesse-gegen-eu-sanktionen-werden-in-oesterreich-kuenftig-schaerfer-bestraft"}, {"date": "2026-12-11", "title": "AUVA-Spitäler vor dem Aus? Bericht über mögliche Schließungen sorgt für Aufregung", "link": "https://www.diepresse.com/41542065/auva-spitaeler-vor-dem-aus-bericht-ueber-moegliche-schliessungen-sorgt-fuer-aufregung"}, {"date": "2026-12-11", "title": "Deutschland im Rückspiegel: Die FPÖ auf der Überholspur [premium]", "link": "https://www.diepresse.com/41540315/deutschland-im-rueckspiegel-die-fpoe-auf-der-ueberholspur"}, {"date": "2026-12-11", "title": "Ein zufriedener Generalstabschef in der „ZiB2“ [premium]", "link": "https://www.diepresse.com/41541192/ein-zufriedener-generalstabschef-in-der-zib2"}, {"date": "2026-12-11", "title": "550 Euro für selbstständige Jungmütter: Nationalrat beschließt neuen Betriebszuschuss", "link": "https://www.diepresse.com/41541354/550-euro-fuer-selbststaendige-jungmuetter-nationalrat-beschliesst-neuen-betriebszuschuss"}, {"date": "2026-12-11", "title": "Burgenländischer FPÖ-Mandatar mit 0,94 Promille am Steuer erwischt", "link": "https://www.diepresse.com/41541258/burgenlaendischer-fpoe-mandatar-mit-0-94-promille-am-steuer-erwischt"}, {"date": "2026-12-11", "title": "Nationalrat macht Impfungen in Apotheken ab 2027 möglich", "link": "https://www.diepresse.com/41541025/nationalrat-macht-impfungen-in-apotheken-ab-2027-moeglich"}, {"date": "2026-12-11", "title": "Sesselrücken bei den Scheichs: Ein neuer Job für Ex-OMV-Chef Rainer Seele [premium]", "link": "https://www.diepresse.com/41537449/sesselruecken-bei-den-scheichs-ein-neuer-job-fuer-ex-omv-chef-rainer-seele"}, {"date": "2026-12-11", "title": "Platzt nun die nächste Börsenblase? [premium]", "link": "https://www.diepresse.com/41537466/platzt-nun-die-naechste-boersenblase"}, {"date": "2026-12-11", "title": "Hattmannsdorfer zu Verbrennerverbot: „Ausnahmen für Biokraftstoffe“ [premium]", "link": "https://www.diepresse.com/41541247/hattmannsdorfer-zu-verbrennerverbot-ausnahmen-fuer-biokraftstoffe"}, {"date": "2026-12-11", "title": "Banken in Österreich: Ein guter Kapitalpuffer schützt längst nicht vor jedem Risiko [premium]", "link": "https://www.diepresse.com/41541211/banken-in-oesterreich-ein-guter-kapitalpuffer-schuetzt-laengst-nicht-vor-jedem-risiko"}, {"date": "2026-12-11", "title": "Gericht stoppt Übernahme – BAWAG hält am Kauf der irischen Bank PTSB fest", "link": "https://www.diepresse.com/41542122/gericht-stoppt-uebernahme-bawag-haelt-am-kauf-der-irischen-bank-ptsb-fest"}, {"date": "2026-12-11", "title": "Anleger haben allen Grund, nervös zu sein – doch Trumps Fed-Intervention ist kein Grund zur Sorge [premium]", "link": "https://www.diepresse.com/41541576/anleger-haben-allen-grund-nervoes-zu-sein-doch-trumps-fed-intervention-ist-kein-grund-zur-sorge"}, {"date": "2026-12-11", "title": "Verpatzte Energiewende: Warum die Strompreise durch die Decke schießen [premium]", "link": "https://www.diepresse.com/41533700/verpatzte-energiewende-warum-die-strompreise-durch-die-decke-schiessen"}, {"date": "2026-12-11", "title": "Energiepreise setzen Österreichs Haushalten zu: Drei Viertel müssen Ausgaben kürzen", "link": "https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen"}, {"date": "2026-12-11", "title": "Neuseelands Notenbank schaltet Website wegen Sicherheitslücke ab", "link": "https://www.diepresse.com/41541028/neuseelands-notenbank-schaltet-website-wegen-sicherheitsluecke-ab"}, {"date": "2026-12-11", "title": "Der Klimawandel stört auch diesen Kreislauf [premium]", "link": "https://www.diepresse.com/41513359/der-klimawandel-stoert-auch-diesen-kreislauf"}, {"date": "2026-12-10", "title": "Wie viel verdient man in Ihrem Bezirk? Und wie hoch sind die Pensionen? [premium]", "link": "https://www.diepresse.com/41523497/wie-viel-verdient-man-in-ihrem-bezirk-und-wie-hoch-sind-die-pensionen"}, {"date": "2026-12-10", "title": "Wöginger zur Sozialhilfe: „Wir haben so weit reduziert, wie wir konnten“ [premium]", "link": "https://www.diepresse.com/41537819/woeginger-zur-sozialhilfe-wir-haben-so-weit-reduziert-wie-wir-konnten"}, {"date": "2026-12-10", "title": "Christian Stocker gibt in der „ZiB 2“ (fast) den Buddha [premium]", "link": "https://www.diepresse.com/41537797/christian-stocker-gibt-in-der-zib-2-fast-den-buddha"}, {"date": "2026-12-10", "title": "Von der Paketsteuer bis zu verbotenen Werbeaussagen: Für das Weihnachtsgeschäft gelten viele neue Regeln [premium]", "link": "https://www.diepresse.com/41536818/von-der-paketsteuer-bis-zu-verbotenen-werbeaussagen-fuer-das-weihnachtsgeschaeft-gelten-viele-neue-regeln"}, {"date": "2026-12-10", "title": "Biker fuhr 130 statt 50 km/h: Strafe gekippt [premium]", "link": "https://www.diepresse.com/41517260/biker-fuhr-130-statt-50-km-h-strafe-gekippt"}, {"date": "2026-12-10", "title": "Umstieg auf Fernwärme: Dürfen Mieter dabei mitreden? [premium]", "link": "https://www.diepresse.com/41522048/umstieg-auf-fernwaerme-duerfen-mieter-dabei-mitreden"}, {"date": "2026-12-10", "title": "Wohnen in Wien „abseits von Matcha Latte mit Hafermilch“ [premium]", "link": "https://www.diepresse.com/41528944/wohnen-in-wien-abseits-von-matcha-latte-mit-hafermilch"}, {"date": "2026-12-10", "title": "Zu wenig Neubau: Wien fehlen 2027 wohl tausende Wohnungen", "link": "https://www.diepresse.com/41539837/zu-wenig-neubau-wien-fehlen-2027-wohl-tausende-wohnungen"}, {"date": "2026-12-10", "title": "Luxusurlaub im Winter: Drei erwärmende Domizile in Thailand, Kenia und Peru [premium]", "link": "https://www.diepresse.com/41539397/luxusurlaub-im-winter-drei-erwaermende-domizile-in-thailand-kenia-und-peru"}, {"date": "2026-12-10", "title": "Hietzinger Villa Smith steht zum Verkauf", "link": "https://www.diepresse.com/41539872/hietzinger-villa-smith-steht-zum-verkauf"}, {"date": "2026-12-10", "title": "NÖ: Porr und Verbund errichten PV-Anlage auf Schottergrube", "link": "https://www.diepresse.com/41539974/noe-porr-und-verbund-errichten-pv-anlage-auf-schottergrube"}, {"date": "2026-12-09", "title": "Wie das neue Erbrecht Familien vor Gericht bringt [premium]", "link": "https://www.diepresse.com/41517264/wie-das-neue-erbrecht-familien-vor-gericht-bringt"}, {"date": "2026-12-08", "title": "KI darf nun per Bescheid entscheiden – außer man verlangt nach einem Menschen [premium]", "link": "https://www.diepresse.com/41519860/ki-darf-nun-per-bescheid-entscheiden-ausser-man-verlangt-nach-einem-menschen"}, {"date": "2026-12-07", "title": "Doskozil will, dass Potapowa den Pass verliert: „Ich sehe keinerlei Ansatz dafür“, sagt ein Rechtsexperte [premium]", "link": "https://www.diepresse.com/41528319/doskozil-will-dass-potapowa-den-pass-verliert-ich-sehe-keinerlei-ansatz-dafuer-sagt-ein-rechtsexperte"}, {"date": "2026-12-07", "title": "Wuchs wie ein Teppich: OGH hilft Nachbarn im Kampf gegen Pflanzen [premium]", "link": "https://www.diepresse.com/41510521/wuchs-wie-ein-teppich-ogh-hilft-nachbarn-im-kampf-gegen-pflanzen"}, {"date": "2026-12-06", "title": "Ist das Recycling von Fast Fashion sinnvoll? [premium]", "link": "https://www.diepresse.com/41507321/ist-das-recycling-von-fast-fashion-sinnvoll"}, {"date": "2026-12-04", "title": "Mieten in Österreich stiegen um fünf Prozent", "link": "https://www.diepresse.com/41521680/mieten-in-oesterreich-stiegen-um-fuenf-prozent"}, {"date": "2026-12-03", "title": "Info-Blatt für Häftlinge und Checkliste für Behörden: Österreich will Haft in der Heimat auf EU-Ebene forcieren [premium]", "link": "https://www.diepresse.com/41517456/info-blatt-fuer-haeftlinge-und-checkliste-fuer-behoerden-oesterreich-will-haft-in-der-heimat-auf-eu-ebene-forcieren"}, {"date": "2026-12-03", "title": "Recht auf Altersteilzeit auch gegen den Willen des Arbeitgebers? Was Kollektivverträge können – und was nicht [premium]", "link": "https://www.diepresse.com/41515115/recht-auf-altersteilzeit-auch-gegen-den-willen-des-arbeitgebers-was-kollektivvertraege-koennen-und-was-nicht"}, {"date": "2026-12-01", "title": "Arbeitgeber sollen laut OGH-Urteil das Internet fürs Homeoffice zahlen: Greift die Politik ein? [premium]", "link": "https://www.diepresse.com/41506485/arbeitgeber-sollen-laut-ogh-urteil-das-internet-fuers-homeoffice-zahlen-greift-die-politik-ein"}, {"date": "2026-11-29", "title": "Können sich Schlangen rückwärts bewegen? [premium]", "link": "https://www.diepresse.com/41487828/koennen-sich-schlangen-rueckwaerts-bewegen"}, {"date": "2026-11-25", "title": "Wohnung mieten oder kaufen? Der „Presse“-Rechner zeigt, was sich für Sie mehr lohnt [premium]", "link": "https://www.diepresse.com/41156857/wohnung-mieten-oder-kaufen-der-presse-rechner-zeigt-was-sich-fuer-sie-mehr-lohnt"}, {"date": "2026-11-24", "title": "Private Unternehmen bauen ihren Anteil am Wiener Wohnungsbestand deutlich aus", "link": "https://www.diepresse.com/41486571/private-unternehmen-bauen-ihren-anteil-am-wiener-wohnungsbestand-deutlich-aus"}, {"date": "2026-11-22", "title": "Warum werden Bräute bei ihrer Hochzeit entführt? [premium]", "link": "https://www.diepresse.com/41460337/warum-werden-braeute-bei-ihrer-hochzeit-entfuehrt"}, {"date": "2026-11-15", "title": "KI in der Arztpraxis: Was ist der Nutzen? [premium]", "link": "https://www.diepresse.com/41448688/ki-in-der-arztpraxis-was-ist-der-nutzen"}, {"date": "2026-11-12", "title": "Luxury Living: Das Magazin für exklusives Wohnen", "link": "https://www.diepresse.com/41445496/luxury-living-das-magazin-fuer-exklusives-wohnen"}, {"date": "2026-11-11", "title": "Heimische Immobilienfonds beschränken weiter Rücknahmen der Anleger", "link": "https://www.diepresse.com/41441492/heimische-immobilienfonds-beschraenken-weiter-ruecknahmen-der-anleger"}, {"date": "2026-11-03", "title": "Ist Fencheltee gesundheitsschädlich? [premium]", "link": "https://www.diepresse.com/41416171/ist-fencheltee-gesundheitsschaedlich"}, {"date": "2026-10-25", "title": "Wie überwintern Schmetterlinge? [premium]", "link": "https://www.diepresse.com/41384254/wie-ueberwintern-schmetterlinge"}, {"date": "2026-10-18", "title": "Die menschliche Haut erneuert sich, warum bleiben Tattoos? [premium]", "link": "https://www.diepresse.com/41361982/die-menschliche-haut-erneuert-sich-warum-bleiben-tattoos"}, {"date": "2026-10-11", "title": "Warum haben Baumstämme eine andere Farbe als die Blätter? [premium]", "link": "https://www.diepresse.com/41341180/warum-haben-baumstaemme-eine-andere-farbe-als-die-blaetter"}]</script><hr>
+    
+    <hr>
   <h2>Explosionen zerstören Munitionsfabrik bei Belgrad</h2>
   <p class="meldung"><strong>Was ist neu</strong> In der Nähe von Belgrad haben heftige Explosionen eine Munitionsfabrik zerstört, hunderte Menschen wurden verletzt. Die Detonationen legten den Betrieb weitgehend lahm, über die genauen Ursachen ist noch nichts bekannt. Serbische Behörden haben den Bereich großräumig abgesperrt und Rettungskräfte in Marsch gesetzt.</p>
   <p class="analyse"><strong>KI-Einordnung</strong> Serbien ist einer der größten Munitionslieferanten auf dem Balkan — Ausfälle bei der Produktion wirken sich auf die regionale Versorgungslage aus. Für Österreich bleibt die Lage ruhig, da keine unmittelbare Gefahr oder wirtschaftliche Auswirkung für das Land besteht. <span class="ressort" style="--h:265">International</span> <a class="source-link" href="https://www.diepresse.com/41544214/explosionen-in-serbischem-ruestungsbetrieb-hunderte-verletzte">Weiterlesen bei der Presse →</a></p>
-<div class="article-fb" data-key="2026-12-12|mittag|0"><button class="fb-btn" data-vote="up">Relevant</button><button class="fb-btn" data-vote="down">Weniger</button><button class="share-btn" data-title="Explosionen zerstören Munitionsfabrik bei Belgrad" data-karte="2026-12-12-mittag-karte.png">↗ Teilen</button></div><hr>
+<hr>
   <p class="geprueft">🔍 <em>1 Meldungen geprüft</em> · 1 aufgenommen.</p>
   <div class="done"><span class="done-check">✓</span> Du bist informiert — 31. Tag in Folge — Lesezeit ca. 60 Sekunden. Nächstes Lagebild: heute 16:00 Uhr.</div>
   <hr>
-<script>window.__AUSGABEN__=[{"id": "2026-12-12-mittag", "url": "archiv/2026-12-12-mittag.html", "label": "Samstag 12. Dezember · Mittags-Ausgabe", "top": "Explosionen zerstören Munitionsfabrik bei Belgrad", "artikel": [["2026-12-12|mittag|0", "Explosionen zerstören Munitionsfabrik bei Belgrad"]]}, {"id": "2026-12-12-morgen", "url": "archiv/2026-12-12-morgen.html", "label": "Samstag 12. Dezember · Morgen-Ausgabe", "top": "Putin stimmt zwei zeitlich begrenzten Waffenruhen in der Ukraine zu", "artikel": [["2026-12-12|morgen|0", "Putin stimmt zwei zeitlich begrenzten Waffenruhen in der Ukraine zu"], ["2026-12-12|morgen|1", "Drei Viertel der Haushalte müssen Ausgaben wegen Energiepreisen kürzen"], ["2026-12-12|morgen|2", "Nationalrat beschließt Quoten für Familiennachzug 2026/2027"]]}, {"id": "2026-12-11-abend", "url": "archiv/2026-12-11-abend.html", "label": "Freitag 11. Dezember · Abend-Ausgabe", "top": "Trump: Putin stimmt zwei Waffenruhen zu", "artikel": [["2026-12-11|abend|0", "Trump: Putin stimmt zwei Waffenruhen zu"], ["2026-12-11|abend|1", "Tiroler ÖVP-Chef Mattle kündigt Klage gegen Sozialhilfereform an"]]}, {"id": "2026-12-11-nachmittag", "url": "archiv/2026-12-11-nachmittag.html", "label": "Freitag 11. Dezember · Nachmittags-Ausgabe", "top": "Österreich schärft Strafen für Bruch von EU-Sanktionen", "artikel": [["2026-12-11|nachmittag|0", "Österreich schärft Strafen für Bruch von EU-Sanktionen"], ["2026-12-11|nachmittag|1", "Nationalrat stoppt Klage-Geschäftsmodell gegen Webseiten-Betreiber"]]}, {"id": "2026-12-11-mittag", "url": "archiv/2026-12-11-mittag.html", "label": "Freitag 11. Dezember · Mittags-Ausgabe", "top": "Familiennachzug schrumpft weiter: Regierung beschließt Quoten für 2026", "artikel": [["2026-12-11|mittag|0", "Familiennachzug schrumpft weiter: Regierung beschließt Quoten für 2026 und 2027 [premium]"], ["2026-12-11|mittag|1", "Börsen brechen ein: ATX folgt US-Abwärtstrend nach unten"], ["2026-12-11|mittag|2", "Nationalrat beschließt 550-Euro-Zuschuss für selbstständige Mütter"]]}, {"id": "2026-12-11-morgen", "url": "archiv/2026-12-11-morgen.html", "label": "Freitag 11. Dezember · Morgen-Ausgabe", "top": "Nationalrat beschließt neue Sozialhilfe trotz heftiger Kritik", "artikel": [["2026-12-11|morgen|0", "Nationalrat beschließt neue Sozialhilfe trotz heftiger Kritik"], ["2026-12-11|morgen|1", "Nationalrat macht Impfungen in Apotheken ab 2027 möglich"], ["2026-12-11|morgen|2", "Finnland sperrt Luftraum über Ostsee nach Drohnen-Abschüssen"]]}, {"id": "2026-12-10-abend", "url": "archiv/2026-12-10-abend.html", "label": "Donnerstag 10. Dezember · Abend-Ausgabe", "top": "Zinssorgen fressen Erholung auf: US-Börsen stürzen ab", "artikel": [["2026-12-10|abend|0", "Zinssorgen fressen Erholung auf: US-Börsen stürzen ab"], ["2026-12-10|abend|1", "Post übernimmt Paket-Plattform Seven Senders"], ["2026-12-10|abend|2", "Wirecard-Prozess: 13 Jahre Haft für Ex-Chef Braun gefordert"]]}, {"id": "2026-12-10-nachmittag", "url": "archiv/2026-12-10-nachmittag.html", "label": "Donnerstag 10. Dezember · Nachmittags-Ausgabe", "top": "Wien fehlen 2027 wohl tausende Wohnungen", "artikel": [["2026-12-10|nachmittag|0", "Wien fehlen 2027 wohl tausende Wohnungen"], ["2026-12-10|nachmittag|1", "EU-Gipfel verkürzt, Sondertreffen erst Ende Jänner"]]}];window.__AKTUELLE_AUSGABE__="2026-12-12-mittag";</script>
-<script>window.__ZAEHLER__={"base": "https://abacus.jasoncameron.dev", "ns": "auf-stand-lagebild"};</script>
+
+
 </div>
 </div>
 <nav class="tabbar">
@@ -552,505 +619,461 @@
   <a href="nyt/" class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3c-2 3-2 15 0 18"/><path d="M12 3c2 3 2 15 0 18"/></svg><span>NYT</span></a>
 </nav>
 </div>
-<script>
-(function(){
-  // Lesefortschritts-Balken
-  var sa=document.getElementById('__sa'), pb=document.getElementById('__pb');
-  if(sa&&pb){
-    sa.addEventListener('scroll',function(){
-      var max=sa.scrollHeight-sa.clientHeight;
-      pb.style.width=(max>0?Math.round(sa.scrollTop/max*100):0)+'%';
-    },{passive:true});
-  }
-  // Briefing-Timeline live an die echte Wiener Uhrzeit koppeln: aktiver Knoten
-  // + mitlaufender Countdown zur nächsten Ausgabe (06/11/16/20). Die im Build
-  // erzeugte Version ist der No-JS-Fallback; hier wird sie zur Laufzeit aktuell.
-  (function(){
-    var tl=document.querySelector('.timeline');
-    if(!tl) return;
-    var fill=tl.querySelector('.tl-fill');
-    var nodes=tl.querySelectorAll('.tl-node');
-    var cap=tl.querySelector('.tl-caption');
-    var SLOTS=[6,11,16,20];
-    function viennaNow(){
-      try{
-        var p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour12:false,
-          hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date());
-        var h=0,m=0,s=0;
-        p.forEach(function(x){ if(x.type==='hour')h=+x.value;
-          else if(x.type==='minute')m=+x.value; else if(x.type==='second')s=+x.value; });
-        return (h%24)*60+m+s/60;
-      }catch(e){ var d=new Date(); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; }
-    }
-    function fmtDur(mins){
-      mins=Math.max(0,Math.ceil(mins));
-      if(mins<1) return 'gleich';
-      var h=Math.floor(mins/60), m=mins%60;
-      if(h>0) return 'in '+h+' Std'+(m>0?' '+m+' Min':'');
-      return 'in '+m+' Min';
-    }
-    function pad(n){ return (n<10?'0':'')+n; }
-    function update(){
-      var now=viennaNow(), cur=-1, i;
-      for(i=0;i<SLOTS.length;i++){ if(now>=SLOTS[i]*60) cur=i; }
-      var nextIdx, when, until, prog;
-      if(cur===-1){ nextIdx=0; when='heute'; until=SLOTS[0]*60-now; prog=0; }
-      else if(cur===SLOTS.length-1){ nextIdx=0; when='morgen'; until=(24*60-now)+SLOTS[0]*60; prog=1; }
-      else { nextIdx=cur+1; when='heute'; until=SLOTS[nextIdx]*60-now;
-        prog=(cur+(now-SLOTS[cur]*60)/(SLOTS[nextIdx]*60-SLOTS[cur]*60))/(SLOTS.length-1); }
-      for(i=0;i<nodes.length;i++){
-        nodes[i].className='tl-node'+(i<cur?' done':(i===cur?' now':''));
-      }
-      if(fill) fill.style.width=Math.round(Math.max(0,Math.min(1,prog))*100)+'%';
-      if(cap) cap.innerHTML='Nächste Aktualisierung <b>'+fmtDur(until)+'</b> · '
-        +when+' '+pad(SLOTS[nextIdx])+':00 Uhr';
-    }
-    update();
-    setInterval(update,30000);
-  })();
-  // Story-Sektionen in Karten verpacken (h2…hr → .story-card)
-  (function(){
-    var wrap=document.querySelector('.wrap');
-    if(!wrap) return;
-    var nodes=Array.from(wrap.childNodes);
-    var card=null;
-    nodes.forEach(function(n){
-      var tag=n.nodeType===1?n.tagName:'';
-      if(tag==='H2'){
-        card=document.createElement('div');
-        card.className='story-card';
-        n.parentNode.insertBefore(card,n);
-        card.appendChild(n);
-      } else if(tag==='HR'){
-        card=null;
-        wrap.removeChild(n);
-      } else if(card){
-        card.appendChild(n);
-      }
-    });
-  })();
-  // Accordion: Story-Karten auf-/zuklappbar machen
-  (function(){
-    document.querySelectorAll('.story-card').forEach(function(card,index){
-      var h2=card.querySelector('h2');
-      if(!h2) return;
-      // "Deine Themen" und andere Sonder-h2 nicht als Accordion behandeln
-      if(h2.classList.contains('topic-summary-head')) return;
-      // Ressort-Tag aus dem Body holen und vor h2 platzieren
-      var ressort=card.querySelector('.ressort');
-      if(ressort){
-        var tagWrap=document.createElement('div');
-        tagWrap.appendChild(ressort);
-        h2.parentNode.insertBefore(tagWrap,h2);
-      }
-      // Body-Wrapper für alles nach h2
-      var body=document.createElement('div');
-      body.className='story-body';
-      var sib=h2.nextSibling;
-      while(sib){ var nx=sib.nextSibling; body.appendChild(sib); sib=nx; }
-      // Der Vollständigkeits-Beweis startet eingeklappt: Er ist Beleg, kein Inhalt.
-      var zu=h2.classList.contains('pruef-head');
-      if(zu) card.classList.add('pruef-card');
-      // Native Taste in der Überschrift: Enter und Leertaste lösen click aus.
-      var toggle=document.createElement('button');
-      toggle.type='button';
-      body.id='story-body-'+index;
-      toggle.setAttribute('aria-controls',body.id);
-      var title=document.createElement('span');
-      while(h2.firstChild) title.appendChild(h2.firstChild);
-      var chev=document.createElement('span');
-      chev.className='chev';
-      chev.setAttribute('aria-hidden','true');
-      toggle.appendChild(title);
-      toggle.appendChild(chev);
-      h2.classList.add('story-head');
-      h2.appendChild(toggle);
-      card.appendChild(body);
-      function setOpen(open){
-        body.hidden=!open;
-        toggle.setAttribute('aria-expanded',String(open));
-        chev.textContent=open?'–':'+';
-      }
-      setOpen(!zu);
-      toggle.addEventListener('click',function(){ setOpen(body.hidden); });
-    });
-  })();
-  // Artikel-Feedback
-  function castVote(btn){
-    var bar=btn.closest('.article-fb');
-    var key='afb_'+bar.dataset.key;
-    var vote=btn.dataset.vote;
-    var prev=btn.classList.contains('active')?vote:null;
-    bar.querySelectorAll('.fb-btn').forEach(function(b){b.classList.remove('active');});
-    if(prev!==vote){
-      try{localStorage.setItem(key,vote);}catch(e){}
-      btn.classList.add('active');
-      if(window.__zaehleFeedback) window.__zaehleFeedback(bar.dataset.key);
-      if(window.__zaehleVote) window.__zaehleVote(bar.dataset.key,vote);}
-    else{try{localStorage.removeItem(key);}catch(e){}}
-    bar.querySelectorAll('.fb-btn').forEach(function(b){
-      b.setAttribute('aria-pressed',String(b.classList.contains('active')));
-    });
-  }
-  document.querySelectorAll('.article-fb').forEach(function(bar){
-    var saved=null;
-    try{saved=localStorage.getItem('afb_'+bar.dataset.key);}catch(e){}
-    bar.querySelectorAll('.fb-btn').forEach(function(btn){
-      btn.classList.toggle('active',btn.dataset.vote===saved);
-      btn.setAttribute('aria-pressed',String(btn.dataset.vote===saved));
-      btn.addEventListener('click',function(){castVote(btn);});
-    });
-  });
-  // Teilen: erst die Bild-Karte (wenn vorhanden), sonst Text+Link, sonst Zwischenablage.
-  document.querySelectorAll('.share-btn').forEach(function(btn){
-    btn.addEventListener('click',function(){
-      var titel=btn.dataset.title||document.title;
-      var url=location.href;
-      var karte=btn.dataset.karte;
-      function textShare(){
-        if(navigator.share) return navigator.share({title:titel,text:titel,url:url});
-        if(navigator.clipboard) return navigator.clipboard.writeText(titel+' — '+url)
-          .then(function(){ btn.textContent='✓ Kopiert'; });
-        return Promise.resolve();
-      }
-      if(karte&&navigator.canShare){
-        var pfad=(location.pathname.indexOf('/archiv/')>-1?'':'archiv/')+karte;
-        fetch(pfad).then(function(r){ if(!r.ok) throw 0; return r.blob(); })
-          .then(function(b){
-            var f=new File([b],karte,{type:'image/png'});
-            if(navigator.canShare({files:[f]})) return navigator.share({files:[f],title:titel,text:titel});
-            throw 0;
-          }).catch(textShare);
-      } else { textShare(); }
-    });
-  });
-  // Engagement-Messung (cookie-frei, nur wenn config.yaml → engagement gesetzt
-  // ist): je Gerät und Ausgabe EINE Öffnung, je Artikel EIN Feedback. Kein
-  // Cookie, kein Referrer, keine Kennung — nur ein Zähler je Ausgabe.
-  (function(){
-    var z=window.__ZAEHLER__;
-    var head=document.querySelector('.lagebild-header[data-ausgabe]');
-    if(!z||!z.base||!z.ns||!head) return;
-    var id=head.getAttribute('data-ausgabe').replace(/[^A-Za-z0-9_.-]/g,'_');
-    function hit(art){
-      try{
-        fetch(z.base+'/hit/'+z.ns+'/'+id+'_'+art,{mode:'no-cors',credentials:'omit',
-          referrerPolicy:'no-referrer',cache:'no-store'}).catch(function(){});
-      }catch(e){}
-    }
-    function einmal(flag,art){
-      try{ if(localStorage.getItem(flag)) return; localStorage.setItem(flag,'1'); }catch(e){}
-      hit(art);
-    }
-    einmal('zaehler_offen_'+id,'offen');
-    window.__zaehleFeedback=function(artikel){ einmal('zaehler_fb_'+artikel,'fb'); };
-    // Leserprofil: Richtung je Punkt („fb<idx>_up"/„fb<idx>_down"), je Gerät
-    // höchstens einmal pro Richtung. Der Lagebild-Lauf liest diese Zähler und
-    // macht daraus Gewichte je Thema/Ressort/Stichwort (copilot/leserprofil.py).
-    window.__zaehleVote=function(artikel,vote){
-      var idx=String(artikel).split('|').pop();
-      if(!/^[0-9]+$/.test(idx)||(vote!=='up'&&vote!=='down')) return;
-      einmal('zaehler_v_'+artikel+'_'+vote,'fb'+idx+'_'+vote);
-    };
-  })();
-  // Lese-Signal: Tap auf „Du bist informiert ✓" merkt sich den Stand lokal.
-  // Grundlage der Nachhol-Leiste — und die ehrliche Antwort darauf, dass ein
-  // Streak aus Zustellungen nur uns misst, nicht die Leserin.
-  (function(){
-    var done=document.querySelector('.done');
-    var akt=window.__AKTUELLE_AUSGABE__;
-    var presse=document.documentElement.lang==='de';
-    var header=document.querySelector('.lagebild-header[data-ausgabe]');
-    if(presse && header) akt=header.dataset.ausgabe;
-    if(!done||!akt) return;
-    done.style.cursor='pointer';
-    done.setAttribute('title','Als gelesen markieren');
-    function merken(){
-      try{
-        if(presse){
-          localStorage.setItem('presse:gelesen:'+akt,'1');
-          if(!localStorage.getItem('presse:start')) localStorage.setItem('presse:start',akt);
-        } else {
-          localStorage.setItem('gelesen_bis',akt);
-          localStorage.setItem('gelesen_'+akt,'1');
-        }
-        done.classList.add('gelesen');
-        var bar=document.querySelector('.nachholen');
-        if(bar) bar.remove();
-      }catch(e){}
-    }
-    done.addEventListener('click',merken);
-    // Wer bis zur Abschlusszeile gescrollt hat, hat gelesen.
-    if('IntersectionObserver' in window){
-      new IntersectionObserver(function(entries,obs){
-        entries.forEach(function(e){ if(e.isIntersecting && e.intersectionRatio>=0.9){ merken(); obs.disconnect(); } });
-      },{threshold:0.9}).observe(done);
-    }
-  })();
-  // Nachhol-Leiste: Wer zwei Ausgaben verpasst hat, ist nicht auf Stand — auch
-  // wenn die aktuelle Ausgabe nur das jüngste Delta zeigt.
-  (function(){
-    if(document.getElementById('lesestand')) return;
-    var liste=window.__AUSGABEN__;
-    if(!liste||!liste.length) return;
-    var wrap=document.querySelector('.wrap');
-    if(!wrap) return;
-    var bis=null;
-    try{ bis=localStorage.getItem('gelesen_bis'); }catch(e){ return; }
-    if(!bis) return;
-    var verpasst=[];
-    for(var i=0;i<liste.length;i++){
-      if(liste[i].id===bis) break;
-      if(i>0) verpasst.push(liste[i]);  // die aktuelle Ausgabe liest man ja gerade
-    }
-    if(verpasst.length<1) return;
-    var bar=document.createElement('div');
-    bar.className='nachholen';
-    var items=verpasst.slice(0,3).map(function(a){
-      return '<li>· <a href="'+a.url+'">'+a.label+'</a> — '+a.top+'</li>';
-    }).join('');
-    bar.innerHTML='<b>Du warst weg — '+verpasst.length+
-      (verpasst.length===1?' Ausgabe':' Ausgaben')+' verpasst.</b>'+
-      'Das hier zeigt nur das jüngste Delta. Nachholen:<ul>'+items+'</ul>';
-    wrap.insertBefore(bar,wrap.firstChild);
-  })();
-  // PWA: Service Worker registrieren
-  if('serviceWorker' in navigator){
-    window.addEventListener('load',function(){
-      navigator.serviceWorker.register('sw.js').catch(function(){});
-    });
-  }
-})();
-</script>
-<script>// Der Lesestand bleibt auf diesem Gerät. Nur tatsächlich gelesene Ausgaben zählen.
-function rueckblick(liste, gelesen, start) {
-  const index = liste.findIndex(a => gelesen(a.id));
-  const bis = liste.findIndex(a => a.id === start);
-  const ende = bis >= 0 ? bis : (start ? liste.length : Math.max(index, 0));
-  return {
-    letzte: liste[index],
-    offen: liste.slice(1, ende).filter(a => !gelesen(a.id))
-  };
-}
 
-(function () {
-  const liste = window.__AUSGABEN__;
-  const stand = document.getElementById('lesestand');
-  if (!liste || !liste.length || !stand) return;
-  const titel = document.getElementById('begrussung');
-  const feld = document.getElementById('namensfeld');
-  const input = feld.querySelector('input');
-  function begruessen() {
-    const stunde = Number(new Intl.DateTimeFormat('de-AT', {
-      hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Vienna'
-    }).formatToParts(new Date()).find(p => p.type === 'hour').value);
-    const gruss = stunde < 5 || stunde >= 18 ? 'Guten Abend' :
-      stunde < 11 ? 'Guten Morgen' : 'Guten Tag';
-    const name = input.value.trim();
-    titel.textContent = gruss + (name ? ', ' + name : '') + '.';
-  }
-  begruessen();
-  function gruppe(label, links) {
-    if (!links.length) return;
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
-    summary.textContent = label;
-    details.append(summary);
-    for (const [ausgabe, text] of links) {
-      const link = document.createElement('a');
-      link.href = ausgabe.url;
-      const datum = document.createElement('small');
-      datum.textContent = ausgabe.label;
-      link.append(datum, text);
-      details.append(link);
-    }
-    stand.append(details);
-  }
-  function anzeigen() {
-    const get = key => localStorage.getItem(key);
-    const gelesen = id => get('presse:gelesen:' + id) === '1';
-    const {letzte, offen} = rueckblick(liste, gelesen, get('presse:start'));
-    stand.replaceChildren();
-    if (letzte) {
-      stand.append(letzte === liste[0] ? 'Diese Ausgabe hast du schon gelesen.' :
-        'Seit deiner letzten Ausgabe (' + letzte.label + ') ' +
-        (liste.indexOf(letzte) === 1 ? 'ist eine Ausgabe erschienen.' :
-          'sind ' + liste.indexOf(letzte) + ' Ausgaben erschienen.'));
-    }
-    const nachholen = offen.map(a => [
-      a, a.artikel && a.artikel.length ? a.artikel.map(pair => pair[1]).join(' · ') : a.top
-    ]);
-    gruppe(offen.length + (offen.length === 1 ? ' frühere Ausgabe nachholen' :
-      ' frühere Ausgaben nachholen'), nachholen);
-    const relevant = [];
-    for (const a of liste.slice(1)) {
-      for (const [key, title] of a.artikel || []) {
-        if (get('afb_' + key) === 'up') relevant.push([a, title]);
-      }
-    }
-    gruppe('Von dir als relevant markiert (' + relevant.length + ')', relevant);
-  }
-  try {
-    input.value = localStorage.getItem('presse:name') || '';
-    feld.hidden = false;
-    begruessen();
-    input.addEventListener('input', () => {
-      begruessen();
-      try {
-        if (input.value.trim()) localStorage.setItem('presse:name', input.value.trim());
-        else localStorage.removeItem('presse:name');
-      } catch (_) { feld.hidden = true; }
-    });
-    anzeigen();
-    window.addEventListener('pageshow', event => { if (event.persisted) anzeigen(); });
-    window.addEventListener('storage', anzeigen);
-  } catch (_) { feld.hidden = true; }
-})();
-</script><script>(() => {
-  const id = key => document.getElementById(key);
-  const panel = id('fuer-dich');
-  if (!panel) return;
-  const items = JSON.parse(id('katalog').textContent);
-  const form = id('wunsch');
-  const key = 'presse:interessen:v1';
-  const words = text => text.toLowerCase().replace(/ß/g, 'ss').normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{2,}/g) || [];
-  const ignore = new Set(words(`ich mich mir meine mein meinen meiner wir uns unsere du dein deine die der dem den das ein eine
-    einem einer einen von bei fur in aus mit auf als und zum zur zu im oder an am uber vom nach durch wie was welche
-    wenn weil wo ist wird hat sind auch aber und bitte mehr nur vor allem besonders speziell mochte will mag suche
-    wissen lesen sehen gerne gern finde zeigen zeig wichtige wichtig relevant interessieren interessiert interessiertes
-    berichte artikel themen thema nachrichten news informationen aktuelle aktuellen aktuell geht rund alles verfolge
-    wohne lebe arbeite habe dabei etwa beispiel neue neuen neues neu gibt auswirkungen folgen osterreichischen
-    bitte lieber gerne lesen neuesten dabei soll sollen interessiere interessanten zwischen nachrichten zeige such suche
-    interessieren informieren mir alles vor allem mochte nichts dazu uberhaupt wichtig uberwiegend sowohl als auch`));
-  // Kurze Kürzel nur als ganze Wörter werten. Längere Stämme erfassen auch Komposita.
-  const groups = [
-    ['miet','wohnkosten','mietpreis','mieter','mieten','mietrecht'],
-    ['wohn','wohnung','immobilien','wohnraum'],
+<script type="application/json" id="briefing-data">{"edition":"2026-12-12-mittag","rows":[{"id":"41544214","title":"Explosionen zerstören Munitionsfabrik bei Belgrad","link":"https://www.diepresse.com/41544214/explosionen-in-serbischem-ruestungsbetrieb-hunderte-verletzte","fact":"In der Nähe von Belgrad haben heftige Explosionen eine Munitionsfabrik zerstört, hunderte Menschen wurden verletzt. Die Detonationen legten den Betrieb weitgehend lahm, über die genauen Ursachen ist noch nichts bekannt. Serbische Behörden haben den Bereich großräumig abgesperrt und Rettungskräfte in Marsch gesetzt.","why":"Serbien ist einer der größten Munitionslieferanten auf dem Balkan — Ausfälle bei der Produktion wirken sich auf die regionale Versorgungslage aus. Für Österreich bleibt die Lage ruhig, da keine unmittelbare Gefahr oder wirtschaftliche Auswirkung für das Land besteht.","next":"","date":"2026-12-12","edition":"2026-12-12-mittag","earlier":[],"position":0},{"id":"41543709","title":"Putin stimmt zwei zeitlich begrenzten Waffenruhen in der Ukraine zu","link":"https://www.diepresse.com/41543709/trump-putin-stimmt-zwei-zeitlich-begrenzten-waffenruhen-zu","fact":"US-Präsident Trump meldet auf Truth Social, dass Wladimir Putin Ende Dezember und Anfang Jänner zwei kurze, zeitlich begrenzte Waffenruhen in der Ukraine zugestimmt hat.","why":"Für Österreich bedeutet auch eine vorläufige Deeskalation spürbare Entlastung: Energiepreise reagieren sensibel auf Annäherungen an der Front, und die wirtschaftlichen Folgewellen des Krieges — von Lieferketten bis zur Konjunktur — könnten sich abmildern.","next":"","date":"2026-12-12","edition":"2026-12-12-morgen","earlier":["2026-12-11-abend"],"position":0},{"id":"41541034","title":"Drei Viertel der Haushalte müssen Ausgaben wegen Energiepreisen kürzen","link":"https://www.diepresse.com/41541034/energiepreise-setzen-oesterreichs-haushalten-zu-drei-viertel-muessen-ausgaben-kuerzen","fact":"Laut einer EY-Umfrage müssen 75 Prozent der österreichischen Haushalte aufgrund der Energiepreise Ausgaben reduzieren. 23 Prozent der Befragten berichten sogar von starken Einschränkungen.","why":"Die Zahlen quantifizieren die reale Kaufkraftschwäche im Land: Wenn drei Viertel der Haushalte beim Energiebudget den Gürtel enger schnallen, trifft das den österreichischen Konsum und die Binnenwirtschaft direkt.","next":"","date":"2026-12-12","edition":"2026-12-12-morgen","earlier":[],"position":1},{"id":"41541208","title":"Nationalrat beschließt Quoten für Familiennachzug 2026/2027","link":"https://www.diepresse.com/41541208/familiennachzug-schrumpft-weiter-regierung-beschliesst-quoten-fuer-2026-und-2027","fact":"Die Regierung hat beschlossen, dass im Jahr 2026 278 und 2027 279 Personen im Rahmen des Familiennachzugs nach Österreich einreisen dürfen.","why":"Wer in Österreich lebt und Angehörige aus dem Ausland nachholen will, hat künftig noch engere rechtliche Grenzen, die das Zusammenführen von Familien konkret verzögern oder verhindern.","next":"","date":"2026-12-12","edition":"2026-12-12-morgen","earlier":["2026-12-11-mittag"],"position":2},{"id":"41543231","title":"Tiroler ÖVP-Chef Mattle kündigt Klage gegen Sozialhilfereform an","link":"https://www.diepresse.com/41543231/oevp-interner-widerstand-gegen-sozialhilfe-reform-anton-mattle-findet-signal-grundfalsch","fact":"Tirols Landeshauptmann Anton Mattle (ÖVP) kritisiert den erst am Donnerstag im Nationalrat beschlossenen Sozialhilfe-Komprommiss scharf. Ein über Nacht eingefügter Passus konterkariere den Tiroler Weg bei der Mindestsicherung, so Mattle, der nun rechtliche Schritte gegen das eigene Regierungsbündis prüft.","why":"Die offene Rebellion aus dem eigenen Lager zeigt, dass die Reform im Bundesländer-Föderalismus nicht als konsensfähig gilt. Drohen Bundesländer mit Klagen oder Nichtumsetzung, verzögert sich die Entlastung der Kommunen und der Steuerzahler, die auf eine saubere Finanzierung der Mindestsicherung warten.","next":"","date":"2026-12-11","edition":"2026-12-11-abend","earlier":[],"position":1},{"id":"41542856","title":"Österreich schärft Strafen für Bruch von EU-Sanktionen","link":"https://www.diepresse.com/41542856/verstoesse-gegen-eu-sanktionen-werden-in-oesterreich-kuenftig-schaerfer-bestraft","fact":"Der Nationalrat hat am Freitag eine Novelle beschlossen, die neue und erweiterte Straftatbestände für österreichische Unternehmen schafft. Betroffen sind Verstöße gegen die Pflicht zum Einfrieren wirtschaftlicher Ressourcen, Reiseverbote und Waffenembargos. Wer dagegen verstößt, muss künftig mit deutlich härteren Sanktionen rechnen.","why":"Für heimische Unternehmen, die mit internationalen Partnern handeln, steigt das rechtliche Risiko. Wer unzureichend geprüfte Geschäftsbeziehungen unterhält, droht nun rascher strafrechtlich verfolgt zu werden.","next":"","date":"2026-12-11","edition":"2026-12-11-nachmittag","earlier":[],"position":0},{"id":"41541195","title":"Nationalrat stoppt Klage-Geschäftsmodell gegen Webseiten-Betreiber","link":"https://www.diepresse.com/41541195/nationalrat-unterbindet-geschaeftsmodell-klage","fact":"Medieninhaber haben künftig fünf Werktage Zeit, um beanstandete Postings zu entfernen, bevor geklagt werden kann. Der Nationalrat unterbindet damit ein Geschäftsmodell, das auf raschen Unterlassungsklagen abzielte.","why":"Wer in Österreich eine Website mit Kommentarfunktion betreibt, erhält eine konkrete Frist. Das schützt einen vor sofortigen Kosten, wenn Nutzer rechtswidrige Inhalte posten.","next":"","date":"2026-12-11","edition":"2026-12-11-nachmittag","earlier":[],"position":1},{"id":"41541212","title":"Börsen brechen ein: ATX folgt US-Abwärtstrend nach unten","link":"https://www.diepresse.com/41541212/die-boersen-fallen-schon-wieder-in-sich-zusammen","fact":"Nach einem massiven Einbruch der US-Börsen mit rund drei Prozent Minus am Donnerstag ziehen nun auch der deutsche DAX und der Wiener ATX am Freitag deutlich nach unten.","why":"Wenn die globalen Märkte derart stark wackeln, spüren das auch österreichische Pensionsfonds und private Anleger unmittelbar bei ihren Depots.","next":"","date":"2026-12-11","edition":"2026-12-11-mittag","earlier":[],"position":1},{"id":"41541354","title":"Nationalrat beschließt 550-Euro-Zuschuss für selbstständige Mütter","link":"https://www.diepresse.com/41541354/550-euro-fuer-selbststaendige-jungmuetter-nationalrat-beschliesst-neuen-betriebszuschuss","fact":"Der Nationalrat hat eine einmalige finanzielle Unterstützung von 550 Euro für Unternehmerinnen und Landwirtinnen beschlossen, die ihren Betrieb während des Wochengeldbezugs weiterführen.","why":"Selbstständige Frauen müssen nach einer Geburt oft sofort wieder mitarbeiten, um ihren Betrieb am Laufen zu halten.","next":"","date":"2026-12-11","edition":"2026-12-11-mittag","earlier":[],"position":2},{"id":"41540861","title":"Nationalrat beschließt neue Sozialhilfe trotz heftiger Kritik","link":"https://www.diepresse.com/41540861/sozialhilfereform-im-nationalrat-beschlossen","fact":"Der Nationalrat hat gestern Abend die Sozialhilfereform gemeinsam mit dem Integrationspflichtengesetz und der Teilhabekarte beschlossen.","why":"Für Personen, die auf Sozialleistungen angewiesen sind, ändert sich die Bedarfsvoraussetzung – Integrationsleistungen werden künftig stärker zur Voraussetzung für den vollen Bezug. Die Umsetzung in den Ländern steht nun an und bestimmt, wie schnell die neuen Regeln im Alltag greifen.","next":"","date":"2026-12-11","edition":"2026-12-11-morgen","earlier":[],"position":0},{"id":"41541025","title":"Nationalrat macht Impfungen in Apotheken ab 2027 möglich","link":"https://www.diepresse.com/41541025/nationalrat-macht-impfungen-in-apotheken-ab-2027-moeglich","fact":"Der Nationalrat hat gestern beschlossen, dass ab 2027 auch Apotheken Impfungen gegen FSME, Hepatitis B, Diphtherie, Tetanus und Keuchhusten durchführen dürfen.","why":"Für dich wird der Zugang zu diesen Standardimpfungen künftig deutlich niederschwelliger, da der Weg zur Arztpraxis entfällt.","next":"","date":"2026-12-11","edition":"2026-12-11-morgen","earlier":[],"position":1},{"id":"41541014","title":"Finnland sperrt Luftraum über Ostsee nach Drohnen-Abschüssen","link":"https://www.diepresse.com/41541014/ueber-50-drohnen-abgeschossen-finnland-sperrt-luftraum-ueber-ostsee","fact":"Finnland hat über dem östlichen Finnischen Meerbusen vorübergehend Flug- und Seebeschränkungen erlassen, nachdem das Militär über 50 Drohnen abgeschossen hatte.","why":"Die Eskalation zeigt ein erhöhtes Sicherheitsrisiko im Ostseeraum, was Flugrouten in Nordeuropa kurzfristig verändern kann.","next":"","date":"2026-12-11","edition":"2026-12-11-morgen","earlier":[],"position":2},{"id":"41540810","title":"Zinssorgen fressen Erholung auf: US-Börsen stürzen ab","link":"https://www.diepresse.com/41540810/us-boersen-weiten-verluste-im-verlauf-aus-dow-jones-verliert-2-5-prozent","fact":"Zinssorgen haben die US-Börsen am Donnerstag ins Minus geschickt. Der Dow Jones verlor im Verlauf 2,5 Prozent, auch S&P 500 und Nasdaq rutschten deutlich ab. Die Marktteilnehmer reagieren auf den Leitzins-Schritt der Fed, der die Sorge vor einer restriktiveren Geldpolitik neu entfacht hat.","why":"Der Abgabeschlag trifft auch deine Pensions- und Fondsvermögen, die in US-Werten investiert sind. Zugleich verteuert ein höheres Zinsniveau in den USA Kredite international und bremst die Konjunktur, was Österreichs Exportwirtschaft direkt zu spüren bekommt.","next":"Die Volatilität bleibt hoch, morgen stehen weitere Konjunkturdaten an, die die Richtung weiter prägen werden. (Wirtschaft)","date":"2026-12-10","edition":"2026-12-10-abend","earlier":[],"position":0},{"id":"41540830","title":"Post übernimmt Paket-Plattform Seven Senders","link":"https://www.diepresse.com/41540830/post-uebernimmt-90-prozent-an-seven-senders-fuer-100-mio-euro","fact":"Die österreichische Post kauft für 100 Millionen Euro 90 Prozent der Anteile am Logistikdienstleister Seven Senders.","why":"Der Schritt stärkt die Position der Post im wachsenden grenzüberschreitenden Paketverkehr und sichert Einnahmequellen im internationalen Online-Handel. (Wirtschaft)","next":"","date":"2026-12-10","edition":"2026-12-10-abend","earlier":[],"position":1},{"id":"41540104","title":"Wirecard-Prozess: 13 Jahre Haft für Ex-Chef Braun gefordert","link":"https://www.diepresse.com/41540104/wirecard-prozess-staatsanwaltschaft-fordert-13-jahre-haft-fuer-braun","fact":"Nach 300 Prozesstagen hat die Staatsanwaltschaft im Wirecard-Prozess ihre Forderung verkündet: 13 Jahre Haft für Markus Braun.","why":"Das Plädoyer ist der Höhepunkt eines der größten Wirtschaftsstrafverfahren der Geschichte und zeigt die Dimension der juristischen Aufarbeitung des Skandals. (Recht)","next":"","date":"2026-12-10","edition":"2026-12-10-abend","earlier":[],"position":2},{"id":"41539837","title":"Wien fehlen 2027 wohl tausende Wohnungen","link":"https://www.diepresse.com/41539837/zu-wenig-neubau-wien-fehlen-2027-wohl-tausende-wohnungen","fact":"Der Bedarf an neuen, frei finanzierten Wohnungen kann in den kommenden Jahren nur zur Hälfte gedeckt werden, zeigt der jüngste Bericht von Immo Analytics. Wien droht 2027 ein akuter Mangel an Tausenden Wohneinheiten.","why":"Ein anhaltender Baustopp treibt die Wohnungsnot in Wien weiter in die Höhe. Wer eine Miete sucht oder eine kaufen will, trifft bald auf ein noch geringeres Angebot und muss mit spürbar höheren Preisen rechnen.","next":"","date":"2026-12-10","edition":"2026-12-10-nachmittag","earlier":[],"position":0},{"id":"41539515","title":"EU-Gipfel verkürzt, Sondertreffen erst Ende Jänner","link":"https://www.diepresse.com/41539515/eu-gipfel-wird-verkuerzt-sondertreffen-zu-budget-erst-ende-jaenner","fact":"Im EU-Budgetstreit wird es heuer keine Einigung mehr geben, der Gipfel wird verkürzt. Ein Sondertreffen zum Budget ist erst für Ende Jänner angesetzt.","why":"Österreich als Nettozahler muss länger mit Ungewissheit über künftige EU-Beiträge und Fördermittel rechnen. Für Projekte und Planungen der österreichischen Wirtschaft fehlt bis dahin die nötige Klarheit.","next":"","date":"2026-12-10","edition":"2026-12-10-nachmittag","earlier":[],"position":1},{"id":"41522969","title":"Mikrobiom: Auf Spurensuche im Pansen der Kuh [premium]","date":"2026-12-12","link":"https://www.diepresse.com/41522969/mikrobiom-auf-spurensuche-im-pansen-der-kuh","edition":"","earlier":[]},{"id":"41543736","title":"Tourengeher wird in Tirol von Lawine verschüttet und von Kameraden gerettet","date":"2026-12-11","link":"https://www.diepresse.com/41543736/tourengeher-wird-in-tirol-von-lawine-verschuettet-und-von-kameraden-gerettet","edition":"","earlier":[]},{"id":"41543889","title":"Kolosseum an Youtuber MrBeast vermietet: Ärger in Rom","date":"2026-12-11","link":"https://www.diepresse.com/41543889/kolosseum-an-youtuber-mrbeast-vermietet-aerger-in-rom","edition":"","earlier":[]},{"id":"41543531","title":"Lars Klingbeil kandidiert nicht mehr als SPD-Chef","date":"2026-12-11","link":"https://www.diepresse.com/41543531/lars-klingbeil-kandidiert-nicht-mehr-als-spd-chef","edition":"","earlier":[]},{"id":"41542838","title":"Bericht: Ukrainischer General bei Autoexplosion in Kiew getötet","date":"2026-12-11","link":"https://www.diepresse.com/41542838/bericht-ukrainischer-general-bei-autoexplosion-in-kiew-getoetet","edition":"","earlier":[]},{"id":"41542983","title":"Wiederkehr kündigt neuen AHS-Zweig für Hochbegabte an [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41542983/wiederkehr-kuendigt-neuen-ahs-zweig-fuer-hochbegabte-an","edition":"","earlier":[]},{"id":"41541930","title":"Obwohl sie Hubschrauber-Bergung mehrfach ablehnte: Frau sollte 8000 Euro für ungewollten Transport zahlen","date":"2026-12-11","link":"https://www.diepresse.com/41541930/obwohl-sie-hubschrauber-bergung-mehrfach-ablehnte-frau-sollte-8000-euro-fuer-ungewollten-transport-zahlen","edition":"","earlier":[]},{"id":"41537835","title":"Eine blaue Welle rollt durch die Länder [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41537835/eine-blaue-welle-rollt-durch-die-laender","edition":"","earlier":[]},{"id":"41542065","title":"AUVA-Spitäler vor dem Aus? Bericht über mögliche Schließungen sorgt für Aufregung","date":"2026-12-11","link":"https://www.diepresse.com/41542065/auva-spitaeler-vor-dem-aus-bericht-ueber-moegliche-schliessungen-sorgt-fuer-aufregung","edition":"","earlier":[]},{"id":"41540315","title":"Deutschland im Rückspiegel: Die FPÖ auf der Überholspur [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41540315/deutschland-im-rueckspiegel-die-fpoe-auf-der-ueberholspur","edition":"","earlier":[]},{"id":"41541192","title":"Ein zufriedener Generalstabschef in der „ZiB2“ [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41541192/ein-zufriedener-generalstabschef-in-der-zib2","edition":"","earlier":[]},{"id":"41541258","title":"Burgenländischer FPÖ-Mandatar mit 0,94 Promille am Steuer erwischt","date":"2026-12-11","link":"https://www.diepresse.com/41541258/burgenlaendischer-fpoe-mandatar-mit-0-94-promille-am-steuer-erwischt","edition":"","earlier":[]},{"id":"41537449","title":"Sesselrücken bei den Scheichs: Ein neuer Job für Ex-OMV-Chef Rainer Seele [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41537449/sesselruecken-bei-den-scheichs-ein-neuer-job-fuer-ex-omv-chef-rainer-seele","edition":"","earlier":[]},{"id":"41537466","title":"Platzt nun die nächste Börsenblase? [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41537466/platzt-nun-die-naechste-boersenblase","edition":"","earlier":[]},{"id":"41541247","title":"Hattmannsdorfer zu Verbrennerverbot: „Ausnahmen für Biokraftstoffe“ [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41541247/hattmannsdorfer-zu-verbrennerverbot-ausnahmen-fuer-biokraftstoffe","edition":"","earlier":[]},{"id":"41541211","title":"Banken in Österreich: Ein guter Kapitalpuffer schützt längst nicht vor jedem Risiko [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41541211/banken-in-oesterreich-ein-guter-kapitalpuffer-schuetzt-laengst-nicht-vor-jedem-risiko","edition":"","earlier":[]},{"id":"41542122","title":"Gericht stoppt Übernahme – BAWAG hält am Kauf der irischen Bank PTSB fest","date":"2026-12-11","link":"https://www.diepresse.com/41542122/gericht-stoppt-uebernahme-bawag-haelt-am-kauf-der-irischen-bank-ptsb-fest","edition":"","earlier":[]},{"id":"41541576","title":"Anleger haben allen Grund, nervös zu sein – doch Trumps Fed-Intervention ist kein Grund zur Sorge [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41541576/anleger-haben-allen-grund-nervoes-zu-sein-doch-trumps-fed-intervention-ist-kein-grund-zur-sorge","edition":"","earlier":[]},{"id":"41533700","title":"Verpatzte Energiewende: Warum die Strompreise durch die Decke schießen [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41533700/verpatzte-energiewende-warum-die-strompreise-durch-die-decke-schiessen","edition":"","earlier":[]},{"id":"41541028","title":"Neuseelands Notenbank schaltet Website wegen Sicherheitslücke ab","date":"2026-12-11","link":"https://www.diepresse.com/41541028/neuseelands-notenbank-schaltet-website-wegen-sicherheitsluecke-ab","edition":"","earlier":[]},{"id":"41513359","title":"Der Klimawandel stört auch diesen Kreislauf [premium]","date":"2026-12-11","link":"https://www.diepresse.com/41513359/der-klimawandel-stoert-auch-diesen-kreislauf","edition":"","earlier":[]},{"id":"41523497","title":"Wie viel verdient man in Ihrem Bezirk? Und wie hoch sind die Pensionen? [premium]","date":"2026-12-10","link":"https://www.diepresse.com/41523497/wie-viel-verdient-man-in-ihrem-bezirk-und-wie-hoch-sind-die-pensionen","edition":"","earlier":[]},{"id":"41537819","title":"Wöginger zur Sozialhilfe: „Wir haben so weit reduziert, wie wir konnten“ [premium]","date":"2026-12-10","link":"https://www.diepresse.com/41537819/woeginger-zur-sozialhilfe-wir-haben-so-weit-reduziert-wie-wir-konnten","edition":"","earlier":[]},{"id":"41537797","title":"Christian Stocker gibt in der „ZiB 2“ (fast) den Buddha [premium]","date":"2026-12-10","link":"https://www.diepresse.com/41537797/christian-stocker-gibt-in-der-zib-2-fast-den-buddha","edition":"","earlier":[]},{"id":"41536818","title":"Von der Paketsteuer bis zu verbotenen Werbeaussagen: Für das Weihnachtsgeschäft gelten viele neue Regeln [premium]","date":"2026-12-10","link":"https://www.diepresse.com/41536818/von-der-paketsteuer-bis-zu-verbotenen-werbeaussagen-fuer-das-weihnachtsgeschaeft-gelten-viele-neue-regeln","edition":"","earlier":[]},{"id":"41517260","title":"Biker fuhr 130 statt 50 km/h: Strafe gekippt [premium]","date":"2026-12-10","link":"https://www.diepresse.com/41517260/biker-fuhr-130-statt-50-km-h-strafe-gekippt","edition":"","earlier":[]},{"id":"41522048","title":"Umstieg auf Fernwärme: Dürfen Mieter dabei mitreden? [premium]","date":"2026-12-10","link":"https://www.diepresse.com/41522048/umstieg-auf-fernwaerme-duerfen-mieter-dabei-mitreden","edition":"","earlier":[]},{"id":"41528944","title":"Wohnen in Wien „abseits von Matcha Latte mit Hafermilch“ [premium]","date":"2026-12-10","link":"https://www.diepresse.com/41528944/wohnen-in-wien-abseits-von-matcha-latte-mit-hafermilch","edition":"","earlier":[]},{"id":"41539397","title":"Luxusurlaub im Winter: Drei erwärmende Domizile in Thailand, Kenia und Peru [premium]","date":"2026-12-10","link":"https://www.diepresse.com/41539397/luxusurlaub-im-winter-drei-erwaermende-domizile-in-thailand-kenia-und-peru","edition":"","earlier":[]},{"id":"41539872","title":"Hietzinger Villa Smith steht zum Verkauf","date":"2026-12-10","link":"https://www.diepresse.com/41539872/hietzinger-villa-smith-steht-zum-verkauf","edition":"","earlier":[]},{"id":"41539974","title":"NÖ: Porr und Verbund errichten PV-Anlage auf Schottergrube","date":"2026-12-10","link":"https://www.diepresse.com/41539974/noe-porr-und-verbund-errichten-pv-anlage-auf-schottergrube","edition":"","earlier":[]},{"id":"41517264","title":"Wie das neue Erbrecht Familien vor Gericht bringt [premium]","date":"2026-12-09","link":"https://www.diepresse.com/41517264/wie-das-neue-erbrecht-familien-vor-gericht-bringt","edition":"","earlier":[]},{"id":"41519860","title":"KI darf nun per Bescheid entscheiden – außer man verlangt nach einem Menschen [premium]","date":"2026-12-08","link":"https://www.diepresse.com/41519860/ki-darf-nun-per-bescheid-entscheiden-ausser-man-verlangt-nach-einem-menschen","edition":"","earlier":[]},{"id":"41528319","title":"Doskozil will, dass Potapowa den Pass verliert: „Ich sehe keinerlei Ansatz dafür“, sagt ein Rechtsexperte [premium]","date":"2026-12-07","link":"https://www.diepresse.com/41528319/doskozil-will-dass-potapowa-den-pass-verliert-ich-sehe-keinerlei-ansatz-dafuer-sagt-ein-rechtsexperte","edition":"","earlier":[]},{"id":"41510521","title":"Wuchs wie ein Teppich: OGH hilft Nachbarn im Kampf gegen Pflanzen [premium]","date":"2026-12-07","link":"https://www.diepresse.com/41510521/wuchs-wie-ein-teppich-ogh-hilft-nachbarn-im-kampf-gegen-pflanzen","edition":"","earlier":[]},{"id":"41507321","title":"Ist das Recycling von Fast Fashion sinnvoll? [premium]","date":"2026-12-06","link":"https://www.diepresse.com/41507321/ist-das-recycling-von-fast-fashion-sinnvoll","edition":"","earlier":[]}]}</script><script>(() => {
+  'use strict';
+  const norm = s => s.toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const words = s => norm(s).match(/[a-z0-9]{2,}/g) || [];
+  const stopWords = new Set(words(`ich mir mich meine mein meinem einer fur eine und oder ist wir sind uber als in am im es
+    auf die den des der dem das ein eine aus zum zu um zur ob hat werden war von mit bei wie was wann warum
+    welche welchen wer wo gern gerne interessiere interessieren interessiert verfolge vor allem nur bitte mehr
+    mich direkt betrifft auswirkungen gibt neue neues neuen neu will mochte auch wissen heute nachrichten
+    offentlich gibt sich entwickeln entwickelt entwicklung werden wird konnen mir bringt vom weitere zunehmend folgen interessieren profitieren profitiert einfluss auf dieses diese werden stand markt kann mich aktuell
+    geht nach leben lebe wohne habe aktuelle personlich besonders thema themen wichtigsten seit ohne frage
+    hat dieser diese dieses doch dazu gibt zwischen durch rund vor noch bis sein ihre aber laut gegen sind`));
+  const concepts = [
+    ['miet','wohnkosten','mieter','mieten','mietrecht','mietpreis','wohnungsmarkt','wohnungen','wohnungsbestand'],
+    ['wohn','wohnung','wohnen','wohnungsmarkt','immobilien'],
     ['strom','strompreise','stromkosten','elektrizitat','energiepreis'],
-    ['energie','strom','gaspreis','fernwarme'],
-    ['ki','ai','chatgpt','openai','kunstliche intelligenz','kunstlicher intelligenz'],
-    ['aktie','aktien','borse','borsen','nasdaq','dax','atx','wertpapier'],
+    ['energie','strom','fernwarme','energiepreis','gaspreis'],
+    ['ki','ai','openai','chatgpt','kunstliche intelligenz'],
+    ['agent','agenten','agentic','agentensysteme','kiagenten'],
+    ['halbleiter','chip','chips','chipindustrie','semiconductor'],
+    ['rechenzentr','rechenzentren','rechenzentrum','datacenter'],
+    ['borse','aktie','aktien','borsen','anleger','nasdaq','dax','atx','wertpapiere'],
     ['krypto','crypto','bitcoin','ethereum','blockchain'],
-    ['zinsen','zins','ezb','leitzins'],
-    ['inflation','teuerung','kaufkraft'],
-    ['fussball','bundesliga','champions league','uefa','fifa'],
-    ['sport','fussball','tennis','bundesliga','formel 1','skisport'],
-    ['klima','klimawandel','klimaschutz'],
-    ['offis','nahverkehr','wiener linien','strassenbahn','offentlicher verkehr'],
-    ['wien','wiener'], ['osterreich','osterreichische','osterreichisch']
+    ['offis','nahverkehr','strassenbahn','wiener linien'],
+    ['zinsen','zins','ezb','leitzins'], ['inflation','teuerung','kaufkraft'],
+    ['medizin','arzt','arztpraxis','gesundheit','spital'],
+    ['fussball','bundesliga','uefa','fifa','champions league'],
+    ['sport','fussball','tennis','bundesliga','skisport','formel 1'],
+    ['osterreich','osterreichische','osterreichischen','osterreichisch'], ['wien','wiener']
   ];
-  const names = {ki:'KI', ai:'KI', eu:'EU', krypto:'Krypto', borse:'Börse', borsen:'Börsen',
-    osterreich:'Österreich', fussball:'Fußball', offis:'Öffis', ezb:'EZB', etf:'ETF'};
-  const label = word => names[word] || word[0].toUpperCase() + word.slice(1);
-  function terms(text) {
-    const result = [];
-    let tokens = words(text);
-    while (tokens.length && result.length < 36) {
-      let token = tokens.shift();
-      if (ignore.has(token)) continue;
-      const pair = token + ' ' + tokens[0];
-      if (groups.some(group => group.includes(pair))) {
-        token = pair;
-        tokens.shift();
+  const lex = text => ' ' + words(text).join(' ') + ' ';
+  const unique = a => [...new Set(a)];
+  const tokens = s => unique(words(s).filter(w => !stopWords.has(w)));
+  function match(term, text) {
+    const group = concepts.find(c=>c[0]===term) || concepts.find(c=>c.includes(term)) || [term];
+    return group.some(t => text.includes(' '+t+(t.length<=3?' ':''))
+      || (t.length>=6 && text.includes(t)));
+  }
+  function parse(text) {
+    const yes=[], no=[];
+    for (const sentence of text.split(/[.!?;\n]+/)) {
+      if (/interessier(?:t|en) mich nicht\s*$/i.test(sentence)) {
+        no.push(...tokens(sentence)); continue;
       }
-      if (!result.includes(token)) result.push(token);
+      const [a,b] = sentence.split(/\b(?:kein(?:e|en|er|em|es)?|ohne|außer|ausser|nicht)\b/i,2);
+      yes.push(...tokens(a));
+      if (b) no.push(...tokens(b));
     }
+    const scopes=[];
+    // „Mieten in Wien und Strompreise“ bindet Wien nur an das erste Thema.
+    for(const m of norm(text).matchAll(/([a-z0-9]+)\s+(?:in|aus)\s+(wien|osterreich)\b/g))
+      scopes.push([m[1],m[2]]);
+    for(const m of norm(text).matchAll(/\bki[- ](agenten|forschung|modelle|infrastruktur)\b/g))
+      scopes.push(['ki',m[1]]);
+    return {yes:unique(yes),no:unique(no),scopes};
+  }
+  const geo = t => /^(wien|osterreich)/.test(t);
+  const pretty = w => ({ki:'KI',ai:'AI',eu:'EU',usa:'USA',ezb:'EZB',atx:'ATX',borse:'Börse',
+    osterreich:'Österreich',fussball:'Fußball',offis:'Öffis'}[w] || w[0].toUpperCase()+w.slice(1));
+  function related(terms, text, strict=false) {
+    const hits=terms.filter(t=>match(t,text));
+    const subject=terms.filter(t=>!geo(t));
+    if (subject.length && hits.every(geo)) return [];
+    if (strict && (terms.some(t=>geo(t) && !hits.includes(t)) ||
+        hits.filter(t=>!geo(t)).length < Math.min(2, subject.length))) return [];
+    return hits;
+  }
+  function compute(data, prefs, memory) {
+    const p=parse(prefs.text);
+    const negative=unique([...p.no,...tokens(prefs.exclude)]);
+    const questions=memory.radar.map(q=>({q,...parse(q)}));
+    const today=data.edition.slice(0,10);
+    const age = d => (Date.parse(today)-Date.parse(d))/86400000;
+    return data.rows.map(row=>{
+      const text=lex([row.title,row.fact||'',...(row.tags||[]),row.group||''].join(' '));
+      const hits=related(p.yes,text).filter(term=>{
+        const scoped=p.scopes.filter(pair=>pair.includes(term));
+        return !scoped.length || scoped.some(pair=>pair.every(t=>match(t,text)));
+      });
+      const watches=questions.filter(w=>related(w.yes,text,true).length && !w.no.some(t=>match(t,text))).map(w=>w.q);
+      const excluded=negative.some(t=>match(t,text));
+      const last=memory.read[row.id];
+      const changed=!!(last && row.changed && row.rev && last!==row.rev);
+      const seen=!!last && !changed;
+      const older=row.earlier.length>0;
+      const vote=memory.votes[row.id];
+      const liked=Object.values(memory.votes).some(v=>v.up && v.keys.some(t=>match(t,text)));
+      const direct=!!(row.group && tokens(row.group).some(t=>match(t,lex(prefs.text))));
+      const relevant=watches.length ? 1 : Math.min(1,hits.length*.5+(liked?.25:0));
+      const fresh=seen ? 0 : (older && !changed ? .55 : 1) / (1 + age(row.date)*.45);
+      const publicValue=row.urgent ? 1 : row.edition ? (row.position===0?.85:.65) : .15;
+      const impact=direct?1:watches.length?.8:hits.length?.45:0;
+      const insight=!hits.length && !liked && !watches.length && row.fact && row.next ? 1 : 0;
+      const score=30*relevant+25*fresh+20*publicValue+15*impact+10*insight;
+      return {...row,hits,watches,direct,seen,changed,excluded,liked,score,days:age(row.date),
+        muted:vote && !vote.up};
+    }).sort((a,b)=>b.score-a.score || b.date.localeCompare(a.date));
+  }
+  function selection(data,rows,first) {
+    const usable=rows.filter(r=>!r.seen && !r.muted && !r.excluded && r.days>=0 && r.days<=2);
+    const editorial=usable.filter(r=>r.edition===data.edition ||
+      (!first && r.fact && r.days<=1 && (!r.earlier.length || r.changed)));
+    const extra=usable.filter(r=>r.hits.length || r.watches.length || r.liked || r.direct);
+    const sorted=unique([...editorial,...extra]).sort((a,b)=>b.score-a.score);
+    // Ein Platz bleibt für die wichtigste aktuelle Nachricht reserviert.
+    const lead=editorial.find(r=>r.edition===data.edition);
+    const result=sorted.slice(0,5);
+    if (lead && !result.includes(lead)) result[4]=lead;
     return result;
   }
-  function parse(profile) {
-    const yes = [], no = terms(profile.exclude);
-    for (const sentence of profile.text.split(/[.!?;\n]+/)) {
-      const reversed = sentence.match(/^(.*?)\s+(?:interessiert|interessieren)\s+mich\s+nicht\s*$/i);
-      if (reversed) { no.push(...terms(reversed[1])); continue; }
-      const [positive, negative] = sentence.split(/\b(?:kein(?:e|en|er|em|es)?|ohne|außer|ausser|nicht)\b/i, 2);
-      yes.push(...terms(positive));
-      if (negative) no.push(...terms(negative));
+  if (typeof document==='undefined') { module.exports={compute,selection,parse}; return; }
+
+  const root=document.getElementById('briefing');
+  const data=JSON.parse(document.getElementById('briefing-data').textContent);
+  const $=sel=>root.querySelector(sel);
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const short=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.';
+  const icons={
+    heute:'M4 5h16v14H4z M8 9h8 M8 13h3 M14 13h2',
+    radar:'M12 12l8-8 M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 11v2',
+    welt:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
+    play:'M7 4l12 8-12 8z', stop:'M6 6h12v12H6z', check:'M4 12l5 5L20 6',
+    more:'M6 9l6 6 6-6', arrow:'M6 18L18 6 M6 6h12v12', plus:'M4 12h16 M12 4v16'
+  };
+  const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`;
+  let blocked=false;
+  function get(k){try{return localStorage.getItem(k);}catch{blocked=true;return null;}}
+  function put(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch{blocked=true;}}
+  function read(k,def){try{return JSON.parse(get(k))??def;}catch{return def;}}
+  const key='aufstand:welt:2', profileKey='presse:interessen:v1';
+  const empty=()=>({read:{},days:{},votes:{},radar:[],notes:{},visited:false});
+  let memory={...empty(),...read(key,{})};
+  let prefs={text:'',exclude:'',...read(profileKey,{})}, name=get('presse:name')||'';
+  function save(){put(key,JSON.stringify(memory));}
+  if (!get(key)) {
+    // Übernehme nur ausdrücklich gespeicherte Ausgaben und persönliche Favoriten.
+    for(const r of data.rows){
+      if ([r.edition,...r.earlier].some(e=>e && get('presse:gelesen:'+e)==='1'))
+        {memory.read[r.id]=r.rev||'read';memory.days[r.id]=r.date;}
     }
-    return {yes: [...new Set(yes)].filter(t => !no.includes(t)).slice(0,36), no: [...new Set(no)]};
+    const fav=read('copilot_prefs',[]);
+    if(Array.isArray(fav)) memory.radar=unique(fav.filter(t=>typeof t==='string' && t.trim()));
+    memory.visited=Object.keys(memory.read).length>0;
+    save();
   }
-  function matches(term, tokens) {
-    const variants = groups.find(g => g[0] === term) || groups.find(g => g.includes(term)) || [term];
-    return variants.some(v => v.includes(' ') ? (' ' + tokens.join(' ') + ' ').includes(' ' + v + ' ') :
-      tokens.some(word => word === v || (v.length >= 4 && word.startsWith(v)) ||
-        (v.length >= 6 && word.includes(v))));
+  let tab,rows,brief,playing=false,notice='',speech,focusQuestion='',draft='';
+  const route=()=>({'#radar':'radar','#welt':'welt'}[location.hash]||'heute');
+  const date=data.edition.slice(0,10), slot=data.edition.slice(11);
+  const day=new Date(date+'T12:00:00Z');
+  const stamp=day.toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Vienna'});
+  const edition={morgen:'Morgen',mittag:'Mittag',nachmittag:'Nachmittag',abend:'Abend',catchup:'Rückblick'}[slot]||'Ausgabe';
+  const topic=r=>r.tags?.[0] || r.hits[0] && pretty(r.hits[0]) || (r.watches.length?'Radar':'Lagebild');
+  const title=r=>r.title.replace(/\s*\[premium\]/ig,'');
+  const byId=id=>rows.find(r=>r.id===id);
+  function listenText() {
+    return brief.map(r=>title(r)+'. '+(r.fact||'')).join(' ');
   }
-  function rank(profile) {
-    const {yes, no} = parse(profile);
-    const locations = ['wien','wiener','osterreich','osterreichisch','osterreichische'];
-    const meaningful = yes.filter(t => !locations.includes(t));
-    const hits = [];
-    for (const item of items) {
-      const tokens = words(item.title);
-      if (no.some(t => matches(t, tokens))) continue;
-      const reasons = yes.filter(t => matches(t, tokens));
-      if (!reasons.length || (meaningful.length && !reasons.some(t => meaningful.includes(t)))) continue;
-      hits.push({...item, reasons});
-    }
-    return hits.sort((a,b) => b.reasons.length - a.reasons.length || b.date.localeCompare(a.date));
+  function stop(){
+    if (playing) {playing=false; speech=null; window.speechSynthesis?.cancel();}
   }
-  const empty = {text:'', exclude:''};
-  function show(profile, notice = '') {
-    panel.hidden = !form && !profile.text;
-    const out = id('vorschlaege');
-    out.replaceChildren();
-    const results = profile.text ? rank(profile).slice(0, form ? 5 : 3) : [];
-    for (const {title, link, date, reasons} of results) {
-      const a = document.createElement('a');
-      a.href = link;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      const meta = document.createElement('small');
-      meta.textContent = date.split('-').reverse().join('.') + ' · ' + reasons.slice(0,3).map(label).join(' · ');
-      a.append(meta, title);
-      out.append(a);
-    }
-    id('trefferinfo').textContent = notice || (!profile.text ? '' : results.length ?
-      'Passend zu deinen Interessen' : 'Gerade kein passender Artikel. Versuche ein breiteres Thema.');
+  function reason(r){
+    if(r.watches.length && !r.direct) return 'Dein Radar · '+r.watches[0];
+    if(r.direct) return 'KI-Einordnung für '+r.group+(r.effect?' · '+r.effect:'');
+    if(r.hits.length) return 'Deine Interessen · '+r.hits.slice(0,3).map(pretty).join(', ');
+    if(r.liked) return 'Ähnlich wie eine von dir markierte Meldung';
+    return r.urgent?'Von allgemeiner Bedeutung':'Aus der '+(r.edition===data.edition?'aktuellen Ausgabe':'Ausgabe vom '+short(r.date));
   }
-  function restore() {
-    let profile = empty;
-    try {
-      const saved = JSON.parse(localStorage.getItem(key));
-      if (typeof saved?.text === 'string' && typeof saved.exclude === 'string') profile = saved;
-    } catch {}
-    if (form) {
-      id('freitext').value = profile.text;
-      id('ausschluss').value = profile.exclude;
-      id('interessen').open = !profile.text || location.hash === '#interessen';
-      id('interessen').querySelector('summary').textContent = profile.text ? 'Interessen bearbeiten' : 'Was interessiert dich?';
-    }
-    show(profile);
+  function source(r){return `<a class="source" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">Die Presse${r.title.includes('[premium]')?' · Premium':''} ${icon('arrow')}</a>`;}
+  function card(r,i){
+    const type=r.changed?'Aktualisiert':r.watches.length?'Radar':r.hits.length||r.liked||r.direct?'Für dich':r.earlier.length?'Bereits berichtet':'Im Überblick';
+    return `<article data-story="${r.id}">
+      <div class="over"><span class="num">0${i+1}</span> ${esc(type)}<time>${short(r.date)}</time></div>
+      <h2>${esc(title(r))}</h2>
+      ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
+      <div class="why">${esc(reason(r))}</div>
+      <details><summary>Vertiefen ${icon('more')}</summary>
+        ${r.why?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
+        ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
+        ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
+        ${source(r)}
+        <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
+        <button data-act="down">Weniger davon</button><button data-act="share">Teilen</button></div>
+      </details>
+      <div class="actions"><button data-act="watch">${icon('radar')} Beobachten</button>
+      <button data-act="read">${icon('check')} Gelesen</button></div>
+    </article>`;
   }
-  if (form) {
-    form.onsubmit = event => {
-      event.preventDefault();
-      const profile = {text:id('freitext').value.trim(), exclude:id('ausschluss').value.trim()};
-      if (!parse(profile).yes.length) {
-        id('trefferinfo').textContent = 'Nenne mindestens ein Interesse, etwa „Strompreise“.';
-        return;
+  function dial(n) {
+    return `<svg class="dial" aria-hidden="true" viewBox="0 0 100 100">${Array.from({length:40},(_,i)=>
+      '<path transform="rotate('+i*9+' 50 50)" d="M50 4v'+(i%8===0?10:6)+'" stroke="'+(i<n*8?'#d65735':'#d6d6c9')+'" stroke-width="2.3"/>').join('')}
+      <text x="50" y="61" text-anchor="middle">${n}</text></svg>`;
+  }
+  function today(){
+    const n=brief.length;
+    const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+    const greeting=hour<5||hour>=18?'Guten Abend':hour<11?'Guten Morgen':'Guten Tag';
+    const seconds=Math.max(5,Math.round(listenText().split(/\s+/).length/3));
+    const missed=rows.filter(r=>r.edition===data.edition && (r.excluded||r.muted)).length;
+    const read=rows.filter(r=>r.seen && r.days<3);
+    const overview=edition;
+    const weekLink=day.getUTCDay()===0?'<a class="invite" href="#radar"><b>Deine Woche</b><span>Entwicklungen der letzten sieben Tage</span>'+icon('arrow')+'</a>':'';
+    const panel=slot==='abend' ? rows.filter(r=>r.days===0 && r.fact && !r.excluded && !r.muted) : [];
+    return `<div class="intro"><div><div class="eyebrow">${esc(stamp)} · ${edition}</div>
+      <h1>${n?greeting+(name?', '+esc(name):'')+'.':'Du bist auf Stand.'}</h1>
+      <p class="sub">${n?(n===1?'Eine Meldung':n+' Meldungen')+' · ca. '+seconds+' Sek.': 'Keine weiteren Treffer in dieser Auswahl.'}</p>
+      </div>${dial(n)}</div>
+      ${n && window.speechSynthesis?'<button class="listen" data-act="audio">'+icon('play')+' Briefing anhören</button>':''}
+      ${brief.map(card).join('')}
+      ${weekLink}
+      ${panel.length?'<details><summary>Der Tag im Rückblick '+icon('more')+'</summary>'+panel.map(r=>mini(r)).join('')+'</details>':''}
+      ${n?'<button class="primary wide" data-act="finish">'+icon('check')+' Briefing abschließen</button>':''}
+      ${!prefs.text&&!memory.radar.length?'<a class="invite" href="#welt"><b>Gestalte dein Briefing</b><span>Was möchtest du genauer verfolgen?</span>'+icon('arrow')+'</a>':''}
+      ${memory.radar.length?'<a class="invite" href="#radar"><b>Dein Radar</b><span>'+memory.radar.length+' Beobachtungen · '+rows.filter(r=>r.watches.length&&!r.seen&&!r.excluded&&!r.muted).length+' ungelesene Treffer</span>'+icon('arrow')+'</a>':''}
+      ${missed?'<p class="hint">'+missed+' durch deine Filter ausgeblendet.</p>':''}
+      ${read.length?'<details><summary>Schon gelesen ('+read.length+') '+icon('more')+'</summary>'+read.map(r=>mini(r,true)).join('')+'</details>':''}
+      <a class="simple" href="archiv/${data.edition}.html">${overview} · Ganze Ausgabe ${icon('arrow')}</a>
+      <p class="foot">Aus Quellen von Die Presse · Mit KI zusammengefasst</p>`;
+  }
+  function mini(r,undo=false) {
+    return `<div class="mini" data-story="${r.id}"><small>${short(r.date)} · ${esc(topic(r))}</small>
+      <a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(title(r))} ${icon('arrow')}</a>
+      ${undo?'<button data-act="undo">Ungelesen</button>':''}</div>`;
+  }
+  function timeline(q,i){
+    const list=rows.filter(r=>r.watches.includes(q)&&!r.excluded&&!r.muted).sort((a,b)=>b.date.localeCompare(a.date));
+    const count=list.filter(r=>!r.seen).length;
+    return `<details class="track" data-index="${i}" ${q===focusQuestion?'open':''}><summary>
+      <span class="eyebrow">${count?count+' ungelesen':list.length?'Gelesen':'Noch offen'}</span>
+      <span class="question">${esc(q)}</span>${icon('more')}</summary>
+      <p class="hint">${list.length?'Wie ordnest du den jeweiligen Treffer ein?':'Kein passender Artikel in den letzten sieben Tagen. Versuche ein präzises Stichwort.'}</p>
+      ${list.map(r=>`<div class="event" data-story="${r.id}">${mini(r)}
+        ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
+        <div class="tools">${['Stützt','Widerspricht','Verändert','Offen'].map(v=>`<button data-act="note" aria-pressed="${(memory.notes[JSON.stringify([q,r.id])]||'Offen')===v}">${v}</button>`).join('')}</div>
+        <button data-act="${r.seen?'undo':'read'}">${r.seen?'Ungelesen':'Als gelesen markieren'}</button></div>`).join('')}
+      <div class="actions"><button data-act="edit">Bearbeiten</button><button data-act="remove">Entfernen</button></div></details>`;
+  }
+  function radar() {
+    return `<div class="eyebrow">Letzte sieben Tage</div><h1>Radar</h1>
+      <p class="sub">Welche Frage möchtest du im Blick behalten?</p>
+      <form id="track" autocomplete="off"><textarea spellcheck="false" aria-label="Radarfrage" maxlength="180" required rows="3" placeholder="Wie entwickeln sich die Mieten in Wien?">${esc(draft)}</textarea>
+      <button class="primary" type="submit">${icon('plus')} Beobachten</button></form>
+      ${memory.radar.map(timeline).join('')}
+      <details class="track" ${day.getUTCDay()===0?'open':''}><summary><span class="eyebrow">Wochenrückblick</span>
+      <span class="question">Was hat sich getan?</span>${icon('more')}</summary>
+      ${week()}</details>
+      <p class="foot">Neue Treffer beim nächsten Laden der App. Deine Fragen bleiben auf diesem Gerät.</p>`;
+  }
+  function week(){
+    const topics=new Map();
+    for(const r of rows.filter(r=>!r.muted&&!r.excluded && r.fact)){
+      for(const t of unique([...r.watches,...(r.tags||[]).slice(0,1),...r.hits.slice(0,1).map(pretty)])){
+        if(!topics.has(t))topics.set(t,[]);
+        topics.get(t).push(r);
       }
-      try {
-        localStorage.setItem(key, JSON.stringify(profile));
-        id('interessen').open = false;
-        id('interessen').querySelector('summary').textContent = 'Interessen bearbeiten';
-        show(profile);
-      } catch { show(profile, 'Speichern ist blockiert. Diese Auswahl gilt nur hier.'); }
-    };
-    id('vergessen').onclick = () => {
-      try { localStorage.removeItem(key); }
-      catch {
-        form.reset();
-        show(empty, 'Der Browserspeicher ist blockiert. Löschen nicht bestätigt.');
-        return;
-      }
-      restore();
-      id('freitext').focus();
-    };
+    }
+    const themes=[...topics].filter(([,v])=>new Set(v.map(r=>r.date)).size>1).sort((a,b)=>b[1].length-a[1].length).slice(0,3);
+    if(themes.length)return themes.map(([t,rs])=>'<h3>'+esc(t)+'</h3>'+rs.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3).map(r=>mini(r)).join('')).join('');
+    return rows.filter(r=>r.fact&&!r.muted&&!r.excluded).slice(0,5).map(r=>mini(r)).join('') || '<p>Noch keine Entwicklungen.</p>';
   }
-  restore();
-  window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
-  window.addEventListener('storage', event => { if (!event.key || event.key === key) restore(); });
+  function world(){
+    const votes=Object.entries(memory.votes);
+    const ideas=unique(votes.filter(([,v])=>v.up).flatMap(([,v])=>v.keys)).filter(t=>!match(t,lex(prefs.text))).slice(0,4);
+    return `<div class="eyebrow">Persönliches Profil</div><h1>Meine Welt</h1>
+      <p class="sub">Was sollte Auf Stand wissen, um die richtigen Nachrichten für dich zu finden?</p>
+      <form id="profile" autocomplete="off">
+      <label>Deine Interessen<textarea name="text" rows="5" maxlength="600" spellcheck="false" placeholder="Ich wohne in Wien zur Miete und verfolge, wie sich KI auf den Strombedarf auswirkt.">${esc(prefs.text)}</textarea></label>
+      <label>Weniger davon<input name="exclude" maxlength="200" value="${esc(prefs.exclude)}" placeholder="z. B. Fußball, Promis"></label>
+      <label>Vorname · optional<input name="name" maxlength="32" value="${esc(name)}"></label>
+      ${ideas.length?'<p class="hint">Aus deinem Feedback · Zum Übernehmen antippen</p>'+ideas.map(t=>'<button type="button" class="chip" data-act="idea">'+esc(pretty(t))+'</button>').join(''):''}
+      <p class="hint">Dein Text, dein Radar und dein Lesestand bleiben in diesem Browser.</p>
+      <button class="primary wide">Briefing aktualisieren</button></form>
+      <details><summary>Feedback und Lesestand ${icon('more')}</summary>
+        ${votes.map(([k,v])=>'<div class="mini" data-story="'+esc(k)+'"><small>'+(v.up?'Relevant':'Ausgeblendet')+'</small>'+esc(v.title)+'<button data-act="resetvote">Zurücknehmen</button></div>').join('') || '<p class="hint">Noch keine Bewertungen.</p>'}
+        <p class="hint">Gelesene Quellen und Bewertungen werden für bis zu 30 Tage berücksichtigt.</p>
+        <button data-act="clear">Profil, Radar und Lesestand zurücksetzen</button></details>
+      <details><summary>Wie wird ausgewählt? ${icon('more')}</summary>
+        <p class="hint">Bis zu fünf Meldungen. Gewichte im Ranking: 30 % persönliche Relevanz, 25 % Neuigkeit, 20 % öffentliche Bedeutung, 15 % Betroffenheit und 10 % neue Perspektiven. Ein Platz ist für die aktuelle Ausgabe reserviert.</p>
+        <p class="hint">Wir vergleichen Stichwörter und Synonyme mit Texten und verfügbaren KI-Schlagwörtern. Die Zuordnung kann irren. Radar-Treffer sind Hinweise, keine Belege für eine Annahme. Der Versand bleibt unabhängig vom Gerät.</p></details>
+      <a class="simple" href="dossier.html">Themen, Profil, Podcast &amp; Push ${icon('arrow')}</a>
+      <a class="simple" href="archiv/index.html">Alle Ausgaben ${icon('arrow')}</a>
+      <a class="simple" href="https://www.diepresse.com/epaper">E-Paper ${icon('arrow')}</a>
+      <a class="simple" href="nyt/">NYT Briefing ${icon('arrow')}</a>`;
+  }
+  function draw(reset=true){
+    stop();
+    tab=route();
+    const previous=$('main')?.scrollTop||0;
+    rows=compute(data,prefs,memory);
+    const current=memory.batch?.edition===data.edition;
+    const stale=Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Vienna'}))-Date.parse(date)>86400000;
+    const revision = data.rows.filter(r=>r.edition===data.edition).map(r=>r.id+(r.rev||'')).join();
+    if (tab==='heute' && (!current || memory.batch.revision!==revision)) {
+      memory.batch={edition:data.edition,revision,ids:selection(data,rows,!memory.visited).map(r=>r.id)};
+      memory.visited=true;
+      save();
+    }
+    brief=(memory.batch?.ids||[]).map(byId).filter(r=>r&&!r.seen&&!r.muted&&!r.excluded);
+    root.innerHTML=`<div class="brand"><a href="#heute"><i></i>Auf Stand</a><span>Die Presse</span></div>
+      <main tabindex="-1">${stale?'<p class="alert">Gespeicherte Ausgabe vom '+short(date)+' · <button data-act="refresh">Neu laden</button></p>':''}${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}
+      ${tab==='welt'?world():tab==='radar'?radar():today()}</main>
+      <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
+      <div role="status" id="meldung"></div>`;
+    $('main').scrollTop=reset?0:previous;
+    if(notice){toast(notice);notice='';}
+  }
+  let timer;
+  function toast(msg){
+    clearTimeout(timer);
+    $('#meldung').textContent=msg;
+    timer=setTimeout(()=>{$('#meldung').textContent='';},3400);
+  }
+  function go(to){
+    if(tab===to)draw();else location.hash=to;
+  }
+  function mark(r){
+    memory.read[r.id]=r.rev||'read';
+    memory.days[r.id]=date;
+  }
+  function suggest(r){
+    return r.tags?.[0] || r.hits[0] && pretty(r.hits[0]) ||
+      title(r).split(/[^\p{L}]+/u).filter(w=>w.length>=4 && !stopWords.has(norm(w))).slice(0,2).join(' ');
+  }
+  function forgetQuestion(q){
+    memory.radar=memory.radar.filter(t=>t!==q);
+    for(const k of Object.keys(memory.notes))if(JSON.parse(k)[0]===q)delete memory.notes[k];
+  }
+  let editing='';
+  root.addEventListener('submit',e=>{
+    e.preventDefault();
+    const f=e.target;
+    if(f.id==='profile'){
+      const d=new FormData(f);
+      name=d.get('name').trim();
+      prefs={text:d.get('text').trim(),exclude:d.get('exclude').trim()};
+      put('presse:name',name||null);
+      put(profileKey,JSON.stringify(prefs));
+      delete memory.batch;
+      save();
+      notice='Dein Briefing wurde aktualisiert.';
+      go('heute');
+    }
+    if(f.id==='track'){
+      const q=f.querySelector('textarea').value.trim();
+      if(!parse(q).yes.length)return toast('Bitte nenne ein konkretes Thema.');
+      if(editing && editing!==q)forgetQuestion(editing);
+      memory.radar=unique([q,...memory.radar]);
+      focusQuestion=q; editing=''; draft='';
+      delete memory.batch; save(); draw();
+      $('.track').scrollIntoView({block:'nearest'});
+    }
+  });
+  root.addEventListener('click',e=>{
+    const button=e.target.closest('[data-act]');
+    if(!button)return;
+    const r=byId(button.closest('[data-story]')?.dataset.story);
+    const q=memory.radar[button.closest('[data-index]')?.dataset.index];
+    const act=button.dataset.act;
+    if(q)focusQuestion=q;
+    switch(act){
+      case 'refresh': location.reload(); return;
+      case 'audio':
+        if(playing){stop();button.innerHTML=icon('play')+' Briefing anhören';return;}
+        speech=new SpeechSynthesisUtterance(listenText());
+        speech.lang='de-AT';
+        speech.onend=speech.onerror=evt=>{
+          if(evt.target!==speech)return;
+          if(evt.type==='error')toast('Vorlesen ist auf diesem Gerät nicht verfügbar.');
+          playing=false;button.innerHTML=icon('play')+' Briefing anhören';
+        };
+        playing=true;
+        button.innerHTML=icon('stop')+' Stoppen';
+        window.speechSynthesis.speak(speech);
+        return;
+      case 'share':
+        if(navigator.share)navigator.share({title:title(r),url:r.link}).catch(()=>{});
+        else if(navigator.clipboard)navigator.clipboard.writeText(r.link).then(()=>toast('Link kopiert')).catch(()=>toast('Bitte den Quellenlink kopieren.'));
+        else toast('Bitte den Quellenlink kopieren.');
+        return;
+      case 'watch':
+        editing='';draft=suggest(r);focusQuestion='';go('radar');return;
+      case 'edit':
+        editing=q;draft=q;draw();$('#track textarea').focus();return;
+      case 'remove':
+        if(!confirm('Diese Frage mit deinen Einordnungen entfernen?'))return;
+        forgetQuestion(q);editing='';draft='';focusQuestion='';delete memory.batch;break;
+      case 'note':
+        memory.notes[JSON.stringify([q,r.id])]=button.textContent;
+        mark(r); break;
+      case 'finish':
+        brief.forEach(mark);break;
+      case 'read': mark(r);break;
+      case 'undo':
+        delete memory.read[r.id];delete memory.batch;break;
+      case 'idea':
+        $('#profile textarea').value+=($('#profile textarea').value?', ':'')+button.textContent;
+        button.remove();return;
+      case 'up':
+      case 'down':
+        if(act==='up' && memory.votes[r.id]?.up)delete memory.votes[r.id];
+        else memory.votes[r.id]={title:title(r),keys:tokens(suggest(r)),up:act==='up'};
+        memory.days[r.id]=date;
+        notice=act==='up'?'Feedback gespeichert.':'Ausgeblendet. In „Meine Welt“ rückgängig machen.';
+        break;
+      case 'resetvote':delete memory.votes[r.id];delete memory.batch;break;
+      case 'clear':
+        if(!confirm('Interessen, Name, Radar, Feedback und Lesestand dieser Ansicht auf diesem Gerät löschen?'))return;
+        prefs={text:'',exclude:''}; name='';memory=empty();editing='';focusQuestion='';draft='';
+        put(profileKey,null);put('presse:name',null);notice='Zurückgesetzt.';break;
+      default:return;
+    }
+    save();draw(false);
+  });
+  for (const [id,d] of Object.entries(memory.days)){
+    if(Date.parse(date)-Date.parse(d)>30*86400000){
+      delete memory.days[id];delete memory.read[id];delete memory.votes[id];
+      for(const k of Object.keys(memory.notes))if(JSON.parse(k)[1]===id)delete memory.notes[k];
+    }
+  }
+  save();
+  window.addEventListener('hashchange',()=>{if(route()!=='radar'){editing='';draft='';}draw();});
+  window.addEventListener('pagehide',stop);
+  window.addEventListener('pageshow', event=>{
+    if(!event.persisted || tab!=='heute')return;
+    memory=read(key,memory);
+    const fresh=read(profileKey,{text:'',exclude:''});
+    if (fresh.text!==prefs.text || fresh.exclude!==prefs.exclude) {
+      prefs=fresh; delete memory.batch;
+    }
+    draw(false);
+  });
+  // Bei erneutem Öffnen eine neue Ausgabe anbieten, ohne Texteingaben zu verlieren.
+  let checked=Date.now();
+  document.addEventListener('visibilitychange',async()=>{
+    if(document.hidden || tab!=='heute' || Date.now()-checked<60000 || location.protocol==='file:')return;
+    checked=Date.now();
+    try{
+      const response=await fetch('index.html',{cache:'no-store'});
+      if(!response.ok)return;
+      const latest=(await response.text()).match(/<header class="lagebild-header" data-ausgabe="([^"]+)"/);
+      if(latest && latest[1]!==data.edition && tab==='heute'){
+        const button=document.createElement('button');
+        button.className='primary wide';
+        button.textContent='Neue Ausgabe laden';
+        button.onclick=()=>location.reload();
+        $('main').prepend(button);
+        $('main').scrollTop=0;
+      }
+    }catch{}
+  });
+  draw();
+  document.querySelector('.app').hidden=true;
+  root.hidden=false;
+  if ('serviceWorker' in navigator && location.protocol==='https:') {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
 })();
 </script></body>
 </html>
