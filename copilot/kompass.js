@@ -209,7 +209,7 @@
     spark:'M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9zm9-1v6m-3-3h6',
     radar:'M12 12l8-8 M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 11v2',
     welt:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
-    play:'M7 4l12 8-12 8z', stop:'M6 6h12v12H6z', check:'M4 12l5 5L20 6',
+    pause:'M6 4h4v16H6z M14 4h4v16h-4z', play:'M7 4l12 8-12 8z', stop:'M6 6h12v12H6z', check:'M4 12l5 5L20 6',
     more:'M6 9l6 6 6-6', arrow:'M6 18L18 6 M6 6h12v12', plus:'M4 12h16 M12 4v16'
   };
   const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`;
@@ -245,8 +245,130 @@
   function listenText() {
     return brief.map(r=>title(r)+'. '+(r.fact||'')).join(' ');
   }
+  // Match only the current public version of each item. No profile leaves the device.
+  let manifest=null, loading=null, request=null, objectUrl='', checkedClips=0;
+  const speedOptions=[.85,1,1.15,1.3,1.5];
+  let speed=speedOptions.includes(memory.speed)?memory.speed:1;
+  function getClips(){
+    if(!manifest || manifest.edition!==data.edition || !brief.length)return [];
+    const clips=brief.map(r=>manifest.clips?.[r.id]);
+    return clips.every((c,i)=>c && c.title===brief[i].title && c.fact===(brief[i].fact||'')
+      && /^[a-f0-9]{64}\.mp3$/.test(c.file) && c.seconds>0 && c.seconds<190)?clips:[];
+  }
   function stop(){
-    if (playing) {playing=false; speech=null; window.speechSynthesis?.cancel();}
+    request?.abort();request=null;
+    const player=$('#recording');
+    if(player){
+      player.onplay=player.onpause=player.onended=player.onerror=null;
+      player.pause();player.removeAttribute('src');player.load();
+    }
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    objectUrl='';playing=false;
+    if(speech){speech=null;window.speechSynthesis?.cancel();}
+  }
+  function paintAudio(){
+    const button=$('[data-act=audio]');
+    if(!button)return;
+    const clips=getClips();
+    const voices=unique(clips.map(c=>c.lang==='en'?'Alba':'Jürgen')).join(' & ');
+    const msg=$('#voice-state');
+    const player=$('#recording');
+    const busy=!!request;
+    button.innerHTML=busy?icon('stop')+' Abbrechen':
+        playing?(speech?icon('stop')+' Stoppen':icon('pause')+' Pause'):
+        objectUrl&&!player.ended?icon('play')+' Weiter':playLabel();
+    msg.textContent=speech?'Gerätestimme':busy?'Audio wird geladen …':
+      voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Studioaufnahme noch nicht verfügbar';
+    $('#audio-tools').hidden=!objectUrl;
+    $('#device-audio').hidden=!!(busy||objectUrl||speech||voices||loading||!window.speechSynthesis);
+    $('#speed').textContent=String(speed).replace('.',',')+'×';
+    player.hidden=!objectUrl;
+  }
+  function checkClips(force=false){
+    if(loading)return loading;
+    if(!force && Date.now()-checkedClips<45000)return Promise.resolve();
+    checkedClips=Date.now();
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),9000);
+    loading=fetch('stimmen/index.json',{cache:'no-store',signal:controller.signal})
+      .then(resp=>{if(!resp.ok)throw Error();return resp.json();})
+      .then(index=>{if(index.edition===data.edition)manifest=index;})
+      .catch(()=>{}).finally(()=>{loading=null;clearTimeout(timeout);paintAudio();});
+    paintAudio();
+    return loading;
+  }
+  function playTrack(player){
+    player.playbackRate=speed;
+    player.play().catch(error=>{
+      if(player!==$('#recording')||!objectUrl||error.name==='AbortError')return;
+      if(error.name==='NotAllowedError')toast('Bereit. Tippe im Player auf Play.');
+      else audioFailed();
+    });
+  }
+  function audioFailed(){
+    stop();paintAudio();
+    $('#device-audio').hidden=!window.speechSynthesis;
+    $('#voice-state').textContent='Audio nicht verfügbar. Erneut versuchen.';
+  }
+  async function toggleAudio(){
+    const player=$('#recording');
+    if(request||speech){stop();paintAudio();return;}
+    if(objectUrl){
+      if(player.paused)playTrack(player);else player.pause();
+      return;
+    }
+    const task=request=new AbortController();
+    paintAudio();
+    const timeout=setTimeout(()=>task.abort(),30000);
+    try{
+      if(!getClips().length)await checkClips(true);
+      if(request!==task)return;
+      const clips=getClips();
+      if(!clips.length){
+        request=null;paintAudio();
+        toast('Noch keine Aufnahme für diese Auswahl. Nutze vorerst die Gerätestimme.');
+        return;
+      }
+      const parts=await Promise.all(clips.map(async clip=>{
+        const res=await fetch('stimmen/'+clip.file,{signal:task.signal});
+        if(!res.ok)throw Error();
+        const bytes=new Uint8Array(await res.arrayBuffer());
+        if(bytes[0]!==255 || bytes.length!==Math.round(clip.seconds*8000))throw Error();
+        return bytes;
+      }));
+      if(request!==task)return;
+      request=null;
+      // One local MP3 supports scrubbing and uninterrupted transitions on mobile.
+      objectUrl=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));
+      player.onplay=()=>{playing=true;paintAudio();};
+      player.onpause=player.onended=()=>{playing=false;paintAudio();};
+      player.onerror=audioFailed;
+      player.defaultPlaybackRate=speed;
+      player.src=objectUrl;paintAudio();playTrack(player);
+    }catch{if(request===task)audioFailed();}
+    finally{clearTimeout(timeout);}
+  }
+  function readOnDevice(){
+    if(!window.speechSynthesis||speech)return;
+    stop();
+    const utterance=speech=new SpeechSynthesisUtterance(listenText());
+    utterance.lang='de-AT';
+    utterance.rate=speed;
+    utterance.onend=utterance.onerror=e=>{
+      if(speech!==utterance)return;
+      speech=null;playing=false;paintAudio();
+      if(e.type==='error')toast('Gerätestimme nicht verfügbar.');
+    };
+    playing=true;paintAudio();window.speechSynthesis.speak(utterance);
+  }
+  function playerMarkup(){
+    return `<section class="voice-box" aria-label="Audiobriefing">
+      <div class="voice-line"><span id="voice-state" role="status">Audio wird geprüft …</span>
+      <button id="device-audio" hidden data-act="device">Gerätestimme nutzen</button>
+      <div id="audio-tools" hidden><button data-act="speed" id="speed" aria-label="Tempo ändern"></button>
+      <button data-act="close-audio" aria-label="Player schließen">${icon('close')}</button></div></div>
+      <audio controls playsinline preload="metadata" hidden id="recording" aria-label="Persönliches Briefing"></audio>
+    </section>`;
   }
   function reason(r){
     if(r.watches.length && !r.direct) return 'Dein Radar · '+r.watches[0];
@@ -299,7 +421,7 @@
     </article>`;
   }
   const duration=()=>{
-    const seconds=Math.max(5,Math.round(listenText().split(/\s+/).length/3));
+    const seconds=Math.round(getClips().reduce((n,c)=>n+c.seconds,0)) || Math.max(5,Math.round(listenText().split(/\s+/).length/3));
     return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   };
   const playLabel=()=>icon('play')+' Anhören <span>'+duration()+'</span>';
@@ -318,10 +440,11 @@
       <div class="coverText">
         <div class="eyebrow">${esc(stamp)}</div>
         <h1 class="${welcome.length>16?'long':''}">${esc(welcome)}</h1>
-        ${n && window.speechSynthesis?'<button class="listen" data-act="audio">'+playLabel()+'</button>':
+        ${n?'<button class="listen" data-act="audio">'+playLabel()+'</button>':
           '<a class="listen" href="'+(finished?'#radar':'#quellen')+'">'+(finished?'Zum Radar':n?n+' Meldungen':'Quellen wählen')+'</a>'}
       </div>
     </div>
+    ${n?playerMarkup():''}
     ${n?'<div class="sectionHead"><b>Dein Briefing <span>'+n+'</span></b><a href="#quellen">'+icon('adjust')+scope+'</a></div>':
         '<p class="sub">'+(finished?'Du hast alle Meldungen dieser Auswahl gelesen.':memory.mode==='subs'?'Markiere deine Abos unter Quellen oder ändere deine Auswahl.':'Für diese Auswahl gibt es gerade keine neuen Meldungen.')+'</p>'}
     ${brief.map(card).join('')}
@@ -512,7 +635,7 @@
         showStatus('Nach Bedeutung ausgewählt · auf diesem Gerät');
         if(!memory.batch?.semantic) delete memory.batch;
         // Never interrupt a draft, audio or an article already being read.
-        if(tab==='heute' && !playing && !$('dialog[open]') && !$('details[open]') && !$('main').scrollTop){
+        if(tab==='heute' && !playing && !request && !objectUrl && !$('dialog[open]') && !$('details[open]') && !$('main').scrollTop){
           draw(false);
         } else if(tab!=='welt'){
           $('#apply-model').hidden=false;
@@ -544,6 +667,7 @@
       <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',quellen:'Quellen',welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
       <div role="status" id="meldung"></div>`;
     appearance();
+    if($('#recording')){checkClips();paintAudio();}
     $('main').scrollTop=reset?0:previous;
     if(notice){toast(notice);notice='';}
   }
@@ -652,19 +776,14 @@
       }
       case 'apply-model': draw();return;
       case 'refresh': location.reload(); return;
-      case 'audio':
-        if(playing){stop();button.innerHTML=playLabel();return;}
-        speech=new SpeechSynthesisUtterance(listenText());
-        speech.lang='de-AT';
-        speech.onend=speech.onerror=evt=>{
-          if(evt.target!==speech)return;
-          if(evt.type==='error')toast('Vorlesen ist auf diesem Gerät nicht verfügbar.');
-          playing=false;button.innerHTML=playLabel();
-        };
-        playing=true;
-        button.innerHTML=icon('stop')+' Stoppen';
-        window.speechSynthesis.speak(speech);
-        return;
+      case 'audio': toggleAudio();return;
+      case 'close-audio': stop();paintAudio();return;
+      case 'device': readOnDevice();return;
+      case 'speed':
+        speed=speedOptions[(speedOptions.indexOf(speed)+1)%speedOptions.length];
+        memory.speed=speed;save();
+        $('#recording').playbackRate=speed;
+        paintAudio();return;
       case 'share':
         if(navigator.share)navigator.share({title:title(r),url:r.link}).catch(()=>{});
         else if(navigator.clipboard)navigator.clipboard.writeText(r.link).then(()=>toast('Link kopiert')).catch(()=>toast('Bitte den Quellenlink kopieren.'));
@@ -698,7 +817,7 @@
       case 'resetvote':delete memory.votes[r.id];delete memory.batch;break;
       case 'clear':
         if(!confirm('Profil, Radar, Leseliste, Quellen, Direktlinks und Lesestand auf diesem Gerät löschen?'))return;
-        prefs={text:'',exclude:''}; name='';memory=empty();editing='';focusQuestion='';draft='';
+        prefs={text:'',exclude:''}; name='';memory=empty();speed=1;editing='';focusQuestion='';draft='';
         put(profileKey,null);put('presse:name',null);notice='Zurückgesetzt.';break;
       default:return;
     }
@@ -741,6 +860,9 @@
       }
     }catch{}
   });
+  setInterval(()=>{
+    if(!document.hidden && $('#recording') && !playing && !request && !objectUrl && !getClips().length)checkClips();
+  },60000);
   draw();
   document.querySelector('.app').hidden=true;
   root.hidden=false;

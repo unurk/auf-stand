@@ -12,6 +12,44 @@ GERMAN = {"ORF", "ORF Wien", "tagesschau", "Die Presse"}
 VERSION = "pocket-tts-4.0.1-mp3-v1"
 
 
+_SMALL = ("null eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn "
+          "vierzehn fünfzehn sechzehn siebzehn achtzehn neunzehn").split()
+_TENS = "null zehn zwanzig dreißig vierzig fünfzig sechzig siebzig achtzig neunzig".split()
+
+
+def number(n):
+    if n < 20:
+        return _SMALL[n]
+    if n < 100:
+        prefix = ("ein" if n % 10 == 1 else number(n % 10)) + "und" if n % 10 else ""
+        return prefix + _TENS[n // 10]
+    size, word = (1000, "tausend") if n >= 1000 else (100, "hundert")
+    head, tail = divmod(n, size)
+    return ("ein" if head == 1 else number(head)) + word + (number(tail) if tail else "")
+
+
+def spoken(text, lang):
+    """Spell out German years and figures which the multilingual tokenizer can misread."""
+    if lang != "de":
+        return text
+
+    def replace(m):
+        whole = m[1].replace(".", "")
+        if len(whole) > 6 or (whole.startswith("0") and len(whole) > 1):
+            value = " ".join(number(int(d)) for d in whole)
+        else:
+            value = number(int(whole))
+        if m[2]:
+            value += " Komma " + " ".join(number(int(d)) for d in m[2])
+        return " " + value + " "
+
+    text = text.replace("km/h", "Kilometer pro Stunde").replace("%", " Prozent").replace("€", " Euro")
+    text = re.sub(r"(?<=\d)/(?=\d)", " Schrägstrich ", text)
+    text = re.sub(r"([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:,([0-9]+))?", replace, text)
+    text = re.sub(r"\s+([.,;:!?-])", r"\1", text)
+    return " ".join(text.split())
+
+
 def eligible(data):
     day = date.fromisoformat(data["edition"][:10])
     for row in data["rows"]:
@@ -24,6 +62,7 @@ def eligible(data):
         if not title.endswith((".", "!", "?", "…")):
             title += "."
         text = (title + " " + (row.get("fact") or "")).strip()
+        text = spoken(text, lang)
         digest = hashlib.sha256(f"{VERSION}:{lang}:{text}".encode()).hexdigest()
         yield row, lang, text, digest
 
@@ -54,7 +93,11 @@ def speaker(lang):
     language, voice = PRESETS[lang]
     model = TTSModel.load_model(language=language)
     state = model.get_state_for_audio_prompt(voice)
-    return lambda text, dest: encode(model, state, text, dest)
+    def generate(text, dest):
+        torch.manual_seed(42)
+        encode(model, state, text, dest)
+
+    return generate
 
 
 def build(data, out, cache, factory=speaker, sample=False):
@@ -66,7 +109,7 @@ def build(data, out, cache, factory=speaker, sample=False):
         synth = None
         subset = [s for s in stories if s[1] == language]
         if sample:
-            subset = subset[:1]
+            subset = subset[:3 if language == 'de' else 1]
         for row, lang, text, digest in subset:
             path = cache / (digest + ".mp3")
             try:
@@ -108,5 +151,5 @@ if __name__ == "__main__":
     clips = build(json.loads(raw[1]), out, Path(".audio-cache"), sample=sample)
     if sample:
         assert {c["lang"] for c in clips.values()} == {"de", "en"}
-        Path("juergen.mp3").write_bytes(next((out / c["file"]).read_bytes()
-                                             for c in clips.values() if c["lang"] == "de"))
+        Path("juergen.mp3").write_bytes(b"".join((out / c["file"]).read_bytes()
+                                                 for c in clips.values() if c["lang"] == "de"))
