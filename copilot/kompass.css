@@ -170,3 +170,11 @@ body:has(#briefing[data-tone=dark]){background:#0b111c}
   #briefing dialog[open]{animation:arrive .18s ease-out}
   @keyframes arrive{from{transform:translateY(12px);opacity:0}}
 }
+
+#briefing .voice-box{margin:8px 0 0;padding:0 6px}
+#briefing .voice-line,#briefing #audio-tools{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#briefing .voice-line{font:500 13px/1.35 var(--sans);min-height:25px;color:var(--quiet)}
+#briefing .voice-line button{font-size:13px;color:var(--accent);min-width:44px}
+#briefing #speed{font-variant-numeric:tabular-nums}
+#briefing #recording{display:block;width:100%;margin:0 auto 10px;height:54px}
+#briefing .voice-box+.sectionHead{margin-top:5px}
