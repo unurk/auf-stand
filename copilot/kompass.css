@@ -31,7 +31,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 #briefing *{box-sizing:border-box}
 #briefing :is(a,button,summary){color:inherit;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #briefing :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#briefing svg:not(.panorama){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+#briefing svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
 #briefing :is(button,.primary){min-height:44px;background:transparent;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0;font:600 14px/1.3 var(--sans)}
 #briefing .round{display:grid;place-items:center;min-width:44px;height:44px;border-radius:50%}
 #briefing .masthead,#briefing main,#briefing nav{
@@ -51,19 +51,14 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 #briefing .eyebrow,#briefing h3,#briefing small{font:600 13px/1.4 var(--sans);letter-spacing:-.1px;color:var(--quiet)}
 #briefing main>.eyebrow{color:var(--accent);margin-top:12px}
 #briefing h3{margin:24px 0 10px;font-size:17px;color:var(--ink);letter-spacing:-.4px}
-#briefing .cover{position:relative;isolation:isolate;border-radius:26px;overflow:hidden;background:#212a8b;color:white;container-type:inline-size}
-#briefing .panorama,#briefing .cover:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-#briefing .cover:is([data-slot=morgen],[data-slot=mittag]) .panorama{filter:hue-rotate(-23deg)}
-#briefing .cover:after{content:"";background:linear-gradient(90deg,#0d155fc9,#14156066 46%,transparent 73%),linear-gradient(0deg,#101057b0,transparent 39%)}
-#briefing .coverText{padding:clamp(18px,5.7cqw,30px) 6% 0}
-#briefing .coverText:last-child{padding-bottom:22px}
-#briefing .cover h1{font-size:clamp(25px,8.2cqw,43px);margin:7px 0 19px;max-width:76%;letter-spacing:-.04em;text-wrap:balance}
-#briefing .cover h1.long{max-width:72%}
-#briefing .edition{display:flex;align-items:center;gap:7px;font:600 14px/1.2 var(--sans);letter-spacing:-.15px}
+#briefing .cover{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:18px;border-radius:22px;background:var(--tint);container-type:inline-size}
+#briefing .cover h1{font-size:clamp(25px,8.5cqw,34px);margin:6px 0 2px;letter-spacing:-.04em;text-wrap:balance}
+#briefing .coverText{width:100%}
+#briefing .edition{display:flex;align-items:center;gap:7px;color:var(--accent);font:600 14px/1.2 var(--sans);letter-spacing:-.15px}
 #briefing .edition svg{width:18px;height:18px;stroke-width:2.4}
-#briefing .listen{background:white;color:#101124;border-radius:99px;box-shadow:var(--shadow);display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 16px;font:650 15px/1 var(--sans)}
+#briefing .listen{background:#0064d8;color:white;border-radius:99px;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 16px;font:650 15px/1 var(--sans)}
 #briefing .listen svg{fill:currentColor;width:16px;height:16px}
-#briefing .listen span{padding-left:9px;border-left:1px solid #13143626;font-size:13px;font-variant-numeric:tabular-nums;color:#545468}
+#briefing .listen span{padding-left:9px;border-left:1px solid #ffffff66;font-size:13px;font-variant-numeric:tabular-nums}
 #briefing .sectionHead{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:15px 0 0}
 #briefing .sectionHead>b{font:750 24px/1.2 var(--sans);letter-spacing:-.85px}
 #briefing .sectionHead>b span{font:600 13px/1 var(--sans);letter-spacing:0;background:var(--tint);display:inline-grid;place-items:center;min-width:23px;height:23px;border-radius:50%;vertical-align:3px;color:var(--quiet)}
@@ -185,14 +180,14 @@ body:has(#briefing[data-tone=dark]){background:#101012}
   @keyframes arrive{from{transform:translateY(12px);opacity:0}}
 }
 
-#briefing .voice-box{padding:6px 6% 13px}
+#briefing .voice-box{flex:1 1 124px;min-width:0}
+#briefing .voice-box:has(:is(#recording,#device-audio):not([hidden])){flex-basis:100%}
 #briefing .voice-line,#briefing #audio-tools{display:flex;align-items:center;gap:6px;justify-content:space-between}
-#briefing .voice-line{font:500 13px/1.35 var(--sans);min-height:23px;color:white}
-#briefing .voice-line button{font-size:13px;color:white;min-width:44px}
+#briefing .voice-line{font:500 13px/1.35 var(--sans);min-height:23px;color:var(--quiet)}
+#briefing .voice-line button{font-size:13px;color:var(--accent);min-width:44px}
 #briefing #speed{font-variant-numeric:tabular-nums}
 #briefing #recording{display:block;width:100%;margin:0 auto 10px;height:54px}
 #briefing #device-audio{text-decoration:underline;text-underline-offset:3px}
-#briefing .cover:has(.expanded):after{background:linear-gradient(90deg,#0d155fc9,transparent 83%),linear-gradient(0deg,#101057bb,transparent 70%)}
 #briefing .bylineNew .source{min-width:0}
 @media(max-width:350px){
   #briefing .bylineNew{flex-wrap:wrap}
