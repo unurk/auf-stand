@@ -9,7 +9,7 @@ from copilot import briefing_audio as voice, kompass
 
 def edition():
     rows = [dict(id=str(i), source=src, title=txt, date=day, earlier=[], edition="",
-                 link="https://example.org/news") for i, (src, txt, day) in enumerate([
+                 link=f"https://example.org/news/{i}") for i, (src, txt, day) in enumerate([
         ("ORF", "Bis 2029 [premium]", "2026-12-12"),
         ("tagesschau", "Berlin", "2026-12-10"),
         ("Reuters", "An English headline", "2026-12-11"),
