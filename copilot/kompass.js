@@ -278,7 +278,6 @@
     button.innerHTML=busy?icon('stop')+' Abbrechen':
         playing?(speech?icon('stop')+' Stoppen':icon('pause')+' Pause'):
         objectUrl&&!player.ended?icon('play')+' Weiter':playLabel();
-    $('.voice-box').classList.toggle('expanded',!!objectUrl);
     msg.textContent=speech?'Gerätestimme':busy?'Audio wird geladen …':
       voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Noch keine Aufnahme';
     $('#audio-tools').hidden=!objectUrl;
@@ -310,7 +309,6 @@
   function audioFailed(){
     stop();paintAudio();
     $('#device-audio').hidden=!window.speechSynthesis;
-    $('.voice-box').classList.remove('expanded');
     $('#voice-state').textContent='Audio nicht verfügbar. Erneut versuchen.';
   }
   async function toggleAudio(){
@@ -438,14 +436,13 @@
     const finished=!n && (memory.batch.ids.length>0 || read.some(r=>r.edition===data.edition));
     const welcome=n?greeting+(name?', '+name:'')+'.':finished?'Du bist auf Stand.':'Keine Treffer.';
     const scope=modes[memory.mode]||'Alle Quellen';
-    return `<div class="cover" data-slot="${esc(slot)}">
-      ${document.getElementById('horizon').innerHTML}
+    return `<div class="cover">
       <div class="coverText">
         <div class="edition">${n?icon('wave'):''}${slot==='catchup'||edition==='Ausgabe'?edition:edition+'ausgabe'}</div>
-        <h1 class="${welcome.length>16?'long':''}">${esc(welcome)}</h1>
+        <h1>${esc(welcome)}</h1>
+      </div>
         ${n?'<button class="listen" data-act="audio">'+playLabel()+'</button>':
           '<a class="listen" href="'+(finished?'#radar':'#quellen')+'">'+(finished?'Zum Radar':n?n+' Meldungen':'Quellen wählen')+'</a>'}
-      </div>
       ${n?playerMarkup():''}
     </div>
     ${n?'<div class="sectionHead"><b>Dein Briefing <span>'+n+'</span></b><a href="#quellen">'+icon('adjust')+scope+'</a></div>':
