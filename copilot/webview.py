@@ -12,7 +12,7 @@ import yaml
 
 from . import i18n as _i18n
 from . import podcast as _podcast
-from . import startseite, auswahl, kompass
+from . import startseite, auswahl, kompass, international
 from . import qualitaet as _qualitaet
 from . import render as _render
 
@@ -2199,6 +2199,7 @@ def _build_presse_site() -> Path:
     index_html = _render_page(title, latest_content, "lagebild")
     index_html = auswahl.einbauen(startseite.ausstatten(index_html), presse_titel)
     data = kompass.paket(editions, auswahl.katalog(presse_titel), state.get("signale", {}))
+    data["rows"].extend(international.shortlist(state.get("international", []), latest_d))
     index.write_text(kompass.einbauen(index_html, data), encoding="utf-8")
 
     # Podcast-Feed: bringt die Audio-Ausgabe nach CarPlay, Spotify und Co.

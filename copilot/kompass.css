@@ -70,3 +70,11 @@
  body:has(#briefing:not([hidden])){background:#0b1414}
  #briefing{--ink:#f4f0e2;--paper:#142321;--quiet:#b8c5bd;--line:#3a4b45;--tint:#243b35;--brand:#ff9878;color-scheme:dark}
 }
+#briefing #model:empty,#briefing [hidden]{display:none!important}
+#briefing #model:not(:empty){border-left:3px solid var(--brand);padding-left:10px}
+#briefing .matching{margin:18px 0 8px;padding:14px;border:0;border-radius:12px;background:var(--tint);min-width:0}
+#briefing :is(.matching,.feeds) label{display:flex;align-items:center;gap:12px;margin:0;min-height:44px;cursor:pointer}
+#briefing input[type=checkbox]{appearance:auto;accent-color:var(--brand);margin:0;padding:0;width:21px;height:21px;flex:none}
+#briefing .matching .hint{margin:4px 0}
+#briefing .feeds{border-bottom:1px solid var(--line);margin:0 0 22px}
+#briefing .reading{margin:32px 0}

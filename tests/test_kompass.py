@@ -91,7 +91,9 @@ def test_mobil(tmp_path):
         pytest.skip("Chrome fehlt")
     data = {"edition":"2026-12-12-mittag", "rows":[
         dict(id="123", edition="2026-12-12-mittag", title="Mieten in Wien",
-             link=LINK, date="2026-12-12", fact="Mieten steigen.", earlier=[], position=0)
+             link=LINK, date="2026-12-12", fact="Mieten steigen.", earlier=[], position=0),
+        dict(id="int-1", edition="", title="Electricity bills", source="Reuters",
+             link="https://news.google.com/rss/articles/ABC", date="2026-12-12", earlier=[])
     ]}
     page = kompass.einbauen('<html><head><meta charset="utf-8"></head><body>'
                             '<div class="app"></div></body></html>', data)
@@ -117,6 +119,32 @@ def test_mobil(tmp_path):
     find('[data-act=undo]').click();
     find('[data-act=finish]').click();
     check(!find('article'));
+    nav('welt');
+    check(!find('[name=meaning]').checked);
+    check(find('[name=feed]').checked);
+    let worker;
+    window.Worker=class {
+      constructor(url){worker=this;check(url==='semantic.js');}
+      postMessage(input){this.input=input;}
+      terminate(){this.stopped=true;}
+    };
+    find('[name=meaning]').checked=true;
+    find('textarea').value='Energiekosten';
+    find('#profile').requestSubmit();
+    nav('heute');
+    check(worker && !worker.input);
+    worker.onmessage({data:{ready:true}});
+    check(worker.input.interests[0]==='Energiekosten');
+    worker.onmessage({data:{scores:{'int-1':{interests:[.9],questions:[0],avoid:0}}}});
+    check(worker.stopped && find('article .source').textContent.includes('Reuters via Google News'));
+    nav('welt');
+    find('input[value=Reuters]').checked=false;
+    find('#profile').requestSubmit();
+    nav('heute');
+    worker.onerror();
+    check(find('#model').textContent.includes('nicht verfügbar') && !find('article'));
+    nav('radar');
+    check(!find('.reading'));
     document.body.dataset.test='passed';
     """
     path = tmp_path / "kompass.html"

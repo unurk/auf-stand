@@ -12,25 +12,37 @@
   const concepts = [
     ['miet','wohnkosten','mieter','mieten','mietrecht','mietpreis','wohnungsmarkt','wohnungen','wohnungsbestand'],
     ['wohn','wohnung','wohnen','wohnungsmarkt','immobilien'],
-    ['strom','strompreise','stromkosten','elektrizitat','energiepreis'],
+    ['strom','strompreise','stromkosten','elektrizitat','energiepreis','electricity','power grid','power demand'],
+    ['stromnetz','stromnetze','stromnetzen','stromnetzbetreiber','power grid','electricity grid','grid congestion'],
     ['energie','strom','fernwarme','energiepreis','gaspreis'],
-    ['ki','ai','openai','chatgpt','kunstliche intelligenz'],
-    ['agent','agenten','agentic','agentensysteme','kiagenten'],
+    ['ki','ai','openai','chatgpt','kunstliche intelligenz','artificial intelligence','machine learning','deepmind','llm','gpt'],
+    ['agent','agenten','agentic','agentensysteme','kiagenten','agents','autonomous agents'],
+    ['forschung','research','forscher','wissenschaft','studie','scientist'],
+    ['infrastruktur','infrastructure'],['modelle','models','llm'],
+    ['klima','climate','erwarmung','warming'],
     ['halbleiter','chip','chips','chipindustrie','semiconductor'],
-    ['rechenzentr','rechenzentren','rechenzentrum','datacenter'],
-    ['borse','aktie','aktien','borsen','anleger','nasdaq','dax','atx','wertpapiere'],
+    ['rechenzentr','rechenzentren','rechenzentrum','datacenter','data center','data centre'],
+    ['borse','aktie','aktien','borsen','anleger','nasdaq','dax','atx','wertpapiere','shares','stock market','equities'],
     ['krypto','crypto','bitcoin','ethereum','blockchain'],
     ['offis','nahverkehr','strassenbahn','wiener linien'],
     ['zinsen','zins','ezb','leitzins'], ['inflation','teuerung','kaufkraft'],
     ['medizin','arzt','arztpraxis','gesundheit','spital'],
-    ['fussball','bundesliga','uefa','fifa','champions league'],
+    ['fussball','bundesliga','uefa','fifa','champions league','soccer','football'],
     ['sport','fussball','tennis','bundesliga','skisport','formel 1'],
-    ['osterreich','osterreichische','osterreichischen','osterreichisch'], ['wien','wiener']
+    ['osterreich','osterreichische','osterreichischen','osterreichisch','austria'], ['wien','wiener','vienna']
   ];
   const lex = text => ' ' + words(text).join(' ') + ' ';
   const unique = a => [...new Set(a)];
-  const tokens = s => unique(words(s).filter(w => !stopWords.has(w)));
+  const providers=['Reuters','Import AI','Interconnects','One Useful Thing','OpenAI','Google DeepMind','Google Research'];
+  const names=new Map(providers.map(name=>[norm(name).replaceAll(' ',''),name]));
+  function tokens(s) {
+    // Treat publisher names as units. “One Useful Thing” must not match “one”.
+    const text=norm(s).replace(/\b(import ai|one useful thing|google research|google deepmind)\b/g,
+      name=>name.replaceAll(' ',''));
+    return unique(words(text).filter(w => !stopWords.has(w)));
+  }
   function match(term, text) {
+    if(names.has(term))return text.includes(' '+norm(names.get(term))+' ');
     const group = concepts.find(c=>c[0]===term) || concepts.find(c=>c.includes(term)) || [term];
     return group.some(t => text.includes(' '+t+(t.length<=3?' ':''))
       || (t.length>=6 && text.includes(t)));
@@ -54,7 +66,7 @@
     return {yes:unique(yes),no:unique(no),scopes};
   }
   const geo = t => /^(wien|osterreich)/.test(t);
-  const pretty = w => ({ki:'KI',ai:'AI',eu:'EU',usa:'USA',ezb:'EZB',atx:'ATX',borse:'Börse',
+  const pretty = w => names.get(w) || ({ki:'KI',ai:'AI',eu:'EU',usa:'USA',ezb:'EZB',atx:'ATX',borse:'Börse',
     osterreich:'Österreich',fussball:'Fußball',offis:'Öffis'}[w] || w[0].toUpperCase()+w.slice(1));
   function related(terms, text, strict=false) {
     const hits=terms.filter(t=>match(t,text));
@@ -64,20 +76,50 @@
         hits.filter(t=>!geo(t)).length < Math.min(2, subject.length))) return [];
     return hits;
   }
-  function compute(data, prefs, memory) {
+  const publisher=r=>r.source==='Reuters'?'Reuters via Google News':r.source;
+  const enabled=(row,memory)=>!row.source || !(memory.disabled||[]).includes(row.source);
+  function prompts(prefs) {
+    const interests=[], avoid=[];
+    for (const sentence of prefs.text.split(/[.!?;\n]+/)) {
+      if (/interessier(?:t|en) mich nicht\s*$/i.test(sentence)) {
+        avoid.push(sentence.replace(/interessier(?:t|en) mich nicht\s*$/i,'')); continue;
+      }
+      const [a,b]=sentence.split(/\b(?:kein(?:e|en|er|em|es)?|ohne|außer|ausser|nicht)\b/i,2);
+      interests.push(...a.split(','));
+      if (b) avoid.push(b);
+    }
+    avoid.push(prefs.exclude);
+    const clean=list=>unique(list.map(t=>t.trim()).filter(t=>tokens(t).length)).slice(0,20);
+    return {interests:clean(interests),avoid:clean(avoid.flatMap(t=>t.split(/[,;.\n]+/)))};
+  }
+  function job(data,prefs,memory) {
+    return {...prompts(prefs),questions:memory.radar.slice(0,30),
+      stories:data.rows.filter(r=>enabled(r,memory)).map(r=>({
+        id:r.id,text:[r.title,r.fact].filter(Boolean).join('. ').slice(0,360)
+      }))};
+  }
+  function compatible(scope,text) {
+    return scope.yes.filter(t=>geo(t) || names.has(t)).every(t=>match(t,text)) &&
+      scope.scopes.every(([,b])=>match(b,text));
+  }
+  function compute(data, prefs, memory, scores={}) {
+    const interests=prompts(prefs).interests.map(t=>({t,...parse(t)}));
     const p=parse(prefs.text);
     const negative=unique([...p.no,...tokens(prefs.exclude)]);
     const questions=memory.radar.map(q=>({q,...parse(q)}));
     const today=data.edition.slice(0,10);
     const age = d => (Date.parse(today)-Date.parse(d))/86400000;
-    return data.rows.map(row=>{
-      const text=lex([row.title,row.fact||'',...(row.tags||[]),row.group||''].join(' '));
+    return data.rows.filter(row=>enabled(row,memory)).map(row=>{
+      const text=lex([row.title,row.fact||'',...(row.tags||[]),row.group||'',row.source||''].join(' '));
       const hits=related(p.yes,text).filter(term=>{
         const scoped=p.scopes.filter(pair=>pair.includes(term));
         return !scoped.length || scoped.some(pair=>pair.every(t=>match(t,text)));
       });
-      const watches=questions.filter(w=>related(w.yes,text,true).length && !w.no.some(t=>match(t,text))).map(w=>w.q);
-      const excluded=negative.some(t=>match(t,text));
+      const similarity=scores[row.id];
+      const semantic=interests.find((v,i)=>similarity?.interests[i]>=.5 && compatible(v,text))?.t;
+      const watches=questions.filter((w,i)=>!w.no.some(t=>match(t,text)) &&
+        (related(w.yes,text,true).length || (similarity?.questions[i]>=.54 && compatible(w,text)))).map(w=>w.q);
+      const excluded=negative.some(t=>match(t,text)) || similarity?.avoid>=.64;
       const last=memory.read[row.id];
       const changed=!!(last && row.changed && row.rev && last!==row.rev);
       const seen=!!last && !changed;
@@ -85,13 +127,13 @@
       const vote=memory.votes[row.id];
       const liked=Object.values(memory.votes).some(v=>v.up && v.keys.some(t=>match(t,text)));
       const direct=!!(row.group && tokens(row.group).some(t=>match(t,lex(prefs.text))));
-      const relevant=watches.length ? 1 : Math.min(1,hits.length*.5+(liked?.25:0));
+      const relevant=watches.length ? 1 : Math.min(1,Math.max(semantic?.85:0,hits.length*.5)+(liked?.25:0));
       const fresh=seen ? 0 : (older && !changed ? .55 : 1) / (1 + age(row.date)*.45);
       const publicValue=row.urgent ? 1 : row.edition ? (row.position===0?.85:.65) : .15;
-      const impact=direct?1:watches.length?.8:hits.length?.45:0;
-      const insight=!hits.length && !liked && !watches.length && row.fact && row.next ? 1 : 0;
+      const impact=direct?1:watches.length?.8:semantic?.65:hits.length?.45:0;
+      const insight=!hits.length && !semantic && !liked && !watches.length && row.fact && row.next ? 1 : 0;
       const score=30*relevant+25*fresh+20*publicValue+15*impact+10*insight;
-      return {...row,hits,watches,direct,seen,changed,excluded,liked,score,days:age(row.date),
+      return {...row,hits,watches,semantic,direct,seen,changed,excluded,liked,score,days:age(row.date),
         muted:vote && !vote.up};
     }).sort((a,b)=>b.score-a.score || b.date.localeCompare(a.date));
   }
@@ -99,15 +141,34 @@
     const usable=rows.filter(r=>!r.seen && !r.muted && !r.excluded && r.days>=0 && r.days<=2);
     const editorial=usable.filter(r=>r.edition===data.edition ||
       (!first && r.fact && r.days<=1 && (!r.earlier.length || r.changed)));
-    const extra=usable.filter(r=>r.hits.length || r.watches.length || r.liked || r.direct);
+    const extra=usable.filter(r=>r.hits.length || r.watches.length || r.semantic || r.liked || r.direct);
     const sorted=unique([...editorial,...extra]).sort((a,b)=>b.score-a.score);
     // Ein Platz bleibt für die wichtigste aktuelle Nachricht reserviert.
     const lead=editorial.find(r=>r.edition===data.edition);
-    const result=sorted.slice(0,5);
-    if (lead && !result.includes(lead)) result[4]=lead;
-    return result;
+    const result=[],titles=new Set(),links=new Set();
+    const deferred=[];
+    // Prefer a second perspective when two sources cover the same interest.
+    for(const row of sorted){
+      if(row.source && result.some(r=>r.source===row.source)){
+        deferred.push(row);continue;
+      }
+      if(row.source && result.filter(r=>r.source).length>=2)continue;
+      const key=lex(row.title);
+      if(titles.has(key) || (row.link && links.has(row.link)))continue;
+      titles.add(key);links.add(row.link);result.push(row);
+      if(result.length===5)break;
+    }
+    if(result.length<5 && result.filter(r=>r.source).length===1) {
+      const second=deferred.find(r=>!titles.has(lex(r.title)) && (!r.link || !links.has(r.link)));
+      if(second)result.push(second);
+    }
+    if (lead && !result.includes(lead)) {
+      const identical=result.findIndex(r=>lex(r.title)===lex(lead.title) || (r.link && r.link===lead.link));
+      result[identical<0?Math.min(result.length,4):identical]=lead;
+    }
+    return result.sort((a,b)=>b.score-a.score);
   }
-  if (typeof document==='undefined') { module.exports={compute,selection,parse}; return; }
+  if (typeof document==='undefined') { module.exports={compute,selection,parse,job}; return; }
 
   const root=document.getElementById('briefing');
   const data=JSON.parse(document.getElementById('briefing-data').textContent);
@@ -160,23 +221,25 @@
   function reason(r){
     if(r.watches.length && !r.direct) return 'Dein Radar · '+r.watches[0];
     if(r.direct) return 'KI-Einordnung für '+r.group+(r.effect?' · '+r.effect:'');
+    if(r.semantic) return 'Sinngemäß passend · '+r.semantic;
     if(r.hits.length) return 'Deine Interessen · '+r.hits.slice(0,3).map(pretty).join(', ');
     if(r.liked) return 'Ähnlich wie eine von dir markierte Meldung';
     return r.urgent?'Von allgemeiner Bedeutung':'Aus der '+(r.edition===data.edition?'aktuellen Ausgabe':'Ausgabe vom '+short(r.date));
   }
-  function source(r){return `<a class="source" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">Die Presse${r.title.includes('[premium]')?' · Premium':''} ${icon('arrow')}</a>`;}
+  function source(r){return `<a class="source" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${r.source?esc(publisher(r))+' · EN':'Die Presse'}${r.title.includes('[premium]')?' · Premium':''} ${icon('arrow')}</a>`;}
   function card(r,i){
-    const type=r.changed?'Aktualisiert':r.watches.length?'Radar':r.hits.length||r.liked||r.direct?'Für dich':r.earlier.length?'Bereits berichtet':'Im Überblick';
+    const type=r.changed?'Aktualisiert':r.watches.length?'Radar':r.semantic||r.hits.length||r.liked||r.direct?'Für dich':r.earlier.length?'Bereits berichtet':'Im Überblick';
     return `<article data-story="${r.id}">
       <div class="over"><span class="num">0${i+1}</span> ${esc(type)}<time>${short(r.date)}</time></div>
-      <h2>${esc(title(r))}</h2>
+      <h2 ${r.source?'lang="en"':''}>${esc(title(r))}</h2>
+      ${r.source?source(r):''}
       ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
       <div class="why">${esc(reason(r))}</div>
       <details><summary>Vertiefen ${icon('more')}</summary>
         ${r.why?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
         ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
         ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
-        ${source(r)}
+        ${r.source?'':source(r)}
         <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
         <button data-act="down">Weniger davon</button><button data-act="share">Teilen</button></div>
       </details>
@@ -213,10 +276,10 @@
       ${missed?'<p class="hint">'+missed+' durch deine Filter ausgeblendet.</p>':''}
       ${read.length?'<details><summary>Schon gelesen ('+read.length+') '+icon('more')+'</summary>'+read.map(r=>mini(r,true)).join('')+'</details>':''}
       <a class="simple" href="archiv/${data.edition}.html">${overview} · Ganze Ausgabe ${icon('arrow')}</a>
-      <p class="foot">Aus Quellen von Die Presse · Mit KI zusammengefasst</p>`;
+      <p class="foot">Die Presse · Mit KI zusammengefasst<br>Internationale Originaltitel · Englisch</p>`;
   }
   function mini(r,undo=false) {
-    return `<div class="mini" data-story="${r.id}"><small>${short(r.date)} · ${esc(topic(r))}</small>
+    return `<div class="mini" data-story="${r.id}"><small>${short(r.date)} · ${esc(r.source?publisher(r)+" · EN":topic(r))}</small>
       <a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(title(r))} ${icon('arrow')}</a>
       ${undo?'<button data-act="undo">Ungelesen</button>':''}</div>`;
   }
@@ -226,7 +289,7 @@
     return `<details class="track" data-index="${i}" ${q===focusQuestion?'open':''}><summary>
       <span class="eyebrow">${count?count+' ungelesen':list.length?'Gelesen':'Noch offen'}</span>
       <span class="question">${esc(q)}</span>${icon('more')}</summary>
-      <p class="hint">${list.length?'Wie ordnest du den jeweiligen Treffer ein?':'Kein passender Artikel in den letzten sieben Tagen. Versuche ein präzises Stichwort.'}</p>
+      <p class="hint">${list.length?'Wie ordnest du den jeweiligen Treffer ein?':'Noch kein passender Artikel. Versuche ein präzises Stichwort.'}</p>
       ${list.map(r=>`<div class="event" data-story="${r.id}">${mini(r)}
         ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
         <div class="tools">${['Stützt','Widerspricht','Verändert','Offen'].map(v=>`<button data-act="note" aria-pressed="${(memory.notes[JSON.stringify([q,r.id])]||'Offen')===v}">${v}</button>`).join('')}</div>
@@ -234,11 +297,14 @@
       <div class="actions"><button data-act="edit">Bearbeiten</button><button data-act="remove">Entfernen</button></div></details>`;
   }
   function radar() {
-    return `<div class="eyebrow">Letzte sieben Tage</div><h1>Radar</h1>
+    const international=rows.filter(r=>r.source && !r.muted && !r.excluded && !r.seen);
+    const reads=unique(international.map(r=>r.source)).map(name=>international.find(r=>r.source===name));
+    return `<div class="eyebrow">Deine Beobachtungen</div><h1>Radar</h1>
       <p class="sub">Welche Frage möchtest du im Blick behalten?</p>
       <form id="track" autocomplete="off"><textarea spellcheck="false" aria-label="Radarfrage" maxlength="180" required rows="3" placeholder="Wie entwickeln sich die Mieten in Wien?">${esc(draft)}</textarea>
       <button class="primary" type="submit">${icon('plus')} Beobachten</button></form>
       ${memory.radar.map(timeline).join('')}
+      ${reads.length?'<section class="reading"><h2>Internationale Lektüre</h2><p class="hint">Je ein englischer Originaltitel pro Quelle aus den letzten sieben Tagen. Bei Newslettern bis zu 14 Tage.</p>'+reads.map(r=>mini(r)).join('')+'</section>':''}
       <details class="track" ${day.getUTCDay()===0?'open':''}><summary><span class="eyebrow">Wochenrückblick</span>
       <span class="question">Was hat sich getan?</span>${icon('more')}</summary>
       ${week()}</details>
@@ -264,6 +330,14 @@
       <form id="profile" autocomplete="off">
       <label>Deine Interessen<textarea name="text" rows="5" maxlength="600" spellcheck="false" placeholder="Ich wohne in Wien zur Miete und verfolge, wie sich KI auf den Strombedarf auswirkt.">${esc(prefs.text)}</textarea></label>
       <label>Weniger davon<input name="exclude" maxlength="200" value="${esc(prefs.exclude)}" placeholder="z. B. Fußball, Promis"></label>
+      <fieldset class="matching">
+        <label><input name="meaning" type="checkbox" ${memory.meaning?'checked':''}>Nach Bedeutung auswählen</label>
+        <p class="hint">Vergleicht deine Interessen und Radarfragen auch mit anders formulierten englischen und deutschen Texten. Der erste Download von jsDelivr und Hugging Face umfasst ca. 135 MB. Am besten im WLAN aktivieren.</p>
+      </fieldset>
+      <details class="feeds"><summary>Internationale Quellen · ${providers.filter(source=>enabled({source},memory)).length} von ${providers.length} ${icon('more')}</summary>
+        <p class="hint">Bis zu zwei passende englische Titel pro Briefing. Im Radar findest du weitere Artikel.</p>
+        ${providers.map(source=>'<label><input type="checkbox" name="feed" value="'+esc(source)+'" '+(enabled({source},memory)?'checked':'')+'>'+esc(publisher({source}))+'</label>').join('')}
+      </details>
       <label>Vorname · optional<input name="name" maxlength="32" value="${esc(name)}"></label>
       ${ideas.length?'<p class="hint">Aus deinem Feedback · Zum Übernehmen antippen</p>'+ideas.map(t=>'<button type="button" class="chip" data-act="idea">'+esc(pretty(t))+'</button>').join(''):''}
       <p class="hint">Dein Text, dein Radar und dein Lesestand bleiben in diesem Browser.</p>
@@ -274,28 +348,79 @@
         <button data-act="clear">Profil, Radar und Lesestand zurücksetzen</button></details>
       <details><summary>Wie wird ausgewählt? ${icon('more')}</summary>
         <p class="hint">Bis zu fünf Meldungen. Gewichte im Ranking: 30 % persönliche Relevanz, 25 % Neuigkeit, 20 % öffentliche Bedeutung, 15 % Betroffenheit und 10 % neue Perspektiven. Ein Platz ist für die aktuelle Ausgabe reserviert.</p>
-        <p class="hint">Wir vergleichen Stichwörter und Synonyme mit Texten und verfügbaren KI-Schlagwörtern. Die Zuordnung kann irren. Radar-Treffer sind Hinweise, keine Belege für eine Annahme. Der Versand bleibt unabhängig vom Gerät.</p></details>
+        <p class="hint">Wir vergleichen Stichwörter und Synonyme. Optional vergleicht ein mehrsprachiges Modell auf deinem Gerät die Bedeutung deiner ersten 20 Interessen und 30 Radarfragen mit Überschriften und verfügbaren Kurztexten. Die Zuordnung kann irren. Radar-Treffer sind Hinweise, keine Belege für eine Annahme. Der Versand bleibt unabhängig vom Gerät.</p></details>
       <a class="simple" href="dossier.html">Themen, Profil, Podcast &amp; Push ${icon('arrow')}</a>
       <a class="simple" href="archiv/index.html">Alle Ausgaben ${icon('arrow')}</a>
       <a class="simple" href="https://www.diepresse.com/epaper">E-Paper ${icon('arrow')}</a>
       <a class="simple" href="nyt/">NYT Briefing ${icon('arrow')}</a>`;
   }
+  let scores={}, active='', worker, deadline, status='';
+  function showStatus(message) {
+    status=message;
+    if($('#model')) $('#model').textContent=message;
+  }
+  function release(){
+    clearTimeout(deadline);
+    if(worker) worker.terminate();
+    worker=null;
+  }
+  function syncModel(){
+    const input=memory.meaning?job(data,prefs,memory):null;
+    const id=input?JSON.stringify(input):'';
+    if(active===id)return;
+    release();
+    active=id; scores={};
+    if(!input)return showStatus('');
+    if(!input.interests.length && !input.questions.length && !input.avoid.length)
+      return showStatus('Für die semantische Auswahl fehlt noch ein Interesse oder eine Radarfrage.');
+    const failed=()=>{
+      if(active!==id)return;
+      release();
+      showStatus('Modell nicht verfügbar. Stichwörter und Synonyme bleiben aktiv.');
+    };
+    showStatus('Sprachmodell wird geladen …');
+    try {
+      const current=worker=new Worker('semantic.js',{type:'module'});
+      deadline=setTimeout(failed,180000);
+      current.onerror=failed;
+      current.onmessage=({data:reply})=>{
+        if(current!==worker || active!==id)return;
+        if(reply.error) return failed();
+        if(reply.ready) return current.postMessage(input);
+        if(!reply.scores)return showStatus('Vergleiche Bedeutungen · '+reply.progress+' %');
+        release();
+        scores=reply.scores;
+        showStatus('Nach Bedeutung ausgewählt · auf diesem Gerät');
+        if(!memory.batch?.semantic) delete memory.batch;
+        // Never interrupt a draft, audio or an article already being read.
+        if(tab==='heute' && !playing && !$('details[open]') && !$('main').scrollTop){
+          draw(false);
+        } else if(tab!=='welt'){
+          $('#apply-model').hidden=false;
+        }
+      };
+    } catch { failed(); }
+  }
   function draw(reset=true){
     stop();
     tab=route();
     const previous=$('main')?.scrollTop||0;
-    rows=compute(data,prefs,memory);
+    syncModel();
+
+    rows=compute(data,prefs,memory,scores);
     const current=memory.batch?.edition===data.edition;
     const stale=Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Vienna'}))-Date.parse(date)>86400000;
-    const revision = data.rows.filter(r=>r.edition===data.edition).map(r=>r.id+(r.rev||'')).join();
+    const revision = data.rows.filter(r=>r.edition===data.edition || (r.source && enabled(r,memory))).map(r=>r.id+(r.rev||'')).join();
     if (tab==='heute' && (!current || memory.batch.revision!==revision)) {
-      memory.batch={edition:data.edition,revision,ids:selection(data,rows,!memory.visited).map(r=>r.id)};
+      memory.batch={edition:data.edition,revision,semantic:!!Object.keys(scores).length,ids:selection(data,rows,!memory.visited).map(r=>r.id)};
       memory.visited=true;
       save();
     }
     brief=(memory.batch?.ids||[]).map(byId).filter(r=>r&&!r.seen&&!r.muted&&!r.excluded);
-    root.innerHTML=`<div class="brand"><a href="#heute"><i></i>Auf Stand</a><span>Die Presse</span></div>
+    root.innerHTML=`<div class="brand"><a href="#heute"><i></i>Auf Stand</a><span>${rows.some(r=>r.source)?'International':'Die Presse'}</span></div>
       <main tabindex="-1">${stale?'<p class="alert">Gespeicherte Ausgabe vom '+short(date)+' · <button data-act="refresh">Neu laden</button></p>':''}${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}
+      <div class="hint" id="model" role="status">${esc(status)}</div>
+      <button id="apply-model" class="chip" data-act="apply-model" hidden>Neue Auswahl anzeigen</button>
       ${tab==='welt'?world():tab==='radar'?radar():today()}</main>
       <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
       <div role="status" id="meldung"></div>`;
@@ -331,6 +456,8 @@
       const d=new FormData(f);
       name=d.get('name').trim();
       prefs={text:d.get('text').trim(),exclude:d.get('exclude').trim()};
+      memory.disabled=providers.filter(source=>!d.getAll('feed').includes(source));
+      memory.meaning=d.has('meaning');
       put('presse:name',name||null);
       put(profileKey,JSON.stringify(prefs));
       delete memory.batch;
@@ -356,6 +483,7 @@
     const act=button.dataset.act;
     if(q)focusQuestion=q;
     switch(act){
+      case 'apply-model': draw();return;
       case 'refresh': location.reload(); return;
       case 'audio':
         if(playing){stop();button.innerHTML=icon('play')+' Briefing anhören';return;}
