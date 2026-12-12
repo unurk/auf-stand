@@ -34,10 +34,10 @@
   const lex = text => ' ' + words(text).join(' ') + ' ';
   const unique = a => [...new Set(a)];
   const providers=['Reuters','Import AI','Interconnects','One Useful Thing','OpenAI','Google DeepMind','Google Research'];
-  const names=new Map(providers.map(name=>[norm(name).replaceAll(' ',''),name]));
+  const names=new Map([...providers,'ORF','ORF Wien','tagesschau','Die Presse'].map(name=>[norm(name).replaceAll(' ',''),name]));
   function tokens(s) {
     // Treat publisher names as units. “One Useful Thing” must not match “one”.
-    const text=norm(s).replace(/\b(import ai|one useful thing|google research|google deepmind)\b/g,
+    const text=norm(s).replace(/\b(import ai|one useful thing|google research|google deepmind|orf wien|die presse)\b/g,
       name=>name.replaceAll(' ',''));
     return unique(words(text).filter(w => !stopWords.has(w)));
   }
@@ -76,8 +76,23 @@
         hits.filter(t=>!geo(t)).length < Math.min(2, subject.length))) return [];
     return hits;
   }
-  const publisher=r=>r.source==='Reuters'?'Reuters via Google News':r.source;
-  const enabled=(row,memory)=>!row.source || !(memory.disabled||[]).includes(row.source);
+  const german=['Die Presse','ORF','ORF Wien','tagesschau'];
+  const modes={all:'Alle Quellen',free:'Ohne Abo',subs:'Meine Abos'};
+  const brands={
+    'Die Presse':['P','#173455'],ORF:['O','#c02c37'],'ORF Wien':['W','#a02d46'],tagesschau:['t','#1369ad'],
+    Reuters:['R','#c4571c'],'Import AI':['I','#583c87'],Interconnects:['i','#24675e'],
+    'One Useful Thing':['1','#a45a2a'],OpenAI:['O','#193936'],'Google DeepMind':['D','#305fa4'],'Google Research':['G','#276bbe']
+  };
+  const origin=r=>r.source||'Die Presse';
+  const publisher=r=>r.source==='Reuters'?'Reuters via Google News':origin(r);
+  const isEnglish=r=>providers.includes(r.source);
+  const isOpen=r=>['ORF','ORF Wien','tagesschau','Google Research','Google DeepMind','OpenAI'].includes(r.source);
+  function enabled(row,memory) {
+    if((memory.disabled||[]).includes(origin(row)))return false;
+    if(memory.mode==='free')return isOpen(row);
+    if(memory.mode==='subs')return (memory.subscriptions||[]).includes(origin(row));
+    return true;
+  }
   function prompts(prefs) {
     const interests=[], avoid=[];
     for (const sentence of prefs.text.split(/[.!?;\n]+/)) {
@@ -110,16 +125,17 @@
     const today=data.edition.slice(0,10);
     const age = d => (Date.parse(today)-Date.parse(d))/86400000;
     return data.rows.filter(row=>enabled(row,memory)).map(row=>{
-      const text=lex([row.title,row.fact||'',...(row.tags||[]),row.group||'',row.source||''].join(' '));
-      const hits=related(p.yes,text).filter(term=>{
+      const text=lex([row.title,row.fact||'',...(row.tags||[]),row.group||'',row.source==='ORF Wien'?'Wien':''].join(' '));
+      const named=[norm(origin(row)).replaceAll(' ','')];
+      const hits=unique([...related(p.yes,text),...named.filter(t=>p.yes.includes(t))]).filter(term=>{
         const scoped=p.scopes.filter(pair=>pair.includes(term));
         return !scoped.length || scoped.some(pair=>pair.every(t=>match(t,text)));
       });
       const similarity=scores[row.id];
       const semantic=interests.find((v,i)=>similarity?.interests[i]>=.5 && compatible(v,text))?.t;
       const watches=questions.filter((w,i)=>!w.no.some(t=>match(t,text)) &&
-        (related(w.yes,text,true).length || (similarity?.questions[i]>=.54 && compatible(w,text)))).map(w=>w.q);
-      const excluded=negative.some(t=>match(t,text)) || similarity?.avoid>=.64;
+        (related(w.yes,text,true).length || (w.yes.length===1 && named.includes(w.yes[0])) || (similarity?.questions[i]>=.54 && compatible(w,text)))).map(w=>w.q);
+      const excluded=negative.some(t=>named.includes(t)||match(t,text)) || similarity?.avoid>=.64;
       const last=memory.read[row.id];
       const changed=!!(last && row.changed && row.rev && last!==row.rev);
       const seen=!!last && !changed;
@@ -137,12 +153,21 @@
         muted:vote && !vote.up};
     }).sort((a,b)=>b.score-a.score || b.date.localeCompare(a.date));
   }
-  function selection(data,rows,first) {
+  function selection(data,rows,first,memory={}) {
     const usable=rows.filter(r=>!r.seen && !r.muted && !r.excluded && r.days>=0 && r.days<=2);
     const editorial=usable.filter(r=>r.edition===data.edition ||
       (!first && r.fact && r.days<=1 && (!r.earlier.length || r.changed)));
     const extra=usable.filter(r=>r.hits.length || r.watches.length || r.semantic || r.liked || r.direct);
     const sorted=unique([...editorial,...extra]).sort((a,b)=>b.score-a.score);
+    // Supplement short editions with one recent headline per German language source.
+    const local=usable.filter(r=>r.source && german.includes(r.source) && r.days<=1);
+    for(const source of unique(local.map(origin))) {
+      if(sorted.length>=5)break;
+      if(!sorted.some(r=>origin(r)===source))sorted.push(local.find(r=>origin(r)===source));
+    }
+    if(memory.mode==='subs' || (!sorted.length && (memory.mode==='free' || memory.disabled?.includes('Die Presse')))) {
+      for(const row of usable)if(!sorted.includes(row))sorted.push(row);
+    }
     // Ein Platz bleibt für die wichtigste aktuelle Nachricht reserviert.
     const lead=editorial.find(r=>r.edition===data.edition);
     const result=[],titles=new Set(),links=new Set();
@@ -152,14 +177,14 @@
       if(row.source && result.some(r=>r.source===row.source)){
         deferred.push(row);continue;
       }
-      if(row.source && result.filter(r=>r.source).length>=2)continue;
+      if(isEnglish(row) && result.filter(isEnglish).length>=2)continue;
       const key=lex(row.title);
       if(titles.has(key) || (row.link && links.has(row.link)))continue;
       titles.add(key);links.add(row.link);result.push(row);
       if(result.length===5)break;
     }
-    if(result.length<5 && result.filter(r=>r.source).length===1) {
-      const second=deferred.find(r=>!titles.has(lex(r.title)) && (!r.link || !links.has(r.link)));
+    if(result.length<5) {
+      const second=deferred.find(r=>(!isEnglish(r) || result.filter(isEnglish).length<2) && !titles.has(lex(r.title)) && (!r.link || !links.has(r.link)));
       if(second)result.push(second);
     }
     if (lead && !result.includes(lead)) {
@@ -168,7 +193,7 @@
     }
     return result.sort((a,b)=>b.score-a.score);
   }
-  if (typeof document==='undefined') { module.exports={compute,selection,parse,job}; return; }
+  if (typeof document==='undefined') { module.exports={compute,selection,parse,job,enabled}; return; }
 
   const root=document.getElementById('briefing');
   const data=JSON.parse(document.getElementById('briefing-data').textContent);
@@ -176,7 +201,12 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const short=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.';
   const icons={
-    heute:'M4 5h16v14H4z M8 9h8 M8 13h3 M14 13h2',
+    heute:'M3 19h18M1 22h22M6 16a6 6 0 0 1 12 0M12 3v3M3.3 7.3l2.2 2.2M20.7 7.3l-2.2 2.2M2 14h1M21 14h1',
+    quellen:'M3 4q5-1 9 2 4-3 9-2v15q-4-1-9 2-5-3-9-2zM12 6v15',
+    saved:'M5 5q0-2 2-2h10q2 0 2 2v16l-7-5-7 5z',
+    adjust:'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+    close:'M6 6l12 12M6 18L18 6', next:'M4 12h16m-7-7 7 7-7 7',
+    spark:'M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9zm9-1v6m-3-3h6',
     radar:'M12 12l8-8 M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 11v2',
     welt:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
     play:'M7 4l12 8-12 8z', stop:'M6 6h12v12H6z', check:'M4 12l5 5L20 6',
@@ -188,7 +218,7 @@
   function put(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch{blocked=true;}}
   function read(k,def){try{return JSON.parse(get(k))??def;}catch{return def;}}
   const key='aufstand:welt:2', profileKey='presse:interessen:v1';
-  const empty=()=>({read:{},days:{},votes:{},radar:[],notes:{},visited:false});
+  const empty=()=>({read:{},days:{},votes:{},radar:[],notes:{},visited:false,saved:{},subscriptions:[],links:[]});
   let memory={...empty(),...read(key,{})};
   let prefs={text:'',exclude:'',...read(profileKey,{})}, name=get('presse:name')||'';
   function save(){put(key,JSON.stringify(memory));}
@@ -204,7 +234,7 @@
     save();
   }
   let tab,rows,brief,playing=false,notice='',speech,focusQuestion='',draft='';
-  const route=()=>({'#radar':'radar','#welt':'welt'}[location.hash]||'heute');
+  const route=()=>({'#radar':'radar','#welt':'welt','#quellen':'quellen','#saved':'saved'}[location.hash]||'heute');
   const date=data.edition.slice(0,10), slot=data.edition.slice(11);
   const day=new Date(date+'T12:00:00Z');
   const stamp=day.toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Vienna'});
@@ -226,62 +256,94 @@
     if(r.liked) return 'Ähnlich wie eine von dir markierte Meldung';
     return r.urgent?'Von allgemeiner Bedeutung':'Aus der '+(r.edition===data.edition?'aktuellen Ausgabe':'Ausgabe vom '+short(r.date));
   }
-  function source(r){return `<a class="source" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${r.source?esc(publisher(r))+' · EN':'Die Presse'}${r.title.includes('[premium]')?' · Premium':''} ${icon('arrow')}</a>`;}
-  function card(r,i){
-    const type=r.changed?'Aktualisiert':r.watches.length?'Radar':r.semantic||r.hits.length||r.liked||r.direct?'Für dich':r.earlier.length?'Bereits berichtet':'Im Überblick';
-    return `<article data-story="${r.id}">
-      <div class="over"><span class="num">0${i+1}</span> ${esc(type)}<time>${short(r.date)}</time></div>
-      <h2 ${r.source?'lang="en"':''}>${esc(title(r))}</h2>
-      ${r.source?source(r):''}
+  function badge(source) {
+    const [mark,color]=brands[source]||[source.slice(0,1),'#26395c'];
+    return `<span aria-hidden="true" class="mark" style="background:${color}">${esc(mark)}</span>`;
+  }
+  function access(r) {
+    if(isOpen(r))return 'Ohne Abo';
+    if((memory.subscriptions||[]).includes(origin(r)))return 'Mein Abo';
+    return r.premium || /\[premium\]/i.test(r.title)?'Abo':'';
+  }
+  const linkAttrs='target="_blank" rel="noopener noreferrer"';
+  const eventDate=r=>r.date===date?'Heute':short(r.date);
+  function pin(r) {
+    const marked=!!memory.saved[r.id];
+    return `<button class="round pin" data-act="pin" aria-pressed="${marked}" aria-label="${marked?'Aus Leseliste entfernen':'Für später speichern'}">${icon('saved')}</button>`;
+  }
+  function card(r){
+    const type=access(r);
+    const personalised=r.changed||r.watches.length||r.semantic||r.hits.length||r.liked||r.direct;
+    return `<article data-story="${esc(r.id)}">
+      <div class="bylineNew"><a class="source" href="${esc(r.link)}" ${linkAttrs}>${badge(origin(r))}${esc(publisher(r))}</a>
+        <span class="when">${eventDate(r)}${isEnglish(r)?' · EN':''}</span>
+        ${type?'<span class="tag">'+type+'</span>':''}${pin(r)}
+      </div>
+      <h2 ${isEnglish(r)?'lang="en"':''}><a href="${esc(r.link)}" ${linkAttrs}>${esc(title(r))}${r.fact?'':' '+icon('arrow')}</a></h2>
       ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
-      <div class="why">${esc(reason(r))}</div>
-      <details><summary>Vertiefen ${icon('more')}</summary>
-        ${r.why?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
-        ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
-        ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
-        ${r.source?'':source(r)}
-        <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
-        <button data-act="down">Weniger davon</button><button data-act="share">Teilen</button></div>
-      </details>
-      <div class="actions"><button data-act="watch">${icon('radar')} Beobachten</button>
-      <button data-act="read">${icon('check')} Gelesen</button></div>
+      ${personalised?'<div class="why">'+icon('spark')+esc(r.changed?'Aktualisiert':reason(r))+'</div>':''}
+      <div class="storybar">
+        <details><summary>${r.why||r.next?'Einordnung':'Details'} ${icon('more')}</summary>
+          <div class="insight">
+          ${r.why?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
+          ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
+          ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
+          <a class="simple" href="${esc(r.link)}" ${linkAttrs}>Zum Original ${icon('arrow')}</a>
+          <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
+          <button data-act="down">Weniger davon</button><button data-act="share">Teilen</button></div>
+          </div>
+        </details>
+        <div class="quick"><button class="round" data-act="watch" aria-label="Im Radar beobachten">${icon('radar')}</button>
+        <button data-act="read">${icon('check')} Gelesen</button></div>
+      </div>
     </article>`;
   }
-  function dial(n) {
-    return `<svg class="dial" aria-hidden="true" viewBox="0 0 100 100">${Array.from({length:40},(_,i)=>
-      '<path transform="rotate('+i*9+' 50 50)" d="M50 4v'+(i%8===0?10:6)+'" stroke="'+(i<n*8?'#d65735':'#d6d6c9')+'" stroke-width="2.3"/>').join('')}
-      <text x="50" y="61" text-anchor="middle">${n}</text></svg>`;
-  }
+  const duration=()=>{
+    const seconds=Math.max(5,Math.round(listenText().split(/\s+/).length/3));
+    return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  };
+  const playLabel=()=>icon('play')+' Anhören <span>'+duration()+'</span>';
   function today(){
     const n=brief.length;
     const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
     const greeting=hour<5||hour>=18?'Guten Abend':hour<11?'Guten Morgen':'Guten Tag';
-    const seconds=Math.max(5,Math.round(listenText().split(/\s+/).length/3));
     const missed=rows.filter(r=>r.edition===data.edition && (r.excluded||r.muted)).length;
     const read=rows.filter(r=>r.seen && r.days<3);
-    const overview=edition;
-    const weekLink=day.getUTCDay()===0?'<a class="invite" href="#radar"><b>Deine Woche</b><span>Entwicklungen der letzten sieben Tage</span>'+icon('arrow')+'</a>':'';
     const panel=slot==='abend' ? rows.filter(r=>r.days===0 && r.fact && !r.excluded && !r.muted) : [];
-    return `<div class="intro"><div><div class="eyebrow">${esc(stamp)} · ${edition}</div>
-      <h1>${n?greeting+(name?', '+esc(name):'')+'.':'Du bist auf Stand.'}</h1>
-      <p class="sub">${n?(n===1?'Eine Meldung':n+' Meldungen')+' · ca. '+seconds+' Sek.': 'Keine weiteren Treffer in dieser Auswahl.'}</p>
-      </div>${dial(n)}</div>
-      ${n && window.speechSynthesis?'<button class="listen" data-act="audio">'+icon('play')+' Briefing anhören</button>':''}
-      ${brief.map(card).join('')}
-      ${weekLink}
-      ${panel.length?'<details><summary>Der Tag im Rückblick '+icon('more')+'</summary>'+panel.map(r=>mini(r)).join('')+'</details>':''}
-      ${n?'<button class="primary wide" data-act="finish">'+icon('check')+' Briefing abschließen</button>':''}
-      ${!prefs.text&&!memory.radar.length?'<a class="invite" href="#welt"><b>Gestalte dein Briefing</b><span>Was möchtest du genauer verfolgen?</span>'+icon('arrow')+'</a>':''}
-      ${memory.radar.length?'<a class="invite" href="#radar"><b>Dein Radar</b><span>'+memory.radar.length+' Beobachtungen · '+rows.filter(r=>r.watches.length&&!r.seen&&!r.excluded&&!r.muted).length+' ungelesene Treffer</span>'+icon('arrow')+'</a>':''}
-      ${missed?'<p class="hint">'+missed+' durch deine Filter ausgeblendet.</p>':''}
-      ${read.length?'<details><summary>Schon gelesen ('+read.length+') '+icon('more')+'</summary>'+read.map(r=>mini(r,true)).join('')+'</details>':''}
-      <a class="simple" href="archiv/${data.edition}.html">${overview} · Ganze Ausgabe ${icon('arrow')}</a>
-      <p class="foot">Die Presse · Mit KI zusammengefasst<br>Internationale Originaltitel · Englisch</p>`;
+    const finished=!n && (memory.batch.ids.length>0 || read.some(r=>r.edition===data.edition));
+    const welcome=n?greeting+(name?', '+name:'')+'.':finished?'Du bist auf Stand.':'Keine Treffer.';
+    const scope=modes[memory.mode]||'Alle Quellen';
+    return `<div class="cover">
+      ${document.getElementById('horizon').innerHTML}
+      <div class="coverText">
+        <div class="eyebrow">${esc(stamp)}</div>
+        <h1 class="${welcome.length>16?'long':''}">${esc(welcome)}</h1>
+        ${n && window.speechSynthesis?'<button class="listen" data-act="audio">'+playLabel()+'</button>':
+          '<a class="listen" href="'+(finished?'#radar':'#quellen')+'">'+(finished?'Zum Radar':n?n+' Meldungen':'Quellen wählen')+'</a>'}
+      </div>
+    </div>
+    ${n?'<div class="sectionHead"><b>Dein Briefing <span>'+n+'</span></b><a href="#quellen">'+icon('adjust')+scope+'</a></div>':
+        '<p class="sub">'+(finished?'Du hast alle Meldungen dieser Auswahl gelesen.':memory.mode==='subs'?'Markiere deine Abos unter Quellen oder ändere deine Auswahl.':'Für diese Auswahl gibt es gerade keine neuen Meldungen.')+'</p>'}
+    ${brief.map(card).join('')}
+    ${n?'<button class="primary wide" data-act="finish">'+icon('check')+' Briefing abschließen</button>':''}
+    ${!prefs.text&&!memory.radar.length?'<a class="invite" href="#welt"><b>Was interessiert dich?</b><span>Dein Briefing personalisieren</span>'+icon('arrow')+'</a>':''}
+    ${memory.radar.length?'<a class="invite" href="#radar"><b>Dein Radar</b><span>'+memory.radar.length+' Beobachtungen · '+rows.filter(r=>r.watches.length&&!r.seen&&!r.excluded&&!r.muted).length+' ungelesene Treffer</span>'+icon('arrow')+'</a>':''}
+    ${panel.length?'<details><summary>Der Tag im Rückblick '+icon('more')+'</summary>'+panel.map(r=>mini(r)).join('')+'</details>':''}
+    ${missed?'<p class="hint">'+missed+' durch deine Filter ausgeblendet.</p>':''}
+    ${read.length?'<details><summary>Schon gelesen ('+read.length+') '+icon('more')+'</summary>'+read.map(r=>mini(r,true)).join('')+'</details>':''}
+    ${enabled({},memory)?'<a class="simple" href="archiv/'+data.edition+'.html">Die Presse · Ausgabe '+edition+' '+icon('arrow')+'</a>':''}
+    <p class="foot">Kurztexte mit KI erstellt · Originale öffnen beim Anbieter</p>`;
   }
   function mini(r,undo=false) {
-    return `<div class="mini" data-story="${r.id}"><small>${short(r.date)} · ${esc(r.source?publisher(r)+" · EN":topic(r))}</small>
-      <a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(title(r))} ${icon('arrow')}</a>
+    return `<div class="mini" data-story="${esc(r.id)}"><small>${short(r.date)} · ${esc(publisher(r))}${isEnglish(r)?' · EN':''} ${esc(access(r))}</small>
+      <a href="${esc(r.link)}" ${linkAttrs}>${esc(title(r))} ${icon('arrow')}</a>
       ${undo?'<button data-act="undo">Ungelesen</button>':''}</div>`;
+  }
+  function savedPage() {
+    const saved=Object.values(memory.saved).reverse();
+    return `<div class="eyebrow">Für später</div><h1>Leseliste</h1>
+      ${saved.length?saved.map(r=>'<div class="savedrow" data-story="'+esc(r.id)+'">'+mini(r)+pin(r)+'</div>').join(''):
+        '<div class="empty">'+icon('saved')+'<h2>Noch nichts gespeichert</h2><p>Tippe beim Lesen auf das Lesezeichen. Hier findest du deine Artikel später wieder.</p><a class="primary" href="#heute">Zum Briefing</a></div>'}`;
   }
   function timeline(q,i){
     const list=rows.filter(r=>r.watches.includes(q)&&!r.excluded&&!r.muted).sort((a,b)=>b.date.localeCompare(a.date));
@@ -297,7 +359,7 @@
       <div class="actions"><button data-act="edit">Bearbeiten</button><button data-act="remove">Entfernen</button></div></details>`;
   }
   function radar() {
-    const international=rows.filter(r=>r.source && !r.muted && !r.excluded && !r.seen);
+    const international=rows.filter(r=>isEnglish(r) && !r.muted && !r.excluded && !r.seen);
     const reads=unique(international.map(r=>r.source)).map(name=>international.find(r=>r.source===name));
     return `<div class="eyebrow">Deine Beobachtungen</div><h1>Radar</h1>
       <p class="sub">Welche Frage möchtest du im Blick behalten?</p>
@@ -322,6 +384,65 @@
     if(themes.length)return themes.map(([t,rs])=>'<h3>'+esc(t)+'</h3>'+rs.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3).map(r=>mini(r)).join('')).join('');
     return rows.filter(r=>r.fact&&!r.muted&&!r.excluded).slice(0,5).map(r=>mini(r)).join('') || '<p>Noch keine Entwicklungen.</p>';
   }
+  function sources() {
+    const mode=memory.mode||'all';
+    function line(source) {
+      const row={source};
+      const isSub=memory.subscriptions.includes(source);
+      const selectable=mode==='all'||(mode==='free'?isOpen(row):isSub);
+      const active=enabled(row,memory);
+      const count=data.rows.filter(r=>origin(r)===source).length;
+      return `<div class="publication">
+        ${badge(source)}
+        <div><b>${esc(publisher(row))}</b>
+          <span>${isEnglish(row)?'EN':'DE'} · ${count?count+' Titel':'Keine Titel'}${isOpen(row)?' · Ohne Abo':''}</span>
+        </div>
+        ${isOpen(row)?'':`<button data-act="subscribe" data-name="${esc(source)}" aria-pressed="${isSub}" aria-label="Mein Abo bei ${esc(source)}" class="abo">${isSub?icon('check'):icon('plus')} Abo</button>`}
+        <input aria-label="${esc(source)} im Briefing" type="checkbox" role="switch" name="feed" value="${esc(source)}" ${active?'checked':''} ${selectable?'':'disabled'}>
+      </div>`;
+    }
+    return `<div class="eyebrow">Deine Auswahl</div><h1>Quellen</h1>
+      <p class="sub">Was möchtest du in deinem Briefing lesen?</p>
+      <div class="segments" role="group" aria-label="Zugang">
+        ${Object.entries(modes).map(([k,label])=>`<button data-act="mode" data-item="${k}" aria-pressed="${mode===k}">${label}</button>`).join('')}
+      </div>
+      <p class="hint">${mode==='free'?'Nur Quellen, die üblicherweise frei zugänglich sind. Der Anbieter entscheidet über den Zugang.':
+        mode==='subs'?'Markiere deine Abos mit „+ Abo“. Anmelden kannst du dich direkt beim Anbieter.':'Mit „+ Abo“ merkst du dir bestehende Abos. Es wird nichts gekauft oder freigeschaltet.'}</p>
+      <h3>Deutschsprachig</h3><div class="group">${german.map(line).join('')}</div>
+      <h3>International</h3><div class="group">${providers.map(line).join('')}</div>
+      <a class="primary wide" href="#heute">Briefing ansehen ${icon('next')}</a>
+      <h3>Weitere Zeitungen</h3>
+      <p class="hint">Lege hier einen Direktlink zu deiner Zeitung ab. Diese Links bleiben auf deinem Gerät. Ihre Artikel werden nicht ins Briefing importiert.</p>
+      ${memory.links.map((item,i)=>`<div class="external"><a href="${esc(item.url)}" ${linkAttrs}>${esc(item.label)} ${icon('arrow')}</a><button data-act="unlink" data-item="${i}" aria-label="Link entfernen">${icon('close')}</button></div>`).join('')}
+      <form id="addpaper" autocomplete="off">
+        <label>Name der Zeitung<input name="label" required maxlength="45" placeholder="Meine Zeitung"></label>
+        <label>Website<input type="url" name="url" required maxlength="500" placeholder="https://…" autocapitalize="off"></label>
+        <button class="chip">${icon('plus')} Direktlink speichern</button>
+      </form>`;
+  }
+  function appearance(){
+    root.dataset.size=memory.size||'normal';
+    root.dataset.tone=memory.tone||'auto';
+    const meta=document.querySelector('meta[name=theme-color]');
+    if(meta)meta.content=getComputedStyle(root).getPropertyValue('--paper').trim();
+  }
+  function masthead() {
+    function choices(key,options,defaultKey) {
+      return Object.entries(options).map(([value,label])=>
+        `<button data-act="${key}" data-item="${value}" aria-pressed="${(memory[key]||defaultKey)===value}">${label}</button>`).join('');
+    }
+    return `<div class="masthead">
+      <a href="#heute" class="logo"><img src="zeichen.svg" width="32" height="32" alt="">Auf Stand</a>
+      <button data-act="appearance" class="round type" aria-label="Darstellung" aria-haspopup="dialog">Aa</button>
+      <a href="${tab==='saved'?'#heute':'#saved'}" class="round library" aria-label="${tab==='saved'?'Schließen':'Leseliste'}">${icon(tab==='saved'?'close':'saved')}</a>
+    </div>
+    <dialog aria-label="Darstellung">
+      <div class="sectionHead"><b>Darstellung</b><button class="round" data-act="close" aria-label="Schließen">${icon('close')}</button></div>
+      <h3>Schriftgröße</h3><div class="segments">${choices('size',{small:'Klein',normal:'Standard',large:'Groß'},'normal')}</div>
+      <h3>Farben</h3><div class="segments">${choices('tone',{auto:'System',light:'Hell',dark:'Dunkel'},'auto')}</div>
+      <p class="sample">Die Welt in deinem Tempo.</p>
+    </dialog>`;
+  }
   function world(){
     const votes=Object.entries(memory.votes);
     const ideas=unique(votes.filter(([,v])=>v.up).flatMap(([,v])=>v.keys)).filter(t=>!match(t,lex(prefs.text))).slice(0,4);
@@ -332,12 +453,8 @@
       <label>Weniger davon<input name="exclude" maxlength="200" value="${esc(prefs.exclude)}" placeholder="z. B. Fußball, Promis"></label>
       <fieldset class="matching">
         <label><input name="meaning" type="checkbox" ${memory.meaning?'checked':''}>Nach Bedeutung auswählen</label>
-        <p class="hint">Vergleicht deine Interessen und Radarfragen auch mit anders formulierten englischen und deutschen Texten. Der erste Download von jsDelivr und Hugging Face umfasst ca. 135 MB. Am besten im WLAN aktivieren.</p>
+        <p class="hint">Vergleicht deine Interessen und Radarfragen auch mit anders formulierten englischen und deutschen Texten. Der erste Download von jsDelivr und Hugging Face umfasst ca. 135 MB.</p>
       </fieldset>
-      <details class="feeds"><summary>Internationale Quellen · ${providers.filter(source=>enabled({source},memory)).length} von ${providers.length} ${icon('more')}</summary>
-        <p class="hint">Bis zu zwei passende englische Titel pro Briefing. Im Radar findest du weitere Artikel.</p>
-        ${providers.map(source=>'<label><input type="checkbox" name="feed" value="'+esc(source)+'" '+(enabled({source},memory)?'checked':'')+'>'+esc(publisher({source}))+'</label>').join('')}
-      </details>
       <label>Vorname · optional<input name="name" maxlength="32" value="${esc(name)}"></label>
       ${ideas.length?'<p class="hint">Aus deinem Feedback · Zum Übernehmen antippen</p>'+ideas.map(t=>'<button type="button" class="chip" data-act="idea">'+esc(pretty(t))+'</button>').join(''):''}
       <p class="hint">Dein Text, dein Radar und dein Lesestand bleiben in diesem Browser.</p>
@@ -349,6 +466,7 @@
       <details><summary>Wie wird ausgewählt? ${icon('more')}</summary>
         <p class="hint">Bis zu fünf Meldungen. Gewichte im Ranking: 30 % persönliche Relevanz, 25 % Neuigkeit, 20 % öffentliche Bedeutung, 15 % Betroffenheit und 10 % neue Perspektiven. Ein Platz ist für die aktuelle Ausgabe reserviert.</p>
         <p class="hint">Wir vergleichen Stichwörter und Synonyme. Optional vergleicht ein mehrsprachiges Modell auf deinem Gerät die Bedeutung deiner ersten 20 Interessen und 30 Radarfragen mit Überschriften und verfügbaren Kurztexten. Die Zuordnung kann irren. Radar-Treffer sind Hinweise, keine Belege für eine Annahme. Der Versand bleibt unabhängig vom Gerät.</p></details>
+      <a class="simple" href="#quellen">Quellen und Abos ${icon('next')}</a>
       <a class="simple" href="dossier.html">Themen, Profil, Podcast &amp; Push ${icon('arrow')}</a>
       <a class="simple" href="archiv/index.html">Alle Ausgaben ${icon('arrow')}</a>
       <a class="simple" href="https://www.diepresse.com/epaper">E-Paper ${icon('arrow')}</a>
@@ -371,6 +489,7 @@
     release();
     active=id; scores={};
     if(!input)return showStatus('');
+    if(!input.stories.length)return showStatus('');
     if(!input.interests.length && !input.questions.length && !input.avoid.length)
       return showStatus('Für die semantische Auswahl fehlt noch ein Interesse oder eine Radarfrage.');
     const failed=()=>{
@@ -393,7 +512,7 @@
         showStatus('Nach Bedeutung ausgewählt · auf diesem Gerät');
         if(!memory.batch?.semantic) delete memory.batch;
         // Never interrupt a draft, audio or an article already being read.
-        if(tab==='heute' && !playing && !$('details[open]') && !$('main').scrollTop){
+        if(tab==='heute' && !playing && !$('dialog[open]') && !$('details[open]') && !$('main').scrollTop){
           draw(false);
         } else if(tab!=='welt'){
           $('#apply-model').hidden=false;
@@ -410,20 +529,21 @@
     rows=compute(data,prefs,memory,scores);
     const current=memory.batch?.edition===data.edition;
     const stale=Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Vienna'}))-Date.parse(date)>86400000;
-    const revision = data.rows.filter(r=>r.edition===data.edition || (r.source && enabled(r,memory))).map(r=>r.id+(r.rev||'')).join();
+    const revision = data.rows.filter(r=>enabled(r,memory) && (r.edition===data.edition || r.source)).map(r=>r.id+(r.rev||'')).join();
     if (tab==='heute' && (!current || memory.batch.revision!==revision)) {
-      memory.batch={edition:data.edition,revision,semantic:!!Object.keys(scores).length,ids:selection(data,rows,!memory.visited).map(r=>r.id)};
+      memory.batch={edition:data.edition,revision,semantic:!!Object.keys(scores).length,ids:selection(data,rows,!memory.visited,memory).map(r=>r.id)};
       memory.visited=true;
       save();
     }
     brief=(memory.batch?.ids||[]).map(byId).filter(r=>r&&!r.seen&&!r.muted&&!r.excluded);
-    root.innerHTML=`<div class="brand"><a href="#heute"><i></i>Auf Stand</a><span>${rows.some(r=>r.source)?'International':'Die Presse'}</span></div>
+    root.innerHTML=`${masthead()}
       <main tabindex="-1">${stale?'<p class="alert">Gespeicherte Ausgabe vom '+short(date)+' · <button data-act="refresh">Neu laden</button></p>':''}${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}
       <div class="hint" id="model" role="status">${esc(status)}</div>
       <button id="apply-model" class="chip" data-act="apply-model" hidden>Neue Auswahl anzeigen</button>
-      ${tab==='welt'?world():tab==='radar'?radar():today()}</main>
-      <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
+      ${({welt:world,radar,heute:today,quellen:sources,saved:savedPage})[tab]()}</main>
+      <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',quellen:'Quellen',welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
       <div role="status" id="meldung"></div>`;
+    appearance();
     $('main').scrollTop=reset?0:previous;
     if(notice){toast(notice);notice='';}
   }
@@ -452,11 +572,21 @@
   root.addEventListener('submit',e=>{
     e.preventDefault();
     const f=e.target;
+    if(f.id==='addpaper'){
+      const d=new FormData(f);
+      const label=d.get('label').trim();
+      let url;
+      try{ url=new URL(d.get('url')); }catch{return toast('Bitte gib eine gültige Adresse an.');}
+      if(!label||url.protocol!=='https:'||url.username||url.password||url.search||url.hash)
+        return toast('Bitte nur Name und HTTPS-Adresse ohne Parameter oder Anmeldedaten eingeben.');
+      if(memory.links.some(l=>l.url===url.href))return toast('Schon gespeichert.');
+      memory.links.push({label,url:url.href});
+      save();draw(false);toast('Direktlink gespeichert.');return;
+    }
     if(f.id==='profile'){
       const d=new FormData(f);
       name=d.get('name').trim();
       prefs={text:d.get('text').trim(),exclude:d.get('exclude').trim()};
-      memory.disabled=providers.filter(source=>!d.getAll('feed').includes(source));
       memory.meaning=d.has('meaning');
       put('presse:name',name||null);
       put(profileKey,JSON.stringify(prefs));
@@ -475,6 +605,14 @@
       $('.track').scrollIntoView({block:'nearest'});
     }
   });
+  root.addEventListener('change',e=>{
+    if(e.target.name!=='feed')return;
+    const source=e.target.value;
+    const off=new Set(memory.disabled);
+    if(e.target.checked)off.delete(source);else off.add(source);
+    memory.disabled=[...off];
+    delete memory.batch;save();syncModel();
+  });
   root.addEventListener('click',e=>{
     const button=e.target.closest('[data-act]');
     if(!button)return;
@@ -483,16 +621,45 @@
     const act=button.dataset.act;
     if(q)focusQuestion=q;
     switch(act){
+      case 'appearance': $('dialog').showModal();return;
+      case 'close': $('dialog').close();return;
+      case 'size':
+      case 'tone':
+        memory[act]=button.dataset.item;
+        for(const b of button.parentElement.children)b.setAttribute('aria-pressed',String(b===button));
+        appearance();save();return;
+      case 'pin':{
+        const id=button.closest('[data-story]').dataset.story;
+        if(memory.saved[id])delete memory.saved[id];
+        else if(r)memory.saved[id]={id,title:r.title,link:r.link,date:r.date,source:r.source,premium:r.premium};
+        save();
+        if(tab==='saved')draw(false);else button.setAttribute('aria-pressed',String(!!memory.saved[id]));
+        toast(memory.saved[id]?'In der Leseliste gespeichert.':'Aus der Leseliste entfernt.');return;
+      }
+      case 'unlink':
+        if(!confirm('Diesen Direktlink entfernen?'))return;
+        memory.links.splice(Number(button.dataset.item),1);break;
+      case 'mode':
+        memory.mode=button.dataset.item;
+        delete memory.batch;break;
+      case 'subscribe':{
+        const source=button.dataset.name;
+        const subs=new Set(memory.subscriptions);
+        if(subs.has(source))subs.delete(source);
+        else {subs.add(source);memory.disabled=(memory.disabled||[]).filter(n=>n!==source);}
+        memory.subscriptions=[...subs];
+        delete memory.batch;break;
+      }
       case 'apply-model': draw();return;
       case 'refresh': location.reload(); return;
       case 'audio':
-        if(playing){stop();button.innerHTML=icon('play')+' Briefing anhören';return;}
+        if(playing){stop();button.innerHTML=playLabel();return;}
         speech=new SpeechSynthesisUtterance(listenText());
         speech.lang='de-AT';
         speech.onend=speech.onerror=evt=>{
           if(evt.target!==speech)return;
           if(evt.type==='error')toast('Vorlesen ist auf diesem Gerät nicht verfügbar.');
-          playing=false;button.innerHTML=icon('play')+' Briefing anhören';
+          playing=false;button.innerHTML=playLabel();
         };
         playing=true;
         button.innerHTML=icon('stop')+' Stoppen';
@@ -530,7 +697,7 @@
         break;
       case 'resetvote':delete memory.votes[r.id];delete memory.batch;break;
       case 'clear':
-        if(!confirm('Interessen, Name, Radar, Feedback und Lesestand dieser Ansicht auf diesem Gerät löschen?'))return;
+        if(!confirm('Profil, Radar, Leseliste, Quellen, Direktlinks und Lesestand auf diesem Gerät löschen?'))return;
         prefs={text:'',exclude:''}; name='';memory=empty();editing='';focusQuestion='';draft='';
         put(profileKey,null);put('presse:name',null);notice='Zurückgesetzt.';break;
       default:return;
@@ -548,7 +715,7 @@
   window.addEventListener('pagehide',stop);
   window.addEventListener('pageshow', event=>{
     if(!event.persisted || tab!=='heute')return;
-    memory=read(key,memory);
+    memory={...empty(),...read(key,memory)};
     const fresh=read(profileKey,{text:'',exclude:''});
     if (fresh.text!==prefs.text || fresh.exclude!==prefs.exclude) {
       prefs=fresh; delete memory.batch;

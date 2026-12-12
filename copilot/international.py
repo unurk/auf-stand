@@ -13,6 +13,9 @@ from zoneinfo import ZoneInfo
 import httpx
 
 FEEDS = {
+    "ORF": "https://rss.orf.at/news.xml",
+    "ORF Wien": "https://rss.orf.at/wien.xml",
+    "tagesschau": "https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml",
     "Import AI": "https://importai.substack.com/feed",
     "Interconnects": "https://www.interconnects.ai/feed",
     "One Useful Thing": "https://www.oneusefulthing.org/feed",
@@ -28,7 +31,8 @@ MAX_BYTES = 4_000_000
 def _url(source, value):
     try:
         p = urlsplit(value.strip())
-        if p.scheme != "https" or p.netloc != urlsplit(FEEDS[source]).netloc:
+        host = {"ORF": "orf.at", "ORF Wien": "wien.orf.at"}.get(source, urlsplit(FEEDS[source]).netloc)
+        if p.scheme != "https" or p.netloc != host:
             return ""
         if source == "Reuters":
             if not re.fullmatch(r"/rss/articles/[A-Za-z0-9_-]+", p.path):
@@ -56,21 +60,28 @@ def parse_feed(source, raw, today):
     if len(raw) > MAX_BYTES or b"<!DOCTYPE" in raw.upper():
         raise ValueError("Invalid feed")
     articles = []
-    for item in ElementTree.fromstring(raw).findall("./channel/item")[:100]:
+    root = ElementTree.fromstring(raw)
+    # ORF News uses RSS 1.0 with Dublin Core dates, the other feeds use RSS 2.0.
+    rdf = source == "ORF"
+    prefix = "{http://purl.org/rss/1.0/}" if rdf else ""
+    for item in root.findall(prefix + "item" if rdf else "./channel/item")[:100]:
         if source == "Reuters":
             agency = item.find("source")
             if (agency is None or agency.text != "Reuters" or
                     agency.get("url") not in {"https://www.reuters.com", "https://reuters.com"}):
                 continue
         try:
-            stamp = parsedate_to_datetime(item.findtext("pubDate") or "")
+            if rdf:
+                stamp = datetime.fromisoformat(item.findtext("{http://purl.org/dc/elements/1.1/}date") or "")
+            else:
+                stamp = parsedate_to_datetime(item.findtext("pubDate") or "")
             if stamp.tzinfo is None:
                 continue
             day = stamp.astimezone(ZoneInfo("Europe/Vienna")).date()
         except (ValueError, TypeError, OverflowError):
             continue
-        title = html.unescape(item.findtext("title") or "").removesuffix(" - Reuters")
-        row = _row(source, item.findtext("link") or "", title, day, today)
+        title = html.unescape(item.findtext(prefix + "title") or "").removesuffix(" - Reuters")
+        row = _row(source, item.findtext(prefix + "link") or "", title, day, today)
         if row:
             articles.append(row)
     return articles
@@ -106,7 +117,7 @@ def shortlist(rows, today):
     result = []
     for row in sorted(unique.values(), key=lambda r: r["date"], reverse=True):
         source = row["source"]
-        if counts[source] >= (14 if source == "Reuters" else 5):
+        if counts[source] >= (14 if source in {"Reuters", "ORF", "ORF Wien", "tagesschau"} else 5):
             continue
         counts[source] += 1
         result.append(row)
