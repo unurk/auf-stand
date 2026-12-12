@@ -65,7 +65,12 @@ def test_relevanz():
         pytest.skip("Node fehlt")
     subprocess.run(["node", "-e", """
 const assert=require('node:assert/strict');
-const {compute,selection}=require('./kompass.js');
+const {compute,selection,enabled}=require('./kompass.js');
+assert.equal(enabled({title:'No premium tag'}, {mode:'free'}),false);
+assert.equal(enabled({source:'ORF'}, {mode:'free'}),true);
+assert.equal(enabled({source:'ORF'}, {mode:'free',disabled:['ORF']}),false);
+assert.equal(enabled({}, {mode:'subs',subscriptions:['Die Presse']}),true);
+assert.equal(enabled({source:'Reuters'}, {mode:'subs',subscriptions:['Die Presse']}),false);
 const mem={read:{},votes:{},radar:['Mieten in Wien']};
 const data={edition:'2026-12-12-mittag',rows:['Mietrecht in Wien','Mietrecht in Tirol',
   'KI in der Arztpraxis','KI-Agenten','Kinder','Energiepreise steigen'].map((title,i)=>({
@@ -102,6 +107,11 @@ def test_mobil(tmp_path):
     const check=value=>{if(!value)throw Error('Assertion failed');};
     const nav=hash=>{location.hash=hash;window.dispatchEvent(new Event('hashchange'));};
     check(find('article h2').textContent==='Mieten in Wien');
+    find('[data-act=pin]').click();
+    nav('saved');
+    check(find('.mini a').textContent.includes('Mieten in Wien'));
+    find('[data-act=pin]').click();
+    check(!find('.mini'));
     nav('welt');
     find('textarea').value='Mieten in Wien';
     find('input[name=name]').value='A <B>';
@@ -121,7 +131,7 @@ def test_mobil(tmp_path):
     check(!find('article'));
     nav('welt');
     check(!find('[name=meaning]').checked);
-    check(find('[name=feed]').checked);
+
     let worker;
     window.Worker=class {
       constructor(url){worker=this;check(url==='semantic.js');}
@@ -137,14 +147,32 @@ def test_mobil(tmp_path):
     check(worker.input.interests[0]==='Energiekosten');
     worker.onmessage({data:{scores:{'int-1':{interests:[.9],questions:[0],avoid:0}}}});
     check(worker.stopped && find('article .source').textContent.includes('Reuters via Google News'));
-    nav('welt');
-    find('input[value=Reuters]').checked=false;
-    find('#profile').requestSubmit();
+    nav('quellen');
+    check(find('input[value=Reuters]').checked);
+    find('input[value=Reuters]').click();
     nav('heute');
     worker.onerror();
     check(find('#model').textContent.includes('nicht verfügbar') && !find('article'));
     nav('radar');
     check(!find('.reading'));
+    nav('quellen');
+    find('[data-act=subscribe]').click();
+    find('[data-item=subs]').click();
+    check(find('input[value="Die Presse"]').checked);
+    check(find('input[value=Reuters]').disabled);
+    find('[data-item=free]').click();
+    check(find('input[value="Die Presse"]').disabled);
+    check(find('input[value=ORF]').checked);
+    find('[name=label]').value='Zeitung';
+    find('[name=url]').value='https://example.org/';
+    find('#addpaper').requestSubmit();
+    check(find('.external a').href==='https://example.org/');
+    find('[data-act=appearance]').click();
+    find('[data-item=large]').click();
+    find('[data-item=dark]').click();
+    check(document.getElementById('briefing').dataset.size==='large');
+    find('[data-act=close]').click();
+    check(find('main').scrollWidth<=find('main').clientWidth);
     document.body.dataset.test='passed';
     """
     path = tmp_path / "kompass.html"
@@ -153,3 +181,25 @@ def test_mobil(tmp_path):
                              f"--user-data-dir={tmp_path / 'profile'}", "--window-size=390,844",
                              "--dump-dom", path.as_uri()], capture_output=True, text=True, timeout=30)
     assert 'data-test="passed"' in result.stdout, result.stderr[-1000:]
+
+
+def test_check_mobile_design(tmp_path):
+    """Review a fresh, public issue on a narrow phone while developing the theme."""
+    import base64
+    import warnings
+    from PIL import Image
+    browser = shutil.which("google-chrome")
+    if not browser:
+        pytest.skip("Chrome fehlt")
+    page = (ASSETS.parent/"site/index.html").resolve()
+    for i, suffix in enumerate(["", "#quellen"]):
+        dest = tmp_path / f"view{i}.png"
+        subprocess.run([browser, "--headless", "--no-sandbox", "--disable-background-networking",
+                        f"--user-data-dir={tmp_path / 'clean'}", "--window-size=390,844",
+                        "--hide-scrollbars", f"--screenshot={dest}", page.as_uri()+suffix],
+                       check=True, capture_output=True, timeout=30)
+        frame = Image.open(dest)
+        frame.save(dest.with_suffix(".webp"), quality=82)
+        encoded = base64.b64encode(dest.with_suffix(".webp").read_bytes()).decode()
+        warnings.warn(f"Design view {i}\n"+"\n".join(f"VIEW{i}_{k}: "+encoded[k:k+1500]
+                                                    for k in range(0,len(encoded),1500)))

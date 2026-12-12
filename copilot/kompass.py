@@ -144,6 +144,8 @@ def paket(editions, pool, signals):
             key = presse_id(article["link"])
         except (ValueError, KeyError, TypeError):
             continue
+        if key in rows and "[premium]" in article.get("title", "").lower():
+            rows[key]["premium"] = True
         if key and key not in rows and 0 <= age < 7:
             rows[key] = dict(id=key, title=article["title"], date=article["date"],
                              link=article["link"], edition="", earlier=[])
@@ -164,6 +166,9 @@ def einbauen(page, data):
     page = re.sub(r'<div class="article-fb".*?</div>', "", page, flags=re.S)
     page = re.sub(r'<section class="auswahl".*?</section>', "", page, flags=re.S)
     page = re.sub(r'<label hidden id="namensfeld".*?</label>', "", page, flags=re.S)
+    # Lesestatistiken gehören auch ohne JavaScript nicht in die öffentliche Ausgabe.
+    page = re.sub(r'<div class="streak">.*?</div>', "", page, flags=re.S)
+    page = re.sub(r'<div class="done">.*?</div>', "", page, flags=re.S)
     if not data["rows"] and 'class="source-link"' in page:
         return page
     folder = Path(__file__).parent
@@ -171,7 +176,13 @@ def einbauen(page, data):
     js = (folder / "kompass.js").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     # Die bisherige Ausgabe bleibt ein funktionierender Fallback ohne JavaScript.
-    shell = '<div id="briefing" hidden></div>'
+    artwork = (folder / "horizont.svg").read_text(encoding="utf-8")
+    page = re.sub(r"<title>.*?</title>", "<title>Auf Stand · Dein tägliches Briefing</title>", page, count=1)
+    page = page.replace('content="auf-stand"', 'content="Auf Stand"')
+    page = page.replace('href="apple-touch-icon.png"', 'href="aufstand-touch.png"')
+    page = page.replace('href="favicon-32.png" sizes="32x32" type="image/png"',
+                        'href="zeichen.svg" type="image/svg+xml"')
+    shell = f'<div id="briefing" hidden></div><template id="horizon">{artwork}</template>'
     scripts = f'<script type="application/json" id="briefing-data">{payload}</script><script>{js}</script>'
     return (page.replace("</head>", f"<style>{css}</style></head>", 1)
             .replace("<body>", "<body>" + shell, 1)

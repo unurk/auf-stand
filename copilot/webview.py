@@ -1861,22 +1861,21 @@ def build_archiv_index(editions: list, lang: str = "de", site_dir: Path | None =
 
 
 _MANIFEST = {
-    "name": "auf-stand · Die Presse",
-    "short_name": "auf-stand",
-    "description": "Dein tägliches Lagebild der Presse — in rund 90 Sekunden informiert.",
+    "name": "Auf Stand · Dein Briefing",
+    "short_name": "Auf Stand",
+    "description": "Dein tägliches Briefing aus deinen Nachrichtenquellen.",
     "lang": "de-AT",
     "dir": "ltr",
     "start_url": "./index.html",
     "scope": "./",
     "display": "standalone",
     "orientation": "portrait",
-    "background_color": "#ffffff",
-    "theme_color": "#ffffff",
+    "background_color": "#faf9f6",
+    "theme_color": "#faf9f6",
     "categories": ["news"],
     "icons": [
-        {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        {"src": "aufstand-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "aufstand-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
     ],
 }
 

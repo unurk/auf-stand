@@ -87,3 +87,17 @@ const mock=async texts=>({tolist:()=>texts.map(vector)});
   assert.equal(result[0].semantic,'Photovoltaik');
 })().catch(err=>{console.error(err);process.exit(1)});
 """], cwd=Path(__file__).resolve().parents[1], check=True)
+
+
+def test_news_rdf_and_public_broadcasters():
+    raw = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns="http://purl.org/rss/1.0/">
+        <item><title>Eine Nachricht</title><link>https://orf.at/stories/123/</link>
+        <dc:date>2026-12-12T10:00:00+01:00</dc:date></item>
+        </rdf:RDF>"""
+    today = date(2026, 12, 12)
+    assert news.parse_feed("ORF", raw, today)[0]["title"] == "Eine Nachricht"
+    assert not news.parse_feed("ORF", raw.replace(b"orf.at", b"unrelated.org"), today)
+    assert news._url("ORF Wien", "https://wien.orf.at/stories/123/")
+    assert not news._url("ORF Wien", "https://orf.at/stories/123/")
+    assert not news._url("tagesschau", "https://example.org/artikel")
