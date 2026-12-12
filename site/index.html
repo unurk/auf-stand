@@ -535,7 +535,7 @@
     --accent:#68b1ff;--warm:#173456;--shadow:0 2px 8px #0004;--bar:#232326f5;color-scheme:dark;
   }
 }
-#briefing:is([data-tab=quellen],[data-tab=welt]){background:var(--tint)}
+#briefing:is([data-tab=quellen],[data-tab=welt]){--back:var(--tint);background:var(--back)}
 #briefing:is([data-tab=quellen],[data-tab=welt]) :is(.round,.matching){background:var(--surface)}
 body:has(#briefing:not([hidden])){background:#e8e8ed}
 body:has(#briefing[data-tone=dark]){background:#101012}
@@ -566,7 +566,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 #briefing .cover{position:relative;isolation:isolate;border-radius:26px;overflow:hidden;background:#212a8b;color:white;container-type:inline-size}
 #briefing .panorama,#briefing .cover:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 #briefing .cover:is([data-slot=morgen],[data-slot=mittag]) .panorama{filter:hue-rotate(-23deg)}
-#briefing .cover:after{content:"";background:linear-gradient(90deg,#0d155fc9,transparent 77%),linear-gradient(0deg,#10105796,transparent 39%)}
+#briefing .cover:after{content:"";background:linear-gradient(90deg,#0d155fc9,#14156066 46%,transparent 73%),linear-gradient(0deg,#101057b0,transparent 39%)}
 #briefing .coverText{padding:clamp(18px,5.7cqw,30px) 6% 0}
 #briefing .coverText:last-child{padding-bottom:22px}
 #briefing .cover h1{font-size:clamp(25px,8.2cqw,43px);margin:7px 0 19px;max-width:76%;letter-spacing:-.04em;text-wrap:balance}
@@ -576,7 +576,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 #briefing .listen{background:white;color:#101124;border-radius:99px;box-shadow:var(--shadow);display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 16px;font:650 15px/1 var(--sans)}
 #briefing .listen svg{fill:currentColor;width:16px;height:16px}
 #briefing .listen span{padding-left:9px;border-left:1px solid #13143626;font-size:13px;font-variant-numeric:tabular-nums;color:#545468}
-#briefing .sectionHead{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:19px 0 0}
+#briefing .sectionHead{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:15px 0 0}
 #briefing .sectionHead>b{font:750 24px/1.2 var(--sans);letter-spacing:-.85px}
 #briefing .sectionHead>b span{font:600 13px/1 var(--sans);letter-spacing:0;background:var(--tint);display:inline-grid;place-items:center;min-width:23px;height:23px;border-radius:50%;vertical-align:3px;color:var(--quiet)}
 #briefing .sectionHead>a{font:600 13px/1.2 var(--sans);display:flex;gap:6px;align-items:center;color:var(--accent);min-height:44px}
@@ -603,7 +603,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 #briefing .storybar{position:relative;margin-top:3px}
 #briefing .storybar summary{justify-content:flex-start;gap:4px;width:fit-content;color:var(--accent);font-size:14px}
 #briefing .storybar summary svg{width:16px}
-#briefing .quick{display:flex;align-items:center;gap:9px;position:absolute;right:0;top:2px;color:var(--quiet)}
+#briefing .quick{display:flex;align-items:center;gap:4px;position:absolute;right:0;top:2px;color:var(--quiet)}
 #briefing .quick button{font-size:13px}
 #briefing .insight,#briefing .matching,#briefing .invite,#briefing .empty{background:var(--tint);border-radius:18px;padding:16px}
 #briefing .insight h3:first-child{margin-top:0}
@@ -621,7 +621,9 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 #briefing .foot,#briefing .hint,#briefing .alert,#briefing article .hint{font:400 13px/1.5 var(--sans);color:var(--quiet);margin:12px 0}
 #briefing .alert{color:var(--accent);font-weight:600}
 /* The tab bar floats within the app, clear of the home indicator. */
-#briefing nav{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94%,460px);display:flex;gap:2px;padding:5px;border:1px solid #9994a433;background:var(--bar);border-radius:38px;box-shadow:0 4px 24px #12152a20,inset 0 1px 1px #ffffff38}
+#briefing:after{content:"";position:absolute;inset:auto 0 0;height:calc(94px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--back,var(--paper)) 86%);pointer-events:none}
+#briefing #meldung{z-index:2}
+#briefing nav{position:absolute;z-index:1;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94%,460px);display:flex;gap:2px;padding:5px;border:1px solid #9994a433;background:var(--bar);border-radius:38px;box-shadow:0 4px 24px #12152a20,inset 0 1px 1px #ffffff38}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   #briefing nav{background:color-mix(in srgb,var(--bar) 87%,transparent);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%)}
 }
@@ -704,9 +706,11 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 #briefing #device-audio{text-decoration:underline;text-underline-offset:3px}
 #briefing .cover:has(.expanded):after{background:linear-gradient(90deg,#0d155fc9,transparent 83%),linear-gradient(0deg,#101057bb,transparent 70%)}
 #briefing .bylineNew .source{min-width:0}
-#briefing .quick{gap:4px}
 @media(max-width:350px){
   #briefing .bylineNew{flex-wrap:wrap}
+  #briefing .storybar summary{font-size:13px}
+  #briefing .quick{gap:0}
+  #briefing .quick button{font-size:12px}
   #briefing .sectionHead{flex-wrap:wrap;gap:0}
   #briefing .voice-line{font-size:12px}
   #briefing .logo span{font-size:13px}
@@ -716,6 +720,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
   #briefing[data-tab] .logo{font-size:20px}
   #briefing .logo span{display:none}
   #briefing nav a{display:flex;justify-content:center;min-height:44px}
+  #briefing nav svg{width:18px!important;height:18px!important}
 }
 </style></head>
 <body><div id="briefing" hidden></div><template id="horizon"><svg xmlns="http://www.w3.org/2000/svg" class="panorama" aria-hidden="true" viewBox="0 0 720 352" preserveAspectRatio="xMaxYMid slice">
@@ -1077,7 +1082,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
         objectUrl&&!player.ended?icon('play')+' Weiter':playLabel();
     $('.voice-box').classList.toggle('expanded',!!objectUrl);
     msg.textContent=speech?'Gerätestimme':busy?'Audio wird geladen …':
-      voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Aufnahme ausständig';
+      voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Noch keine Aufnahme';
     $('#audio-tools').hidden=!objectUrl;
     $('#device-audio').hidden=!!(busy||objectUrl||speech||voices||loading||!window.speechSynthesis);
     $('#speed').textContent=String(speed).replace('.',',')+'×';

@@ -280,7 +280,7 @@
         objectUrl&&!player.ended?icon('play')+' Weiter':playLabel();
     $('.voice-box').classList.toggle('expanded',!!objectUrl);
     msg.textContent=speech?'Gerätestimme':busy?'Audio wird geladen …':
-      voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Aufnahme ausständig';
+      voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Noch keine Aufnahme';
     $('#audio-tools').hidden=!objectUrl;
     $('#device-audio').hidden=!!(busy||objectUrl||speech||voices||loading||!window.speechSynthesis);
     $('#speed').textContent=String(speed).replace('.',',')+'×';
