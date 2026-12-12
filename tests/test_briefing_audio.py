@@ -55,15 +55,17 @@ def test_mobile_playlist(tmp_path):
     page = kompass.einbauen('<!doctype html><html><head><meta charset="utf-8"></head>'
                             '<body><div class="app"></div></body></html>', data)
     mock = """
+    window.onerror=(message,source,line)=>document.body.dataset.error=message+' '+line;
+    window.onunhandledrejection=e=>document.body.dataset.error=e.reason.message;
     const stories=JSON.parse(document.getElementById('briefing-data').textContent);
     let paths=[],joined;
     window.fetch=async path=>{
       paths.push(path);
-      if(path.endsWith('.json'))return new Response(JSON.stringify({
+      if(path.endsWith('.json'))return {ok:true,json:async()=>({
         edition:stories.edition,clips:stories.rows.map((r,i)=>({...r,
           lang:'de',fact:'',file:String(i).repeat(64)+'.mp3',seconds:1
-        }))}));
-      return new Response(new Uint8Array(8000).fill(255));
+        }))})};
+      return {ok:true,arrayBuffer:async()=>new Uint8Array(8000).fill(255).buffer};
     };
     Object.defineProperty(HTMLMediaElement.prototype,'src',{set(s){this._src=s;},get(){return this._src;}});
     URL.createObjectURL=blob=>{joined=blob;return 'blob:test'};
@@ -74,13 +76,15 @@ def test_mobile_playlist(tmp_path):
     (async()=>{
       const find=s=>document.querySelector('#briefing '+s);
       const button=find('[data-act=audio]');
-      button.click();
+      document.body.dataset.result='start';button.click();
       await new Promise(resolve=>setTimeout(resolve,80));
       const player=find('#recording');
+      document.body.dataset.result=[joined?.size,player.hidden,button.textContent,paths.length,find('#voice-state').textContent].join(' ');
       if(!joined||joined.size!==16000||player.hidden||!button.textContent.includes('Pause'))return;
       if(paths.length!==3||!paths[1].includes('0'.repeat(64))||!paths[2].includes('1'.repeat(64)))return;
       find('[data-act=speed]').click();
-      if(player.playbackRate!==1.15)return;
+      document.body.dataset.result='speed '+player.playbackRate;
+      if(Math.abs(player.playbackRate-1.15)>.001)return;
       find('[data-act=close-audio]').click();
       if(player.hidden)document.body.dataset.result='ready';
     })();
