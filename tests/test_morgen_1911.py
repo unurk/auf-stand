@@ -179,10 +179,40 @@ def test_dossier_behaelt_entfernte_zeilen():
 def test_kopfzeile_und_app_name_sind_auf_stand():
     """Im Browser-Titel, den PWA-Metas und der Kopfzeile steht „auf-stand", nicht mehr „Copilot"."""
     t = webview._PAGE_TEMPLATE
-    assert '<div class="wordmark-text">Die Presse</div>' in t
-    assert '<div class="copilot-pill">auf-stand</div>' in t
+    assert '<div class="wordmark-text">auf-stand</div>' in t
+    assert "E-Paper" not in t and "diepresse.com/epaper" not in t
     assert '<meta name="apple-mobile-web-app-title" content="auf-stand">' in t
     assert '<meta name="application-name" content="auf-stand">' in t
-    assert "<title>__TITLE__ · Die Presse · auf-stand</title>" in t
+    assert "<title>__TITLE__ · auf-stand</title>" in t
     for marker in ('content="Copilot"', "· Copilot</title>", ">Copilot</div>"):
         assert marker not in t
+
+
+def test_quellen_bei_versand_und_im_archiv():
+    from copilot import epaper, render
+    for host, medium in (("www.diepresse.com", "der Presse"), ("orf.at", "ORF"),
+                         ("wien.orf.at", "ORF Wien"), ("www.tagesschau.de", "tagesschau")):
+        url = f"https://{host}/artikel"
+        raw = f"[→ Artikel]({url})"
+        label = f"Weiterlesen bei {medium}"
+        assert render.mit_quellen(raw) == f"[{label}]({url})"
+        for text in (raw, render.mit_quellen(raw)):
+            page = webview._enhance_content(render._markdown_to_html(text))
+            assert f'class="source-link" href="{url}">{label} →' in page
+    assert "Presse" not in render.weiterlesen("https://example.org/diepresse.com")
+    assert not epaper.epaper_section("https://example.org")
+    english = webview._render_nyt_page("Test", "", "archiv")
+    assert "Today's Paper" in english and "<span>auf-stand</span>" in english
+
+
+def test_archiv_umstellung_erhaelt_quelllink():
+    from copilot.prepare_archive import neutral
+    link = '<a class="source-link" href="https://www.diepresse.com/1">Weiterlesen bei der Presse →</a>'
+    old = ('<div class="wordmark-text">Die Presse</div>\n'
+           '  <a href="https://www.diepresse.com/epaper" class="tab">E-Paper</a>\n' + link)
+    result = neutral(old)
+    assert result == '<div class="wordmark-text">auf-stand</div>\n' + link
+    assert neutral(result) == result
+    legacy = '<p>📰 <strong>Die Presse — E-Paper</strong> · <a href="https://digital.diepresse.com">Lesen</a>'
+    assert neutral(legacy + '</div>') == '</div>'
+    assert 'E-Paper' not in webview._enhance_content(legacy)

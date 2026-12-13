@@ -1,15 +1,9 @@
-"""Stellt den Link zur E-Paper-Ausgabe bereit.
-
-Die direkte Ausgaben-URL (mit Issue-ID) ist auth-gated und ohne Login nicht
-zuverlässig zu ermitteln. Wir verlinken daher die offizielle E-Paper-Seite —
-Die Presse leitet eingeloggte Abonnent:innen selbst zur aktuellen Ausgabe.
-Über config.yaml (`epaper_url`) überschreibbar.
-"""
+"""Verweis auf Today's Paper für die separate NYT-Ausgabe."""
 from __future__ import annotations
 
 from . import i18n
 
-_DEFAULT_URL = "https://www.diepresse.com/epaper"
+_DEFAULT_URL = "https://www.nytimes.com/section/todayspaper"
 
 
 def get_epaper_url(config: dict | None = None) -> str:
@@ -20,6 +14,8 @@ def get_epaper_url(config: dict | None = None) -> str:
 
 def epaper_section(url: str, lang: str = "de") -> str:
     """Gibt den Markdown-Block für den E-Paper-Link zurück."""
+    if lang != "en":
+        return ""
     label = i18n.t(lang, "epaper_label")
     link_text = i18n.t(lang, "epaper_link_text")
     return f"\n---\n\n📰 **{label}** · [{link_text}]({url})"

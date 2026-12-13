@@ -1,12 +1,6 @@
 """Teilbare Punkt-Karte: der wichtigste Punkt einer Ausgabe als Bild.
 
-Weiterleiten ist heute Copy-Paste. Eine Bild-Karte macht daraus etwas, das in
-einen Familien- oder Team-Chat wandert — und sie verlängert keine Session,
-sondern exportiert sie. Für die „Presse" ist das der einzige organische
-Verbreitungsweg, den ein Hintergrund-Dienst überhaupt haben kann.
-
-Rendert bewusst mit demselben matplotlib-Ansatz wie die Wochen-Quittung
-(keine neue Abhängigkeit) und in derselben Presse-Optik.
+Die Karte verwendet dieselben Farben wie die Wochen-Quittung.
 """
 from __future__ import annotations
 

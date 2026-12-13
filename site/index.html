@@ -11,12 +11,12 @@
   <link rel="apple-touch-icon" href="aufstand-touch.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Auf Stand">
-  <meta name="application-name" content="Auf Stand">
+  <meta name="apple-mobile-web-app-title" content="auf-stand">
+  <meta name="application-name" content="auf-stand">
   
   
   
-  <title>Auf Stand · Dein tägliches Briefing</title>
+  <title>auf-stand · Dein tägliches Briefing</title>
   <style>
     /* Copilot · Die Presse — Richtung C „Briefing-Timeline" (Light, Presse-Stil)
        Schriften: Newsreader (editoriale Serif für Schlagzeilen), Archivo (UI + Text).
@@ -735,14 +735,13 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 <div class="app">
 <div class="topbar">
   <div class="brandrow">
-    <div class="wordmark-text">Die Presse</div>
-    <div class="copilot-pill">auf-stand</div>
+    <div class="wordmark-text">auf-stand</div>
   </div>
   <div class="progress-track"><div class="progress-bar" id="__pb"></div></div>
 </div>
 <div class="scroll-area" id="__sa">
 <div class="wrap">
-<header class="lagebild-header" data-ausgabe="2026-12-13-abend"><p class="kicker">Sonntag, 13. Dezember · Abend-Ausgabe</p><h1 id="begrussung">Dein Überblick</h1><p class="byline">2 Meldungen · ca. 90 Sekunden Lesezeit</p><div id="lesestand"></div><details class="ausgabe-info"><summary>Ausgabe &amp; Begrüßung</summary><p>KI-generierte Zusammenfassung auf Basis von „Die Presse“.</p>
+<header class="lagebild-header" data-ausgabe="2026-12-13-abend"><p class="kicker">Sonntag, 13. Dezember · Abend-Ausgabe</p><h1 id="begrussung">Dein Überblick</h1><p class="byline">2 Meldungen · ca. 90 Sekunden Lesezeit</p><div id="lesestand"></div><details class="ausgabe-info"><summary>Ausgabe &amp; Begrüßung</summary><p>KI-Zusammenfassung aus öffentlichen Kurztexten. Die Quellen stehen bei den Meldungen.</p>
 
 <div class="timeline"><div class="tl-label">Kuratiert um</div><div class="tl-track"><span class="tl-fill" style="width:100%"></span><span class="tl-node done">06</span><span class="tl-node done">11</span><span class="tl-node done">16</span><span class="tl-node now">20</span></div><p class="tl-caption">Nächste Aktualisierung: <b>morgen 06:00 Uhr</b></p></div>
 </details></header>
@@ -771,7 +770,6 @@ body:has(#briefing[data-tone=dark]){background:#101012}
   <a href="index.html" class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span>Lagebild</span></a>
   <a href="dossier.html" class="tab "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Themen</span></a>
   <a href="archiv/index.html" class="tab "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 3 8l9 4 9-4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 16l9 4 9-4"/></svg><span>Archiv</span></a>
-  <a href="https://www.diepresse.com/epaper" class="tab" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h12v14H6a2 2 0 0 1-2-2V5z"/><path d="M16 8h4v9a2 2 0 0 1-2 2"/><path d="M7 8h6M7 11h6M7 14h4"/></svg><span>E-Paper</span></a>
   <a href="nyt/" class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3c-2 3-2 15 0 18"/><path d="M12 3c2 3 2 15 0 18"/></svg><span>NYT</span></a>
 </nav>
 </div>
@@ -857,7 +855,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
   const german=['Die Presse','ORF','ORF Wien','tagesschau'];
   const modes={all:'Alle Quellen',free:'Ohne Abo',subs:'Meine Abos'};
   const brands={
-    'Die Presse':['P','#173455'],ORF:['O','#c02c37'],'ORF Wien':['W','#a02d46'],tagesschau:['t','#1369ad'],
+    ORF:['O','#c02c37'],'ORF Wien':['W','#a02d46'],tagesschau:['t','#1369ad'],
     Reuters:['R','#c4571c'],'Import AI':['I','#583c87'],Interconnects:['i','#24675e'],
     'One Useful Thing':['1','#a45a2a'],OpenAI:['O','#193936'],'Google DeepMind':['D','#305fa4'],'Google Research':['G','#276bbe']
   };
@@ -1229,7 +1227,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
           ${r.why?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
           ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
           ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
-          <a class="simple" href="${esc(r.link)}" ${linkAttrs}>Zum Original ${icon('arrow')}</a>
+          <a class="simple" href="${esc(r.link)}" ${linkAttrs}>Weiterlesen bei ${esc(origin(r)==='Die Presse'?'der Presse':publisher(r))} ${icon('arrow')}</a>
           <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
           <button data-act="down">Artikel ausblenden</button>
           ${suggest(r)?'<button data-act="less">Seltener · '+esc(suggest(r))+'</button>':''}<button data-act="share">Teilen</button></div>
@@ -1288,7 +1286,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
     ${panel.length?'<details><summary>Der Tag im Rückblick '+icon('more')+'</summary>'+panel.map(r=>mini(r)).join('')+'</details>':''}
     ${missed?'<p class="hint">'+missed+' durch deine Filter ausgeblendet.</p>':''}
     ${read.length?'<details><summary>Schon gelesen ('+read.length+') '+icon('more')+'</summary>'+read.map(r=>mini(r,true)).join('')+'</details>':''}
-    ${enabled({},memory)?'<a class="simple" href="archiv/'+data.edition+'.html">Die Presse · Ausgabe '+edition+' '+icon('arrow')+'</a>':''}
+    ${enabled({},memory)?'<a class="simple" href="archiv/'+data.edition+'.html">Zum Archiv · '+edition+' '+icon('arrow')+'</a>':''}
     <p class="foot">Kurztexte aus den Feeds oder mit KI erstellt · Originale öffnen beim Anbieter</p>`;
   }
   function mini(r,undo=false) {
@@ -1389,7 +1387,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
         `<button data-act="${key}" data-item="${value}" aria-pressed="${(memory[key]||defaultKey)===value}">${label}</button>`).join('');
     }
     return `<div class="masthead">
-      <a href="#heute" class="logo">Auf Stand${tab==='heute'?'<span>'+esc(stamp)+'</span>':''}</a>
+      <a href="#heute" class="logo">auf-stand${tab==='heute'?'<span>'+esc(stamp)+'</span>':''}</a>
       <button data-act="appearance" class="round type" aria-label="Darstellung" aria-haspopup="dialog">Aa</button>
       <a href="${tab==='saved'?'#heute':'#saved'}" class="round library" aria-label="${tab==='saved'?'Schließen':'Leseliste'}">${icon(tab==='saved'?'close':'saved')}</a>
     </div>
@@ -1405,7 +1403,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
     const votes=Object.entries(memory.votes);
     const ideas=unique(votes.filter(([,v])=>v.up).flatMap(([,v])=>v.keys)).filter(t=>!match(t,lex(prefs.text))).slice(0,4);
     return `<div class="eyebrow">Persönliches Profil</div><h1>Meine Welt</h1>
-      <p class="sub">Was sollte Auf Stand wissen, um die richtigen Nachrichten für dich zu finden?</p>
+      <p class="sub">Was sollte auf-stand wissen, um die richtigen Nachrichten für dich zu finden?</p>
       <form id="profile" autocomplete="off">
       <label>Deine Interessen<textarea name="text" rows="5" maxlength="600" spellcheck="false" placeholder="Ich wohne in Wien zur Miete und verfolge, wie sich KI auf den Strombedarf auswirkt.">${esc(fields.text)}</textarea></label>
       <label>Themen ausblenden<input name="exclude" maxlength="200" value="${esc(fields.exclude)}" placeholder="z. B. Fußball, Promis"></label>
@@ -1427,7 +1425,6 @@ body:has(#briefing[data-tone=dark]){background:#101012}
       <a class="simple" href="#quellen">Quellen und Abos ${icon('next')}</a>
       <a class="simple" href="dossier.html">Themen, Profil, Podcast &amp; Push ${icon('arrow')}</a>
       <a class="simple" href="archiv/index.html">Alle Ausgaben ${icon('arrow')}</a>
-      <a class="simple" href="https://www.diepresse.com/epaper">E-Paper ${icon('arrow')}</a>
       <a class="simple" href="nyt/">NYT Briefing ${icon('arrow')}</a>`;
   }
   let scores={}, active='', worker, deadline, status='', pendingScores=null;

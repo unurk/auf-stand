@@ -42,7 +42,7 @@ def einstieg(content: str) -> str:
         r'<p class="byline">.*?</p>',
         f'<p class="byline">{meta}</p><div id="lesestand"></div>'
         '<details class="ausgabe-info"><summary>Ausgabe &amp; Begrüßung</summary>'
-        '<p>KI-generierte Zusammenfassung auf Basis von „Die Presse“.</p>'
+        '<p>KI-Zusammenfassung aus öffentlichen Kurztexten. Die Quellen stehen bei den Meldungen.</p>'
         '<label hidden id="namensfeld">Vorname auf diesem Gerät '
         '<input maxlength="32" autocomplete="off" placeholder="Optional"></label>',
         content, count=1, flags=re.S,

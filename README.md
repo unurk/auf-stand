@@ -1,11 +1,13 @@
-# Copilot — MVP
+# auf-stand
 
-Prototyp für das Konzept „Die Presse als Hintergrund-Dienst": **4× täglich**
-(06:00 · 11:00 · 16:00 · 20:00, der Presse-Kuratierungstakt) ein **Lagebild**
-(3–5 materielle Entwicklungen je nach Nachrichtenlage, rund 90 Sekunden Lesezeit)
-statt eines Artikel-Feeds. Zustellung per Telegram (mit 👍/👎-Feedback und
-Audio-Version), E-Mail und als PWA mit Web-Push; dazu Themen-Dossiers und eine
-Wochen-Quittung. Hintergrund siehe `CLAUDE.md` und das Konzeptpapier.
+[Die aktuelle Ausgabe lesen oder anhören](https://unurk.github.io/auf-stand/)
+
+Was hat sich heute geändert und warum zählt das? auf-stand fasst öffentliche
+Nachrichten in rund 90 Sekunden zusammen. Die Ausgaben erscheinen um 06, 11,
+16 und 20 Uhr Wiener Zeit. Der Einstieg funktioniert ohne Konto und Telegram.
+Bei jeder Meldung steht die Quelle. Für Originalartikel kann ein Abo nötig sein.
+
+[Ziel und Arbeitsweise](AGENTS.md) · [Betrieb](UEBERGABE.md)
 
 ## Setup (einmalig, ~5 Minuten)
 
@@ -29,7 +31,7 @@ python -m copilot.main morgen --dry-run
 python -m copilot.main morgen
 # -> out/JJJJ-MM-TT-morgen.md und .html (im Browser öffnen)
 
-# 17-Uhr-Update (zeigt nur, was seit der Morgen-Ausgabe neu ist):
+# 20-Uhr-Update (zeigt nur, was seit der Morgen-Ausgabe neu ist):
 python -m copilot.main abend
 
 # Nach Urlaub/Pause:
@@ -57,12 +59,11 @@ Zum A/B-Testen kann in `config.yaml` `provider: glm` gesetzt werden — dann lä
 die Synthese über GLM via OpenRouter (OpenAI-kompatibel, braucht `ZAI_API_KEY`
 in `.env` bzw. als GitHub-Secret).
 
-## Volltexte nutzen (Premium-Abo)
+## Quellen
 
-RSS liefert nur Teaser. Für tiefere Synthese: Volltexte als .txt/.md in
-`manual_input/` ablegen (erste Zeile = Titel) — sie haben bei der Synthese Vorrang.
-Für den echten Pilot: offiziellen Content-Feed über die Presse-IT anfragen,
-kein Login-Scraping bauen.
+Nur öffentliche RSS-Teaser nutzen, Paywalls respektieren. Die Presse liefert
+derzeit die Grundlage der deutschen Synthese. Die Startseite ergänzt Meldungen
+unter anderem von ORF und tagesschau. Weitere Quellen siehe `copilot/international.py`.
 
 ## Telegram-Rückkanal
 
@@ -132,7 +133,7 @@ kommt — ohne neues Secret, ohne kostenpflichtigen Dienst:
 
 Dieselbe Pipeline kann ein **englisches Briefing aus öffentlichen New-York-Times-
 RSS-Feeds** erzeugen (im Stil von „Today's Paper"). Alles läuft über eine zweite
-Config — das deutsche Presse-Produkt bleibt unberührt:
+Config — das deutsche Lagebild bleibt unberührt:
 
 ```bash
 # Feeds prüfen:
@@ -145,9 +146,9 @@ python -m copilot.main morgen --config config.nyt.yaml
 
 Die NYT-Config wählt Sprache und Prompt (`language: en`, `prompt_file: lagebild.en.md`),
 führt einen **eigenen State** (`state_file: data/state.nyt.json`, getrennt von der
-Presse-Ausgabe) und verlinkt am Ende „Today's Paper". Quelle sind ausschließlich die
+deutschen Ausgabe) und verlinkt am Ende „Today's Paper". Quelle sind ausschließlich die
 öffentlichen RSS-Feeds (Headlines + Teaser) — **kein** Login-Scraping hinter der Paywall
-(siehe `CLAUDE.md`). Volltexte bei Bedarf wie gehabt über `manual_input/`.
+(siehe `CLAUDE.md`).
 
 ## Zuverlässiges Timing (cron-job.org → GitHub Actions)
 
@@ -179,7 +180,7 @@ Workflow bleiben als Best-Effort-Fallback erhalten.
 
 ```
 0 6  * * * cd /pfad/zu/auf-stand && .venv/bin/python -m copilot.main morgen
-0 17 * * * cd /pfad/zu/auf-stand && .venv/bin/python -m copilot.main abend
+0 20 * * * cd /pfad/zu/auf-stand && .venv/bin/python -m copilot.main abend
 ```
 
 E-Mail-Versand: SMTP-Daten in `.env`, Empfänger in `config.yaml` unter `recipients`.

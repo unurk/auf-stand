@@ -1,4 +1,4 @@
-# Auf Stand · Nachrichten in rund 90 Sekunden
+# auf-stand · Nachrichten in rund 90 Sekunden
 
 > [AGENTS.md](AGENTS.md) ist die verbindliche Quelle für Ziel, täglichen
 > Ablauf, Qualitäts-Issues und Merge-Regeln. Codex verantwortet Stabilität
@@ -6,13 +6,10 @@
 
 ## Was dieses Projekt ist
 
-Auf Stand soll auch für weitere Menschen zum regelmäßigen Begleiter werden.
-Die Nutzerin bekommt **4× täglich** ein **Lagebild** — eine redaktionelle Synthese von 3–5
-Entwicklungen je nach Nachrichtenlage (an ruhigen Tagen weniger), die sich materiell
-geändert haben. Die vier Ausgaben sind an den **Presse-Kuratierungstakt** (Rebrush 2026)
-angedockt: **06:00 · 11:00 · 16:00 · 20:00 Uhr**. Lesezeit rund 90 Sekunden (an dichten
-Tagen etwas mehr), am Ende das Signal „Du bist informiert ✓". Vorbild ist die Produktlogik
-von WHOOP: arbeitet im Hintergrund, verdichtet, meldet sich nur zu relevanten Momenten.
+auf-stand verdichtet öffentliche Nachrichten für Österreich. Vier Ausgaben
+um **06, 11, 16 und 20 Uhr** zeigen in höchstens 90 Sekunden, was sich
+geändert hat und warum es zählt. Die Presse ist eine Quelle neben anderen.
+Jede Meldung nennt das Medium und verlinkt den Originalbeitrag.
 
 Wichtigste Produktregel: **Wir optimieren auf Time-to-Informed (kurz!), nicht auf
 Time-on-Site.** Jedes Feature, das Scrollen, Stöbern oder längere Sessions fördert,
@@ -38,14 +35,14 @@ copilot/
   telegram.py    Telegram-Versand (MarkdownV2, Feedback-Buttons, Audio, Alerts)
   tts.py         Audio-Version des Lagebilds (OpenAI TTS, best-effort)
   webpush.py     Web-Push an PWA-Abonnenten (VAPID)
-  webview.py     Statische PWA (site/): Lagebild, Dossier, Archiv — Presse + NYT
+  webview.py     Statische PWA (site/): Lagebild, Dossier, Archiv — auf-stand + NYT
   rueckkanal.py  Telegram-Rückkanal: Fragen, /themen, /thema-neu, /push, Feedback-Taps
   quittung.py    Wochen-Quittung als Bild-Karte (Samstag)
-  epaper.py      E-Paper-Verweis am Ende jeder Ausgabe
+  epaper.py      Verweis auf Today’s Paper nur für die englische Ausgabe
   engagement.py  Wöchentliche Messung: Öffnungen je Ausgabe (Web-Zähler + Telegram-Taps),
                  Feedback-Rate → berichte/engagement.md
   vorausschau.py Termin-Vorausschau in der Morgen-Ausgabe
-  i18n.py        Deutsche/englische Textbausteine (Presse- vs. NYT-Edition)
+  i18n.py        Deutsche/englische Textbausteine (deutsch und NYT)
   slot.py        Welche Ausgabe ein geplanter Lauf ist: aus dem Cron-Slot, nie aus der Uhrzeit;
                  > 3 h verspätet → übersprungen
   pages.py       Pages-Deploy-Entscheidung: deploy.json (Tree-Hash von site/) live ↔ HEAD →
@@ -58,7 +55,6 @@ copilot/
   main.py        CLI: morgen|mittag|nachmittag|abend|catchup|feeds|woche|rueckkanal|site|karte|engagement [--dry-run]
 prompts/
   lagebild.md    Der redaktionelle Kern-Prompt (das Herz des Produkts; .en.md für NYT)
-manual_input/    Hier können Volltexte (Premium) als .txt/.md abgelegt werden
 config.yaml      Feeds, Themen-Tracker, Empfänger, Provider/Modell (config.nyt.yaml: NYT)
 data/state.json  Laufzeit-Zustand (gesehene Artikel; state.nyt.json für die NYT-Edition)
 out/             Erzeugte Lagebilder (md + html + mp3)
@@ -108,15 +104,6 @@ Dazugekommen (Konsumenten-Ausbau):
 - **Ruhe-Ausgabe**, **Podcast-Feed** (`podcast.py`), **Teilen-Karte** (`karte.py`),
   **Wochen-Quiz**
 
-Als Nächstes sinnvoll:
-
-1. Prompt-Qualität weiter iterieren (Feedback-Daten aus data/state.json nutzen)
-2. E-Mail-Versand an kleine Testgruppe (Concierge-MVP, siehe Konzeptpapier)
-3. Offiziellen Content-Feed/API über die Presse-IT anfragen (Volltexte statt Teaser)
-4. webview.py entflechten (2000+ Zeilen: Templates auslagern, Presse/NYT trennen)
-5. Mehrbenutzer-Fähigkeit: State ist einbenutzerlich (ein Profil, ein Lese-Stand) —
-   vor der Testgruppe (Punkt 2) muss er pro Empfänger:in getrennt werden
-
 ## Was bewusst NICHT gebaut wird
 
 - Kein Artikel-Feed, keine Endlos-Liste, kein „Mehr laden"
@@ -124,9 +111,8 @@ Als Nächstes sinnvoll:
   sind explizit gewählte Themen. Erlaubt ist nur explizites Feedback („Relevant"/
   „Weniger", 👍/👎) → `leserprofil.py`; Top-Nachrichten fallen dadurch nie weg.
 - Kein Dauerrauschen: Ausgaben/Pushes ausschließlich zu den vier festen
-  Presse-Kuratierungszeiten (06/11/16/20). Die festen Zeitpunkte sind selbst der
+  Ausgabenzeiten (06/11/16/20). Die festen Zeitpunkte sind selbst der
   Anti-Doomscroll-Mechanismus — keine beliebigen Zusatz-Pushes dazwischen.
-  (Frühere Regel „max. 2/Tag" bewusst auf den Presse-Rebrush-Takt umgestellt.)
 - Credential-basiertes Scraping hinter der Paywall
 
 ## Auslösung / Timing

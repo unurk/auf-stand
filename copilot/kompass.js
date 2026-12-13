@@ -79,7 +79,7 @@
   const german=['Die Presse','ORF','ORF Wien','tagesschau'];
   const modes={all:'Alle Quellen',free:'Ohne Abo',subs:'Meine Abos'};
   const brands={
-    'Die Presse':['P','#173455'],ORF:['O','#c02c37'],'ORF Wien':['W','#a02d46'],tagesschau:['t','#1369ad'],
+    ORF:['O','#c02c37'],'ORF Wien':['W','#a02d46'],tagesschau:['t','#1369ad'],
     Reuters:['R','#c4571c'],'Import AI':['I','#583c87'],Interconnects:['i','#24675e'],
     'One Useful Thing':['1','#a45a2a'],OpenAI:['O','#193936'],'Google DeepMind':['D','#305fa4'],'Google Research':['G','#276bbe']
   };
@@ -451,7 +451,7 @@
           ${r.why?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
           ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
           ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
-          <a class="simple" href="${esc(r.link)}" ${linkAttrs}>Zum Original ${icon('arrow')}</a>
+          <a class="simple" href="${esc(r.link)}" ${linkAttrs}>Weiterlesen bei ${esc(origin(r)==='Die Presse'?'der Presse':publisher(r))} ${icon('arrow')}</a>
           <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
           <button data-act="down">Artikel ausblenden</button>
           ${suggest(r)?'<button data-act="less">Seltener · '+esc(suggest(r))+'</button>':''}<button data-act="share">Teilen</button></div>
@@ -510,7 +510,7 @@
     ${panel.length?'<details><summary>Der Tag im Rückblick '+icon('more')+'</summary>'+panel.map(r=>mini(r)).join('')+'</details>':''}
     ${missed?'<p class="hint">'+missed+' durch deine Filter ausgeblendet.</p>':''}
     ${read.length?'<details><summary>Schon gelesen ('+read.length+') '+icon('more')+'</summary>'+read.map(r=>mini(r,true)).join('')+'</details>':''}
-    ${enabled({},memory)?'<a class="simple" href="archiv/'+data.edition+'.html">Die Presse · Ausgabe '+edition+' '+icon('arrow')+'</a>':''}
+    ${enabled({},memory)?'<a class="simple" href="archiv/'+data.edition+'.html">Zum Archiv · '+edition+' '+icon('arrow')+'</a>':''}
     <p class="foot">Kurztexte aus den Feeds oder mit KI erstellt · Originale öffnen beim Anbieter</p>`;
   }
   function mini(r,undo=false) {
@@ -611,7 +611,7 @@
         `<button data-act="${key}" data-item="${value}" aria-pressed="${(memory[key]||defaultKey)===value}">${label}</button>`).join('');
     }
     return `<div class="masthead">
-      <a href="#heute" class="logo">Auf Stand${tab==='heute'?'<span>'+esc(stamp)+'</span>':''}</a>
+      <a href="#heute" class="logo">auf-stand${tab==='heute'?'<span>'+esc(stamp)+'</span>':''}</a>
       <button data-act="appearance" class="round type" aria-label="Darstellung" aria-haspopup="dialog">Aa</button>
       <a href="${tab==='saved'?'#heute':'#saved'}" class="round library" aria-label="${tab==='saved'?'Schließen':'Leseliste'}">${icon(tab==='saved'?'close':'saved')}</a>
     </div>
@@ -627,7 +627,7 @@
     const votes=Object.entries(memory.votes);
     const ideas=unique(votes.filter(([,v])=>v.up).flatMap(([,v])=>v.keys)).filter(t=>!match(t,lex(prefs.text))).slice(0,4);
     return `<div class="eyebrow">Persönliches Profil</div><h1>Meine Welt</h1>
-      <p class="sub">Was sollte Auf Stand wissen, um die richtigen Nachrichten für dich zu finden?</p>
+      <p class="sub">Was sollte auf-stand wissen, um die richtigen Nachrichten für dich zu finden?</p>
       <form id="profile" autocomplete="off">
       <label>Deine Interessen<textarea name="text" rows="5" maxlength="600" spellcheck="false" placeholder="Ich wohne in Wien zur Miete und verfolge, wie sich KI auf den Strombedarf auswirkt.">${esc(fields.text)}</textarea></label>
       <label>Themen ausblenden<input name="exclude" maxlength="200" value="${esc(fields.exclude)}" placeholder="z. B. Fußball, Promis"></label>
@@ -649,7 +649,6 @@
       <a class="simple" href="#quellen">Quellen und Abos ${icon('next')}</a>
       <a class="simple" href="dossier.html">Themen, Profil, Podcast &amp; Push ${icon('arrow')}</a>
       <a class="simple" href="archiv/index.html">Alle Ausgaben ${icon('arrow')}</a>
-      <a class="simple" href="https://www.diepresse.com/epaper">E-Paper ${icon('arrow')}</a>
       <a class="simple" href="nyt/">NYT Briefing ${icon('arrow')}</a>`;
   }
   let scores={}, active='', worker, deadline, status='', pendingScores=null;

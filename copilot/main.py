@@ -355,13 +355,15 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     ):
         streak += 1  # current_streak zählt heute erst nach record_stats (läuft später)
     lagebild = render.insert_streak(lagebild, streak, lang)
-    lagebild += epaper.epaper_section(epaper.get_epaper_url(config), lang)
-    md_path, html_path = render.write_output(lagebild, edition, lang)
+    if lang == "en":
+        lagebild += epaper.epaper_section(epaper.get_epaper_url(config), lang)
+    versand = render.mit_quellen(lagebild) if lang == "de" else lagebild
+    md_path, html_path = render.write_output(versand, edition, lang)
     print(f"Lagebild erzeugt:\n  {md_path}\n  {html_path}")
 
-    subject = f"{config.get('mail_subject_prefix', 'Copilot')} — {edition_config.get('label', edition)}"
+    subject = f"{config.get('mail_subject_prefix', 'auf-stand')} — {edition_config.get('label', edition)}"
     deliver.send_email(
-        subject, lagebild, html_path.read_text(encoding="utf-8"), config.get("recipients", [])
+        subject, versand, html_path.read_text(encoding="utf-8"), config.get("recipients", [])
     )
     feedback_key = (
         f"{datetime.now():%Y-%m-%d}|{edition}"
@@ -385,7 +387,7 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     )
     state.save_state(current_state)
     telegram.send_telegram(
-        lagebild,
+        versand,
         config.get("telegram_chat_ids", []),
         feedback_key=feedback_key,
         article_headings=article_headings or None,
@@ -579,7 +581,7 @@ def cmd_catchup(config: dict, dry_run: bool) -> int:
 
 def main() -> int:
     load_dotenv(BASE_DIR / ".env")
-    parser = argparse.ArgumentParser(description="Copilot — Lagebild-Generator")
+    parser = argparse.ArgumentParser(description="auf-stand — Lagebild-Generator")
     parser.add_argument("command", nargs="?", default="auto",
                         choices=["auto", "slot", "morgen", "mittag", "nachmittag", "abend", "catchup", "feeds", "woche", "rueckkanal", "site", "karte", "vapid-keys", "engagement", "pages-check", "pruefen"])
     parser.add_argument(
@@ -658,7 +660,7 @@ def main() -> int:
         return run_edition(args.command, config, args.dry_run, args.keep_seen)
     except Exception as exc:
         telegram.send_alert(
-            f"❌ Copilot: Lauf '{args.command}' fehlgeschlagen: {exc}",
+            f"❌ auf-stand: Lauf '{args.command}' fehlgeschlagen: {exc}",
             config.get("telegram_chat_ids", []),
         )
         raise

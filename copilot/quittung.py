@@ -10,7 +10,7 @@ OUT_DIR = Path(__file__).resolve().parent.parent / "out"
 LESETEMPO_WOERTER_PRO_MINUTE = 200
 WEEKDAY_LABELS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
-# Presse-Optik (passend zum HTML-Template in render.py)
+# Farben (passend zum HTML-Template in render.py)
 BG = "#f5f3ef"
 INK = "#1a1a1a"
 MUTED = "#8a8378"
@@ -85,7 +85,7 @@ def build_image(stats: dict, path: Path) -> Path:
     fig.patch.set_facecolor(BG)
 
     # Kopf
-    fig.text(0.5, 0.93, "DIE PRESSE · COPILOT", ha="center",
+    fig.text(0.5, 0.93, "auf-stand", ha="center",
              fontsize=15, color=MUTED, family="sans-serif")
     fig.text(0.5, 0.855, "Deine Wochen-Quittung", ha="center",
              fontsize=44, color=INK, family="serif", weight="bold")
