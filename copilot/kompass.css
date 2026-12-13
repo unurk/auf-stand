@@ -205,3 +205,15 @@ body:has(#briefing[data-tone=dark]){background:#101012}
   #briefing nav a{display:flex;justify-content:center;min-height:44px}
   #briefing nav svg{width:18px!important;height:18px!important}
 }
+
+#briefing #view{display:contents}
+#briefing .other{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--quiet)}
+#briefing .other a{display:inline-flex;align-items:center;color:var(--accent);min-height:44px;font-weight:600}
+#briefing .other svg{width:15px;height:15px}
+#briefing #dock{order:1;z-index:2;display:flex;align-items:center;flex:none;gap:4px;padding:5px 10px;margin:0 10px calc(88px + env(safe-area-inset-bottom));background:var(--tint);border-radius:24px}
+#briefing #dock button{min-width:44px;color:var(--accent)}
+#briefing #dock-stop{width:100%}
+#briefing #dock #recording{min-width:0;flex:1;margin:0;height:48px;order:-1}
+#briefing:has(#dock:not([hidden])) main{padding-bottom:18px;scroll-padding-bottom:16px}
+#briefing:has(#dock:not([hidden])) #meldung{bottom:calc(160px + env(safe-area-inset-bottom))}
+#briefing .voice-line{flex-wrap:wrap}

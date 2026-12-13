@@ -58,7 +58,13 @@ def test_mobile_playlist(tmp_path):
     window.onerror=(message,source,line)=>document.body.dataset.error=message+' '+line;
     window.onunhandledrejection=e=>document.body.dataset.error=e.reason.message;
     const stories=JSON.parse(document.getElementById('briefing-data').textContent);
-    let paths=[],joined;
+    let paths=[],joined,worker;
+    localStorage.setItem('aufstand:welt:2',JSON.stringify({meaning:true}));
+    localStorage.setItem('presse:interessen:v1',JSON.stringify({text:'Verkehr',exclude:''}));
+    window.Worker=class {
+      constructor(){worker=this;}
+      postMessage(){} terminate(){}
+    };
     window.fetch=async path=>{
       paths.push(path);
       if(path.endsWith('.json'))return {ok:true,json:async()=>({
@@ -82,11 +88,29 @@ def test_mobile_playlist(tmp_path):
       document.body.dataset.result=[joined?.size,player.hidden,button.textContent,paths.length,find('#voice-state').textContent].join(' ');
       if(!joined||joined.size!==16000||player.hidden||!button.textContent.includes('Pause'))return;
       if(paths.length!==3||!paths[1].includes('0'.repeat(64))||!paths[2].includes('1'.repeat(64)))return;
+      worker.onmessage({data:{ready:true}});
+      worker.onmessage({data:{scores:{'0':{interests:[0],questions:[],avoid:1}}}});
+      if(find('#apply-model').hidden)return;
+      for(const hash of ['radar','heute']){
+        location.hash=hash;
+        await new Promise(resolve=>setTimeout(resolve,40));
+        if(find('#recording')!==player || player.hidden || find('#dock').hidden)return;
+      }
+      if(!find('[data-act=audio]').textContent.includes('Pause'))return;
       find('[data-act=speed]').click();
       document.body.dataset.result='speed '+player.playbackRate;
       if(Math.abs(player.playbackRate-1.15)>.001)return;
       find('[data-act=close-audio]').click();
-      if(player.hidden)document.body.dataset.result='ready';
+      if(!player.hidden)return;
+      window.fetch=async path=>path.includes('0'.repeat(64))?{ok:false}:
+          {ok:true,arrayBuffer:async()=>new Uint8Array(8000).fill(255).buffer};
+      find('[data-act=audio]').click();
+      await new Promise(resolve=>setTimeout(resolve,80));
+      if(joined.size!==8000||!find('#voice-state').textContent.includes('1 von 2'))return;
+      find('[data-act=close-audio]').click();
+      find('#apply-model').click();
+      if(document.querySelectorAll('#briefing article').length!==1)return;
+      document.body.dataset.result='ready';
     })();
     """
     html = page.replace("</script><script>", "</script><script>"+mock+"</script><script>", 1)

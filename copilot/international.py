@@ -44,7 +44,7 @@ def _url(source, value):
         return ""
 
 
-def _row(source, link, title, day, today):
+def _row(source, link, title, day, today, summary=""):
     link = _url(source, link)
     title = " ".join(title.split())[:260]
     lifetime = 14 if source in WEEKLY else 7
@@ -52,8 +52,17 @@ def _row(source, link, title, day, today):
         return None
     identity = title.casefold() if source == "Reuters" else link
     key = hashlib.sha256((source+":"+identity).encode()).hexdigest()[:20]
-    return dict(id="int-"+key, title=title, link=link, date=day.isoformat(),
+    row = dict(id="int-"+key, title=title, link=link, date=day.isoformat(),
                 source=source, edition="", earlier=[])
+    # Only use a complete, short sentence supplied by the broadcaster.
+    if source in {"ORF", "ORF Wien", "tagesschau"} and isinstance(summary, str):
+        clean = " ".join(re.sub(r"<[^>]*>", " ", html.unescape(summary[:2000])).split())
+        sentence = re.split(r"(?<=[.!?]) (?=[A-ZÄÖÜ])", clean, 1)[0]
+        if (35 <= len(sentence) <= 220 and sentence.endswith((".", "!", "?"))
+                and "http" not in sentence and not sentence.endswith("...")
+                and sentence.casefold().strip(".!?") != title.casefold().strip(".!?")):
+            row["fact"] = sentence
+    return row
 
 
 def parse_feed(source, raw, today):
@@ -81,7 +90,8 @@ def parse_feed(source, raw, today):
         except (ValueError, TypeError, OverflowError):
             continue
         title = html.unescape(item.findtext(prefix + "title") or "").removesuffix(" - Reuters")
-        row = _row(source, item.findtext(prefix + "link") or "", title, day, today)
+        row = _row(source, item.findtext(prefix + "link") or "", title, day, today,
+                   item.findtext(prefix + "description") or "")
         if row:
             articles.append(row)
     return articles
@@ -109,7 +119,8 @@ def shortlist(rows, today):
     counts = dict.fromkeys(FEEDS, 0)
     for a in rows:
         try:
-            row = _row(a["source"], a["link"], a["title"], date.fromisoformat(a["date"]), today)
+            row = _row(a["source"], a["link"], a["title"], date.fromisoformat(a["date"]), today,
+                       a.get("fact", ""))
         except (KeyError, TypeError, ValueError, AttributeError):
             continue
         if row:

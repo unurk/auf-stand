@@ -119,6 +119,17 @@ def test_mobil(tmp_path):
     check(!find('.mini'));
     nav('welt');
     find('textarea').value='Mieten in Wien';
+    find('textarea').dispatchEvent(new Event('input',{bubbles:true}));
+    nav('radar');
+    find('textarea').value='Wiener Linien';
+    find('textarea').dispatchEvent(new Event('input',{bubbles:true}));
+    nav('welt');
+    check(find('textarea').value==='Mieten in Wien');
+    nav('radar');
+    check(find('textarea').value==='Wiener Linien');
+    find('textarea').value='';
+    find('textarea').dispatchEvent(new Event('input',{bubbles:true}));
+    nav('welt');
     find('input[name=name]').value='A <B>';
     find('#profile').requestSubmit();
     nav('heute');
@@ -169,6 +180,9 @@ def test_mobil(tmp_path):
     check(find('input[value="Die Presse"]').disabled);
     check(find('input[value=ORF]').checked);
     find('[name=label]').value='Zeitung';
+    find('[name=label]').dispatchEvent(new Event('input',{bubbles:true}));
+    nav('heute');nav('quellen');
+    check(find('[name=label]').value==='Zeitung');
     find('[name=url]').value='https://example.org/';
     find('#addpaper').requestSubmit();
     check(find('.external a').href==='https://example.org/');
