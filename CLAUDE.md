@@ -1,12 +1,13 @@
-# Copilot — Die Presse als Hintergrund-Dienst (MVP)
+# Auf Stand · Nachrichten in rund 90 Sekunden
 
-> **Betrieb ab 1.12.2026 ohne Bot:** Regeln, Backlog und Arbeitsablauf stehen in
-> [UEBERGABE.md](UEBERGABE.md) — vor jeder Session lesen.
+> [AGENTS.md](AGENTS.md) ist die verbindliche Quelle für Ziel, täglichen
+> Ablauf, Qualitäts-Issues und Merge-Regeln. Codex verantwortet Stabilität
+> und Weiterentwicklung. [UEBERGABE.md](UEBERGABE.md) beschreibt den Betrieb.
 
 ## Was dieses Projekt ist
 
-Prototyp für ein neues Digitalprodukt der „Presse": Statt eines Artikel-Feeds bekommt
-die Nutzerin **4× täglich** ein **Lagebild** — eine redaktionelle Synthese von 3–5
+Auf Stand soll auch für weitere Menschen zum regelmäßigen Begleiter werden.
+Die Nutzerin bekommt **4× täglich** ein **Lagebild** — eine redaktionelle Synthese von 3–5
 Entwicklungen je nach Nachrichtenlage (an ruhigen Tagen weniger), die sich materiell
 geändert haben. Die vier Ausgaben sind an den **Presse-Kuratierungstakt** (Rebrush 2026)
 angedockt: **06:00 · 11:00 · 16:00 · 20:00 Uhr**. Lesezeit rund 90 Sekunden (an dichten
@@ -87,11 +88,8 @@ Ist nichts Neues da, geht statt Schweigen eine kurze Ruhe-Ausgabe raus.
   waren Aussenpolitik, EU und Tech auf 404 gelaufen und Unternehmen antwortete mit
   200, aber ohne Einträge — vier von neun Feeds still tot. Ein Feed ohne Artikel
   gilt darum als Fehler, nicht als „heute nichts Neues".
-- Volltexte: Der User hat ein Premium-Abo und arbeitet bei der Presse. Für den
-  Prototyp werden Volltexte manuell in `manual_input/` abgelegt (Datei pro Artikel).
-  KEIN Login-Scraping mit persönlichen Zugangsdaten bauen — für den echten Pilot
-  soll ein offizieller interner Content-Feed/API über die IT angefragt werden.
-  Das ist auch der bessere Weg für saubere, vollständige Daten.
+- Für Codex gelten ausschließlich öffentliche Teaser. Keine Volltexte aus
+  `manual_input/` verwenden und keine Paywalls umgehen.
 
 ## Stand & Roadmap
 

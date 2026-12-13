@@ -253,6 +253,8 @@
     memory.visited=Object.keys(memory.read).length>0;
     save();
   }
+  // draw() setzt visited vor dem Rendern. Den Einstieg beim Tabwechsel beibehalten.
+  const firstVisit=!memory.visited;
   let tab,rows,brief,playing=false,notice='',speech,focusQuestion='',draft='';
   const route=()=>({'#radar':'radar','#welt':'welt','#quellen':'quellen','#saved':'saved'}[location.hash]||'heute');
   const date=data.edition.slice(0,10), slot=data.edition.slice(11);
@@ -420,7 +422,7 @@
   function access(r) {
     if(isOpen(r))return 'Ohne Abo';
     if((memory.subscriptions||[]).includes(origin(r)))return 'Mein Abo';
-    return r.premium || /\[premium\]/i.test(r.title)?'Abo':'';
+    return r.premium || /\[premium\]/i.test(r.title)?'Original mit Abo':'';
   }
   const linkAttrs='target="_blank" rel="noopener noreferrer"';
   const eventDate=r=>ageLabel(r.date);
@@ -483,12 +485,16 @@
       noSubs?'Markiere deine Abos unter Quellen oder ändere deine Auswahl.':
       memory.mode==='subs' && !rows.length?'Prüfe, ob deine abonnierten Quellen aktiviert sind.':
       'Für diese Auswahl gibt es gerade keine neuen Meldungen.';
-    const welcome=n?greeting+(name?', '+name:'')+'.':finished?'Du bist auf Stand.':hidden?'Auswahl ausgeblendet.':'Keine neue Ausgabe.';
+    const intro=n && firstVisit && !name;
+    const headline=intro ? (date===viennaDay()?'Was heute zählt':'Nachrichten im Überblick') :
+      greeting+(name?', '+name:'')+'.';
+    const welcome=n?headline:finished?'Du bist auf Stand.':hidden?'Auswahl ausgeblendet.':'Keine neue Ausgabe.';
     const scope=modes[memory.mode]||'Alle Quellen';
     return `<div class="cover">
       <div class="coverText">
         <div class="edition">${n?icon('wave'):''}${slot==='catchup'||edition==='Ausgabe'?edition:(slot==='mittag'||slot==='nachmittag'?edition+'s':edition)+'ausgabe'}</div>
         <h1>${esc(welcome)}</h1>
+        ${intro?'<div class="intro">Lesen oder anhören · ohne Anmeldung</div>':''}
       </div>
         ${n?'<button class="listen" data-act="audio">'+playLabel()+'</button>':
           '<a class="listen" href="'+(finished?'#radar':hidden?'#welt':'#quellen')+'">'+(finished?'Zum Radar':hidden?'Feedback prüfen':'Quellen wählen')+'</a>'}

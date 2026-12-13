@@ -93,18 +93,22 @@ assert.equal(selection(data,[],true).length,0);
 """], cwd=ASSETS, check=True)
 
 
-def test_mobil(tmp_path):
+@pytest.mark.parametrize("visited", [False, True])
+def test_mobil(tmp_path, visited):
     browser = shutil.which("google-chrome") or shutil.which("chromium")
     if not browser:
         pytest.skip("Chrome fehlt")
     data = {"edition":"2026-12-12-mittag", "rows":[
         dict(id="123", edition="2026-12-12-mittag", title="Mieten in Wien",
-             link=LINK, date="2026-12-12", fact="Mieten steigen.", earlier=[], position=0),
+             link=LINK, premium=True, date="2026-12-12", fact="Mieten steigen.", earlier=[], position=0),
         dict(id="int-1", edition="", title="Electricity bills", source="Reuters",
              link="https://news.google.com/rss/articles/ABC", date="2026-12-12", earlier=[])
     ]}
     page = kompass.einbauen('<html><head><meta charset="utf-8"></head><body>'
                             '<div class="app"></div></body></html>', data)
+    if visited:
+        setup = """<script>localStorage.setItem('aufstand:welt:2','{"visited":true}')</script>"""
+        page = page.replace("<body>", "<body>" + setup, 1)
     script = """
     const find=s=>document.querySelector('#briefing '+s);
     let step=0;
@@ -112,6 +116,15 @@ def test_mobil(tmp_path):
     const check=value=>{step++;if(!value)throw Error('Assertion failed');};
     const nav=hash=>{location.hash=hash;window.dispatchEvent(new Event('hashchange'));};
     check(find('article h2').textContent==='Mieten in Wien');
+    if (VISITED) {
+      check(!find('.cover .intro') && find('h1').innerText.startsWith('Guten '));
+    } else {
+      check(find('.cover .intro').innerText.includes('ohne Anmeldung'));
+      check(find('h1').innerText===(find('#stale').hidden?'Was heute zählt':'Nachrichten im Überblick'));
+    }
+    check(find('article .tag').innerText==='Original mit Abo');
+    check(find('article > p').innerText==='Mieten steigen.');
+    check(find('main').scrollWidth<=find('main').clientWidth);
     find('[data-act=pin]').click();
     nav('saved');
     check(find('.mini a').textContent.includes('Mieten in Wien'));
@@ -133,6 +146,7 @@ def test_mobil(tmp_path):
     find('input[name=name]').value='A <B>';
     find('#profile').requestSubmit();
     nav('heute');
+    check(!find('.cover .intro'));
     check(find('h1').textContent.includes('A <B>') && !find('h1 b'));
     find('[data-act=watch]').click();
     nav('radar');
@@ -194,6 +208,7 @@ def test_mobil(tmp_path):
     check(find('main').scrollWidth<=find('main').clientWidth);
     document.body.dataset.test='passed';
     """
+    script = script.replace("VISITED", json.dumps(visited))
     path = tmp_path / "kompass.html"
     path.write_text(page.replace("</body>", f"<script>{script}</script></body>"), encoding="utf-8")
     result = subprocess.run([browser, "--headless", "--no-sandbox", "--disable-background-networking",

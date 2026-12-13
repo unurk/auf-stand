@@ -54,6 +54,7 @@ body:has(#briefing[data-tone=dark]){background:#101012}
 #briefing .cover{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:18px;border-radius:22px;background:var(--tint);container-type:inline-size}
 #briefing .cover h1{font-size:clamp(25px,8.5cqw,34px);margin:6px 0 2px;letter-spacing:-.04em;text-wrap:balance}
 #briefing .coverText{width:100%}
+#briefing .intro{margin-top:5px;font:400 15px/1.35 var(--sans);text-wrap:balance}
 #briefing .edition{display:flex;align-items:center;gap:7px;color:var(--accent);font:600 14px/1.2 var(--sans);letter-spacing:-.15px}
 #briefing .edition svg{width:18px;height:18px;stroke-width:2.4}
 #briefing .listen{background:#0064d8;color:white;border-radius:99px;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 16px;font:650 15px/1 var(--sans)}
