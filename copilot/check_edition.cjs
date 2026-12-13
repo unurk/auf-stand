@@ -18,6 +18,11 @@ for(const [mode,text] of profiles){
   const memory={mode,subscriptions:['Die Presse'],votes:{},read:{},radar:[]};
   const rows=compute(data,{text,exclude:''},memory);
   const items=selection(data,rows,true,memory);
+  if(items.length){
+    const read={...memory,read:{[items[0].id]:items[0].rev||'read'}};
+    const next=selection(data,compute(data,{text,exclude:''},read),false,read);
+    if(next.some(r=>!r.changed && sameEvent(items[0],r)))throw Error('Read story resurfaced for '+mode);
+  }
   if(items.length>5 || items.some((r,i)=>!enabled(r,memory)||r.days<0||r.days>2||
      items.slice(0,i).some(other=>sameEvent(r,other))))throw Error('Invalid selection for '+mode);
   console.log(mode,items.length,'stories,',items.filter(r=>r.fact).length,'with context');
@@ -33,9 +38,15 @@ if(process.argv.includes('--audio')){
   });
   const missing=current.filter(r=>{
     const clip=index.clips[r.id];
-    if(!clip||clip.title!==r.title||clip.fact!==(r.fact||'')||!/^\w{64}\.mp3$/.test(clip.file))return true;
+    if(!clip||clip.title!==r.title||clip.fact!==(r.fact||'')||!Number.isFinite(clip.seconds)||
+       clip.seconds<=0||clip.seconds>=190||!/^[a-f0-9]{64}\.mp3$/.test(clip.file))return true;
     const file='site/stimmen/'+clip.file;
-    return !fs.existsSync(file)||fs.statSync(file).size!==Math.round(clip.seconds*8000);
+    if(!fs.existsSync(file)||fs.statSync(file).size!==Math.round(clip.seconds*8000))return true;
+    const fd=fs.openSync(file,'r');
+    try{
+      const first=Buffer.alloc(1);
+      return fs.readSync(fd,first,0,1,0)!==1 || first[0]!==255;
+    }finally{fs.closeSync(fd);}
   });
   if(missing.length)console.warn('::warning::Missing or inconsistent audio for '+missing.length+' stories');
 }

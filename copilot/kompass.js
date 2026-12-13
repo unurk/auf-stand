@@ -120,6 +120,9 @@
   function compute(data, prefs, memory, scores={}) {
     const interests=prompts(prefs).interests.map(t=>({t,...parse(t)}));
     const p=parse(prefs.text);
+    const independentPlaces=unique(interests.flatMap(v=>v.yes.length===1 && geo(v.yes[0])?v.yes:[]));
+    const likes=Object.values(memory.votes).filter(v=>v.up);
+    const dislikes=Object.values(memory.votes).filter(v=>v.less);
     const negative=unique([...p.no,...tokens(prefs.exclude)]);
     const questions=memory.radar.map(q=>({q,...parse(q)}));
     const today=data.edition.slice(0,10);
@@ -131,6 +134,7 @@
         const scoped=p.scopes.filter(pair=>pair.includes(term));
         return !scoped.length || scoped.some(pair=>pair.every(t=>match(t,text)));
       });
+      for(const place of independentPlaces)if(!hits.includes(place) && match(place,text))hits.push(place);
       const similarity=scores[row.id];
       const semantic=interests.find((v,i)=>similarity?.interests[i]>=.5 && compatible(v,text))?.t;
       const watches=questions.filter((w,i)=>!w.no.some(t=>match(t,text)) &&
@@ -141,35 +145,42 @@
       const seen=!!last && !changed;
       const older=row.earlier.length>0;
       const vote=memory.votes[row.id];
-      const liked=Object.values(memory.votes).some(v=>v.up && v.keys.some(t=>match(t,text)));
+      const liked=likes.some(v=>v.keys.some(t=>match(t,text)));
       const direct=!!(row.group && tokens(row.group).some(t=>match(t,lex(prefs.text))));
       const relevant=watches.length ? 1 : Math.min(1,Math.max(semantic?.85:0,hits.length*.5)+(liked?.25:0));
       const fresh=seen ? 0 : (older && !changed ? .55 : 1) / (1 + age(row.date)*.45);
       const publicValue=row.urgent ? 1 : row.edition ? (row.position===0?.85:.65) : .15;
       const impact=direct?1:watches.length?.8:semantic?.65:hits.length?.45:0;
       const insight=!hits.length && !semantic && !liked && !watches.length && row.fact && row.next ? 1 : 0;
-      const reduced=Object.values(memory.votes).some(v=>v.less && v.keys.some(t=>match(t,text)));
+      const reduced=dislikes.some(v=>v.keys.some(t=>match(t,text)));
       const score=(reduced?-24:0)+30*relevant+25*fresh+20*publicValue+15*impact+10*insight;
-      return {...row,hits,watches,semantic,direct,seen,changed,excluded,liked,score,days:age(row.date),
+      return {...row,hits,watches,semantic,direct,seen,changed,excluded,liked,reduced,score,days:age(row.date),
         muted:vote && !vote.up};
     }).sort((a,b)=>b.score-a.score || b.date.localeCompare(a.date));
   }
   // Conservative clustering. A shared subject alone is not an event.
   function sameEvent(a,b) {
-    if(a.id===b.id || (a.link && a.link===b.link) || lex(a.title)===lex(b.title))return true;
+    if(a.id===b.id || (a.link && a.link===b.link))return true;
+    // Keep digits, signs and directions even when keyword extraction drops them.
+    const figures=r=>(r.title.match(/[+−-]?\d+(?:[.,:]\d+)*(?:\s*%)?/g)||[]).join('|');
+    if(figures(a)!==figures(b))return false;
+    const headline=r=>norm(r.title).replace(/\[premium\]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+    if(headline(a) && headline(a)===headline(b))return true;
     if(origin(a)===origin(b) || Math.abs(a.days-b.days)>1)return false;
+    const qualifiers=/\b(?:nicht|ohne|kein\w*|dementiert|steig\w*|sink\w*|senk\w*|erhoh\w*|abgelehnt|beschlossen|widerspricht|stoppt|fur|gegen|verliert|gewinnt)\b/g;
+    if(String(headline(a).match(qualifiers))!==String(headline(b).match(qualifiers)))return false;
     const keys=r=>tokens(r.title).filter(t=>t.length>=4 || /^\d+$/.test(t));
     const x=keys(a),y=keys(b);
-    const numbers=list=>list.filter(t=>/^\d+$/.test(t)).sort().join();
-    if(numbers(x)!==numbers(y))return false;
     const shared=x.filter(t=>y.includes(t));
-    const qualifiers=/\b(nicht|kein\w*|dementiert|steigt|sinkt|abgelehnt|beschlossen|widerspricht|stoppt)\b/g;
-    if(String(norm(a.title).match(qualifiers))!==String(norm(b.title).match(qualifiers)))return false;
     return shared.length>=3 && shared.length>=Math.min(x.length,y.length)*.6 &&
       shared.some(t=>t.length>=7 && !geo(t));
   }
   function selection(data,rows,first,memory={}) {
-    const usable=rows.filter(r=>!r.seen && !r.muted && !r.excluded && r.days>=0 && r.days<=2);
+    const recent=rows.filter(r=>r.days>=0 && r.days<=2 && !r.excluded);
+    const handled=recent.filter(r=>r.seen||r.muted);
+    // Suppress repeats in Today only. Keep the original reading history and the Radar intact.
+    const usable=recent.filter(r=>!r.seen && !r.muted &&
+      (r.changed || !handled.some(other=>sameEvent(r,other))));
     const priority=usable.filter(r=>r.edition===data.edition ||
       (!first && !r.source && r.fact && r.days<=1 && (!r.earlier.length || r.changed)) ||
       r.hits.length || r.watches.length || r.semantic || r.liked || r.direct);
@@ -178,7 +189,8 @@
     if(memory.mode==='subs'||memory.mode==='free'||memory.disabled?.includes('Die Presse'))
       for(const row of usable)if(!pool.includes(row))pool.push(row);
     const result=[];
-    const lead=usable.find(r=>r.edition===data.edition);
+    const editorial=usable.filter(r=>r.edition===data.edition);
+    const lead=editorial.find(r=>!r.reduced)||editorial[0];
     function add(row){
       if(result.length>=5 || result.some(t=>sameEvent(row,t)))return;
       if(isEnglish(row) && result.filter(isEnglish).length>=2)return;
@@ -187,9 +199,10 @@
     if(lead)add(lead);
     // Prefer multiple publishers, then fill open slots, even with one feed.
     for(const group of [priority,local,pool]){
-      for(const row of group)if(!result.some(t=>origin(t)===origin(row)))add(row);
-      for(const row of group)add(row);
+      for(const row of group)if(!row.reduced && !result.some(t=>origin(t)===origin(row)))add(row);
+      for(const row of group)if(!row.reduced)add(row);
     }
+    for(const row of pool)if(row.reduced)add(row);
     return result.sort((a,b)=>b.score-a.score);
   }
   function viennaDay(now=new Date()){
@@ -259,7 +272,7 @@
   let loadedClips=[];
   function getClips(){
     if(objectUrl)return loadedClips;
-    if(!manifest || manifest.edition!==data.edition || !brief.length)return [];
+    if(!manifest || manifest.edition!==data.edition || !brief?.length)return [];
     const clips=brief.map(r=>manifest.clips?.[r.id]);
     return clips.filter((c,i)=>c && c.title===brief[i].title && c.fact===(brief[i].fact||'')
       && /^[a-f0-9]{64}\.mp3$/.test(c.file) && c.seconds>0 && c.seconds<190);
@@ -311,9 +324,10 @@
     return loading;
   }
   function playTrack(player){
+    const current=objectUrl;
     player.playbackRate=speed;
     player.play().catch(error=>{
-      if(player!==$('#recording')||!objectUrl||error.name==='AbortError')return;
+      if(player!==$('#recording')||objectUrl!==current||!objectUrl||error.name==='AbortError')return;
       if(error.name==='NotAllowedError')toast('Bereit. Tippe im Player auf Play.');
       else audioFailed();
     });
@@ -335,7 +349,7 @@
     paintAudio();
     const timeout=setTimeout(()=>task.abort(),30000);
     try{
-      if(!getClips().length)await checkClips(true);
+      if(getClips().length<brief.length)await checkClips(true);
       if(request!==task)return;
       const clips=getClips();
       if(!clips.length){
@@ -462,7 +476,8 @@
     const hidden=batch.filter(r=>!r.seen && (r.excluded||r.muted)).length;
     const finished=!n && !hidden && (batch.length?batch.every(r=>r.seen):read.some(r=>r.edition===data.edition));
     const noSubs=memory.mode==='subs' && !memory.subscriptions.length;
-    const older=memory.mode==='subs' && rows.find(r=>r.days>2 && !r.muted && !r.excluded);
+    const older=memory.mode==='subs' && rows.filter(r=>r.days>2 && !r.muted && !r.excluded)
+      .sort((a,b)=>b.date.localeCompare(a.date))[0];
     const emptyText=finished?'Du hast alle Meldungen dieser Auswahl gelesen.':
       hidden?'Du hast die übrigen Meldungen ausgeblendet.':
       noSubs?'Markiere deine Abos unter Quellen oder ändere deine Auswahl.':
@@ -490,7 +505,7 @@
     ${missed?'<p class="hint">'+missed+' durch deine Filter ausgeblendet.</p>':''}
     ${read.length?'<details><summary>Schon gelesen ('+read.length+') '+icon('more')+'</summary>'+read.map(r=>mini(r,true)).join('')+'</details>':''}
     ${enabled({},memory)?'<a class="simple" href="archiv/'+data.edition+'.html">Die Presse · Ausgabe '+edition+' '+icon('arrow')+'</a>':''}
-    <p class="foot">Kurztexte mit KI erstellt · Originale öffnen beim Anbieter</p>`;
+    <p class="foot">Kurztexte aus den Feeds oder mit KI erstellt · Originale öffnen beim Anbieter</p>`;
   }
   function mini(r,undo=false) {
     return `<div class="mini" data-story="${esc(r.id)}"><small>${short(r.date)} · ${esc(publisher(r))}${isEnglish(r)?' · EN':''} ${esc(access(r))}</small>
@@ -573,8 +588,8 @@
       <p class="hint">Lege hier einen Direktlink zu deiner Zeitung ab. Diese Links bleiben auf deinem Gerät. Ihre Artikel werden nicht ins Briefing importiert.</p>
       ${memory.links.map((item,i)=>`<div class="external"><a href="${esc(item.url)}" ${linkAttrs}>${esc(item.label)} ${icon('arrow')}</a><button data-act="unlink" data-item="${i}" aria-label="Link entfernen">${icon('close')}</button></div>`).join('')}
       <form id="addpaper" autocomplete="off">
-        <label>Name der Zeitung<input name="label" required maxlength="45" placeholder="Meine Zeitung"></label>
-        <label>Website<input type="url" name="url" required maxlength="500" placeholder="https://…" autocapitalize="off"></label>
+        <label>Name der Zeitung<input name="label" value="${esc(paperDraft?.label)}" required maxlength="45" placeholder="Meine Zeitung"></label>
+        <label>Website<input type="url" name="url" value="${esc(paperDraft?.url)}" required maxlength="500" placeholder="https://…" autocapitalize="off"></label>
         <button class="chip">${icon('plus')} Direktlink speichern</button>
       </form>`;
   }
@@ -602,18 +617,19 @@
     </dialog>`;
   }
   function world(){
+    const fields=profileDraft||{...prefs,name,meaning:memory.meaning};
     const votes=Object.entries(memory.votes);
     const ideas=unique(votes.filter(([,v])=>v.up).flatMap(([,v])=>v.keys)).filter(t=>!match(t,lex(prefs.text))).slice(0,4);
     return `<div class="eyebrow">Persönliches Profil</div><h1>Meine Welt</h1>
       <p class="sub">Was sollte Auf Stand wissen, um die richtigen Nachrichten für dich zu finden?</p>
       <form id="profile" autocomplete="off">
-      <label>Deine Interessen<textarea name="text" rows="5" maxlength="600" spellcheck="false" placeholder="Ich wohne in Wien zur Miete und verfolge, wie sich KI auf den Strombedarf auswirkt.">${esc(prefs.text)}</textarea></label>
-      <label>Themen ausblenden<input name="exclude" maxlength="200" value="${esc(prefs.exclude)}" placeholder="z. B. Fußball, Promis"></label>
+      <label>Deine Interessen<textarea name="text" rows="5" maxlength="600" spellcheck="false" placeholder="Ich wohne in Wien zur Miete und verfolge, wie sich KI auf den Strombedarf auswirkt.">${esc(fields.text)}</textarea></label>
+      <label>Themen ausblenden<input name="exclude" maxlength="200" value="${esc(fields.exclude)}" placeholder="z. B. Fußball, Promis"></label>
       <fieldset class="matching">
-        <label><input name="meaning" type="checkbox" ${memory.meaning?'checked':''}>Nach Bedeutung auswählen</label>
+        <label><input name="meaning" type="checkbox" ${fields.meaning?'checked':''}>Nach Bedeutung auswählen</label>
         <p class="hint">Vergleicht deine Interessen und Radarfragen auch mit anders formulierten englischen und deutschen Texten. Der erste Download von jsDelivr und Hugging Face umfasst ca. 135 MB.</p>
       </fieldset>
-      <label>Vorname · optional<input name="name" maxlength="32" value="${esc(name)}"></label>
+      <label>Vorname · optional<input name="name" maxlength="32" value="${esc(fields.name)}"></label>
       ${ideas.length?'<p class="hint">Aus deinem Feedback · Zum Übernehmen antippen</p>'+ideas.map(t=>'<button type="button" class="chip" data-act="idea">'+esc(pretty(t))+'</button>').join(''):''}
       <p class="hint">Dein Text, dein Radar und dein Lesestand bleiben in diesem Browser.</p>
       <button class="primary wide">Briefing aktualisieren</button></form>
@@ -622,7 +638,7 @@
         <p class="hint">Gelesene Quellen und Bewertungen werden für bis zu 30 Tage berücksichtigt.</p>
         <button data-act="clear">Profil, Radar und Lesestand zurücksetzen</button></details>
       <details><summary>Wie wird ausgewählt? ${icon('more')}</summary>
-        <p class="hint">Bis zu fünf Meldungen. Gewichte im Ranking: 30 % persönliche Relevanz, 25 % Neuigkeit, 20 % öffentliche Bedeutung, 15 % Betroffenheit und 10 % neue Perspektiven. Ein Platz ist für die aktuelle Ausgabe reserviert.</p>
+        <p class="hint">Bis zu fünf Meldungen. Gewichte im Ranking: 30 % persönliche Relevanz, 25 % Neuigkeit, 20 % öffentliche Bedeutung, 15 % Betroffenheit und 10 % neue Perspektiven. Ein Platz ist für die aktuelle Ausgabe reserviert. „Seltener“ stuft ähnliche Beiträge zurück. Falls Plätze frei bleiben, können sie weiter erscheinen.</p>
         <p class="hint">Wir vergleichen Stichwörter und Synonyme. Optional vergleicht ein mehrsprachiges Modell auf deinem Gerät die Bedeutung deiner ersten 20 Interessen und 30 Radarfragen mit Überschriften und verfügbaren Kurztexten. Die Zuordnung kann irren. Radar-Treffer sind Hinweise, keine Belege für eine Annahme. Der Versand bleibt unabhängig vom Gerät.</p></details>
       <a class="simple" href="#quellen">Quellen und Abos ${icon('next')}</a>
       <a class="simple" href="dossier.html">Themen, Profil, Podcast &amp; Push ${icon('arrow')}</a>
@@ -630,7 +646,7 @@
       <a class="simple" href="https://www.diepresse.com/epaper">E-Paper ${icon('arrow')}</a>
       <a class="simple" href="nyt/">NYT Briefing ${icon('arrow')}</a>`;
   }
-  let scores={}, active='', worker, deadline, status='';
+  let scores={}, active='', worker, deadline, status='', pendingScores=null;
   function showStatus(message) {
     status=message;
     if($('#model')) $('#model').textContent=message;
@@ -645,7 +661,7 @@
     const id=input?JSON.stringify(input):'';
     if(active===id)return;
     release();
-    active=id; scores={};
+    active=id; scores={}; pendingScores=null;
     if(!input)return showStatus('');
     if(!input.stories.length)return showStatus('');
     if(!input.interests.length && !input.questions.length && !input.avoid.length)
@@ -666,15 +682,16 @@
         if(reply.ready) return current.postMessage(input);
         if(!reply.scores)return showStatus('Vergleiche Bedeutungen · '+reply.progress+' %');
         release();
+        if(playing || request || objectUrl || (tab==='heute' && ($('dialog[open]') || $('details[open]') || $('main').scrollTop))){
+          pendingScores=reply.scores;
+          showStatus('Neue Auswahl bereit.');
+          if(tab==='heute')$('#apply-model').hidden=false;
+          return;
+        }
         scores=reply.scores;
         showStatus('Nach Bedeutung ausgewählt · auf diesem Gerät');
         if(!memory.batch?.semantic) delete memory.batch;
-        // Never interrupt a draft, audio or an article already being read.
-        if(tab==='heute' && !playing && !request && !objectUrl && !$('dialog[open]') && !$('details[open]') && !$('main').scrollTop){
-          draw(false);
-        } else if(tab!=='welt'){
-          $('#apply-model').hidden=false;
-        }
+        if(tab==='heute')draw(false);
       };
     } catch { failed(); }
   }
@@ -687,7 +704,7 @@
     rows=compute(data,prefs,memory,scores);
     const current=memory.batch?.edition===data.edition;
     const stale=date<viennaDay();
-    const revision = 'v3:'+data.rows.filter(r=>enabled(r,memory) && (r.edition===data.edition || r.source)).map(r=>r.id+(r.rev||'')).join();
+    const revision = 'v4:'+data.rows.filter(r=>enabled(r,memory) && (r.edition===data.edition || r.source)).map(r=>r.id+(r.rev||'')).join();
     if (tab==='heute' && (!current || memory.batch.revision!==revision)) {
       memory.batch={edition:data.edition,revision,semantic:!!Object.keys(scores).length,ids:selection(data,rows,!memory.visited,memory).map(r=>r.id)};
       memory.visited=true;
@@ -698,7 +715,7 @@
     $('#view').innerHTML=`${masthead()}
       <main tabindex="-1"><p id="stale" class="alert" ${stale?'':'hidden'}>Gespeicherte Ausgabe vom ${short(date)} · <button data-act="refresh">Neu laden</button></p>${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}
       <div class="hint" id="model" role="status">${esc(status)}</div>
-      <button id="apply-model" class="chip" data-act="apply-model" hidden>Neue Auswahl anzeigen</button>
+      <button id="apply-model" class="chip" data-act="apply-model" ${pendingScores && tab==='heute'?'':'hidden'}>Neue Auswahl anzeigen</button>
       ${({welt:world,radar,heute:today,quellen:sources,saved:savedPage})[tab]()}</main>
       <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',quellen:'Quellen',welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
       <div role="status" id="meldung"></div>`;
@@ -730,7 +747,15 @@
     memory.radar=memory.radar.filter(t=>t!==q);
     for(const k of Object.keys(memory.notes))if(JSON.parse(k)[0]===q)delete memory.notes[k];
   }
-  let editing='';
+  let editing='', profileDraft=null, paperDraft=null;
+  function keepDraft(form){
+    if(form?.id==='profile'){
+      const d=new FormData(form);
+      profileDraft={text:d.get('text'),exclude:d.get('exclude'),name:d.get('name'),meaning:d.has('meaning')};
+    }else if(form?.id==='track')draft=form.querySelector('textarea').value;
+    else if(form?.id==='addpaper')paperDraft=Object.fromEntries(new FormData(form));
+  }
+  root.addEventListener('input',e=>keepDraft(e.target.form));
   root.addEventListener('submit',e=>{
     e.preventDefault();
     const f=e.target;
@@ -742,11 +767,13 @@
       if(!label||url.protocol!=='https:'||url.username||url.password||url.search||url.hash)
         return toast('Bitte nur Name und HTTPS-Adresse ohne Parameter oder Anmeldedaten eingeben.');
       if(memory.links.some(l=>l.url===url.href))return toast('Schon gespeichert.');
+      paperDraft=null;
       memory.links.push({label,url:url.href});
       save();draw(false);toast('Direktlink gespeichert.');return;
     }
     if(f.id==='profile'){
       const d=new FormData(f);
+      profileDraft=null;
       name=d.get('name').trim();
       prefs={text:d.get('text').trim(),exclude:d.get('exclude').trim()};
       memory.meaning=d.has('meaning');
@@ -815,7 +842,11 @@
         memory.subscriptions=[...subs];
         delete memory.batch;break;
       }
-      case 'apply-model': draw();return;
+      case 'apply-model':
+        if(!pendingScores)return;
+        scores=pendingScores;pendingScores=null;delete memory.batch;
+        showStatus('Nach Bedeutung ausgewählt · auf diesem Gerät');
+        go('heute');return;
       case 'refresh': location.reload(); return;
       case 'audio': toggleAudio();return;
       case 'close-audio': stop();paintAudio();return;
@@ -831,12 +862,14 @@
         else toast('Bitte den Quellenlink kopieren.');
         return;
       case 'watch':
+        if(draft.trim() && draft!==suggest(r) && !confirm('Entwurf durch dieses Thema ersetzen?'))return;
         editing='';draft=suggest(r);focusQuestion='';go('radar');return;
       case 'edit':
+        if(draft.trim() && draft!==q && !confirm('Entwurf durch diese Frage ersetzen?'))return;
         editing=q;draft=q;draw();$('#track textarea').focus();return;
       case 'remove':
         if(!confirm('Diese Frage mit deinen Einordnungen entfernen?'))return;
-        forgetQuestion(q);editing='';draft='';focusQuestion='';delete memory.batch;break;
+        forgetQuestion(q);if(editing===q){editing='';draft='';}focusQuestion='';delete memory.batch;break;
       case 'note':
         memory.notes[JSON.stringify([q,r.id])]=button.textContent;
         mark(r); break;
@@ -847,7 +880,7 @@
         delete memory.read[r.id];delete memory.batch;break;
       case 'idea':
         $('#profile textarea').value+=($('#profile textarea').value?', ':'')+button.textContent;
-        button.remove();return;
+        keepDraft($('#profile'));button.remove();return;
       case 'up':
       case 'down':
       case 'less':
@@ -860,6 +893,7 @@
       case 'resetvote':delete memory.votes[r.id];delete memory.batch;break;
       case 'clear':
         if(!confirm('Profil, Radar, Leseliste, Quellen, Direktlinks und Lesestand auf diesem Gerät löschen?'))return;
+        profileDraft=paperDraft=null;
         prefs={text:'',exclude:''}; name='';memory=empty();speed=1;editing='';focusQuestion='';draft='';
         put(profileKey,null);put('presse:name',null);notice='Zurückgesetzt.';break;
       default:return;
@@ -873,7 +907,7 @@
     }
   }
   save();
-  window.addEventListener('hashchange',()=>{if(route()!=='radar'){editing='';draft='';}draw();});
+  window.addEventListener('hashchange',()=>draw());
   window.addEventListener('pagehide',()=>{stop();paintAudio();});
   window.addEventListener('pageshow', event=>{
     if(!event.persisted || tab!=='heute')return;
@@ -911,7 +945,7 @@
     }catch{}
   });
   setInterval(()=>{
-    if(!document.hidden && $('#voice-state') && !playing && !request && !objectUrl && !getClips().length)checkClips();
+    if(!document.hidden && $('#voice-state') && !playing && !request && !objectUrl && getClips().length<brief.length)checkClips();
   },60000);
   draw();
   document.querySelector('.app').hidden=true;
