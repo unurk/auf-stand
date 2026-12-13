@@ -5,11 +5,29 @@ import html
 import re
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import i18n
 
 OUT_DIR = Path(__file__).resolve().parent.parent / "out"
 _BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def weiterlesen(url: str) -> str:
+    """Nur den tatsächlichen Host auswerten, nie den Titel oder URL-Pfad."""
+    try:
+        host = (urlsplit(url).hostname or "").removeprefix("www.")
+    except ValueError:
+        return "Weiterlesen"
+    if not re.fullmatch(r"[a-z0-9.-]+", host):
+        return "Weiterlesen"
+    medium = {"diepresse.com": "der Presse", "orf.at": "ORF", "wien.orf.at": "ORF Wien",
+              "tagesschau.de": "tagesschau"}.get(host, host)
+    return f"Weiterlesen bei {medium}"
+
+
+def mit_quellen(text: str) -> str:
+    return re.sub(r"\[→ Artikel\]\(([^)]+)\)", lambda m: f"[{weiterlesen(m[1])}]({m[1]})", text)
 
 
 def set_out_dir(path: str | None) -> None:

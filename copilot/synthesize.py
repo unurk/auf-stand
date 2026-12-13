@@ -319,7 +319,7 @@ def korrigiere_sprache(lagebild: str, woerter: list[str], config: dict) -> str:
     if not woerter or not _provider_configured(config):
         return lagebild
     prompt = (
-        "Du bist Schlussredakteur:in der „Presse“. Im folgenden Lagebild stehen "
+        "Du bist Schlussredakteur:in bei auf-stand. Im folgenden Lagebild stehen "
         f"englische Wörter: {', '.join(woerter)}.\n"
         "Ersetze jedes davon durch einen passenden deutschen Ausdruck. Ändere sonst "
         "NICHTS: gleiche Struktur, gleiche Überschriften, gleiche Emojis, Zahlen, "
@@ -352,7 +352,7 @@ def korrigiere_rechtschreibung(lagebild: str, config: dict, lang: str = "de") ->
         return lagebild, 0
     texte = [text for _, _, text, _ in zeilen]
     prompt = (
-        "Du bist Korrektor:in der „Presse“. Korrigiere in jeder der folgenden Zeilen "
+        "Du bist Korrektor:in bei auf-stand. Korrigiere in jeder der folgenden Zeilen "
         "ausschließlich Rechtschreib-, Tipp- und Grammatikfehler (z. B. Kongruenz von "
         "Subjekt und Verb). Ändere NICHT Inhalt, Wortwahl, Stil, Namen oder Zahlen; "
         "fehlerfreie Zeilen bleiben exakt gleich. Österreichische Standardsprache.\n"
@@ -385,7 +385,7 @@ def repariere_struktur(lagebild: str, punkte: list[int], config: dict, lang: str
     neu, warum = ("What's new:", "Why it matters:") if lang == "en" else ("Was ist neu:", "Warum es zählt:")
     nummern = ", ".join(str(n) for n in punkte)
     prompt = (
-        "Du bist Schlussredakteur:in der „Presse“. Im folgenden Lagebild fehlt bei "
+        "Du bist Schlussredakteur:in bei auf-stand. Im folgenden Lagebild fehlt bei "
         f"Punkt {nummern} die Gliederung in **{neu}** und **{warum}**.\n"
         f"Gliedere genau diese Punkte in beide Teile: **{neu}** = die Änderung, "
         f"**{warum}** = die konkrete Folge. Verwende ausschließlich Inhalt, der im "

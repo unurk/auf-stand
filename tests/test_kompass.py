@@ -122,6 +122,8 @@ def test_mobil(tmp_path, visited):
       check(find('.cover .intro').innerText.includes('ohne Anmeldung'));
       check(find('h1').innerText===(find('#stale').hidden?'Was heute zählt':'Nachrichten im Überblick'));
     }
+    check(find('.logo').firstChild.textContent==='auf-stand');
+    check(find('article .insight a').textContent.includes('Weiterlesen bei der Presse'));
     check(find('article .tag').innerText==='Original mit Abo');
     check(find('article > p').innerText==='Mieten steigen.');
     check(find('main').scrollWidth<=find('main').clientWidth);
@@ -137,6 +139,7 @@ def test_mobil(tmp_path, visited):
     find('textarea').value='Wiener Linien';
     find('textarea').dispatchEvent(new Event('input',{bubbles:true}));
     nav('welt');
+    check(!find('a[href*="/epaper"]'));
     check(find('textarea').value==='Mieten in Wien');
     nav('radar');
     check(find('textarea').value==='Wiener Linien');
@@ -176,6 +179,7 @@ def test_mobil(tmp_path, visited):
     worker.onmessage({data:{ready:true}});
     check(worker.input.interests[0]==='Energiekosten');
     worker.onmessage({data:{scores:{'int-1':{interests:[.9],questions:[0],avoid:0}}}});
+    check(find('article .insight a').textContent.includes('Weiterlesen bei Reuters'));
     check(worker.stopped && find('article .source').textContent.includes('Reuters via Google News'));
     nav('quellen');
     check(find('input[value=Reuters]').checked);

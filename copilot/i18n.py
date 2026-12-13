@@ -1,8 +1,6 @@
 """Zentrale Sprach-Tabelle für die Ausgabe-Lokalisierung.
 
-Das deutsche Presse-Produkt ist der Default ("de") — die Werte hier entsprechen
-exakt den bisher hart verdrahteten Strings, damit sich an der Presse-Ausgabe
-nichts ändert. "en" liefert die NYT-Variante (englisches „Today's Paper"-Briefing).
+Deutsch ist die Standardsprache, die NYT-Ausgabe erscheint auf Englisch.
 
 Pro Edition wird die Sprache über config.yaml (`language: de|en`) gewählt und durch
 die Pipeline gereicht. Module rufen `t(lang, key)` bzw. die Wochentag-/Monatslisten.
@@ -114,13 +112,10 @@ STRINGS: dict[str, dict] = {
         # Abend-Cliffhanger (vorausschau.format_morgen_teaser)
         "morgen_teaser_fmt": "🔭 *Morgen wichtig:* {items}",
         # HTML-Rendering (render)
-        "brand": "Die Presse · Copilot",
-        "byline": "Von der „Presse“-Redaktion",
+        "brand": "auf-stand",
+        "byline": "KI-Zusammenfassung",
         "html_lang": "de",
         "default_title": "Dein Lagebild",
-        # E-Paper (epaper.epaper_section)
-        "epaper_label": "Die Presse — E-Paper",
-        "epaper_link_text": "Aktuelle Ausgabe öffnen →",
         # Vorausschau (vorausschau.format_vorausschau)
         "vorausschau_heading": "## 📅 Diese Woche noch",
         "vorausschau_date_fmt": "{weekday} {day}. {month}.",
@@ -131,14 +126,14 @@ STRINGS: dict[str, dict] = {
         "push_body_fallback": "Dein Lagebild ist da.",
         "catchup_label": "Catch-up · die letzten Tage in 4 Minuten",
         # Teilbare Punkt-Karte (karte.py) und Podcast-Feed (podcast.py)
-        "karte_footer": "Dein Lagebild · 4× täglich · diepresse.com",
-        "podcast_title": "Die Presse · Copilot — Dein Lagebild",
+        "karte_footer": "Dein Lagebild · 4× täglich",
+        "podcast_title": "auf-stand — Dein Lagebild",
         "podcast_subtitle": "Vier Ausgaben täglich. In 90 Sekunden auf Stand.",
         "podcast_description": (
-            "Das Lagebild der „Presse“ zum Hören: viermal täglich (6, 11, 16 und 20 Uhr) "
+            "Das Lagebild von auf-stand zum Hören, viermal täglich (6, 11, 16 und 20 Uhr) "
             "die Entwicklungen, die sich materiell geändert haben — in rund 90 Sekunden."
         ),
-        "podcast_author": "Die Presse",
+        "podcast_author": "auf-stand",
     },
     "en": {
         "weekdays": [

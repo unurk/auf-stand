@@ -120,7 +120,7 @@ def send_audio(path, caption: str, chat_ids: list[str], title: str | None = None
         print("Telegram nicht konfiguriert — Audio-Versand übersprungen.")
         return
     url = f"https://api.telegram.org/bot{token}/sendAudio"
-    data = {"chat_id": "", "caption": caption, "performer": "Die Presse · Copilot"}
+    data = {"chat_id": "", "caption": caption, "performer": "auf-stand"}
     if title:
         data["title"] = title
     for chat_id in chat_ids:

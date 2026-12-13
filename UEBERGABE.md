@@ -3,8 +3,8 @@
 ## Ziel ab 13.12.2026
 
 Die App soll so nützlich sein, dass auch andere Menschen sie regelmäßig öffnen.
-Ziel sind ein verständlicher Erstbesuch in 30 Sekunden und ein Lagebild in rund
-90 Sekunden. Codex ist allein für Stabilität und Weiterentwicklung verantwortlich.
+Ziel sind ein verständlicher Erstbesuch in 30 Sekunden und ein Lagebild in höchstens
+90 Sekunden. Die messbaren Meilensteine stehen in [AGENTS.md](AGENTS.md). Codex ist allein für Stabilität und Weiterentwicklung verantwortlich.
 [AGENTS.md](AGENTS.md) ist verbindlich und ersetzt die früheren Sitzungsregeln.
 
 ## Täglicher Ablauf in Wien
@@ -32,7 +32,7 @@ Gelesen wird genau das, was die Leserin sieht: `site/archiv/<datum>-morgen.html`
 - Ausgabe da und pünktlich (spätestens 90 Min. nach 06:00; nicht Stunden zu früh)
 - Schlagzeile/Punkt-Titel gegen Text: Zahlen, Absicht ≠ Vollzug, keine fremden Aussagen
 - Wochentag gegen Datum („ab Montag" bei „1. Dezember")
-- „Heute wichtig" = Punkte, jeder Punkt mit „Weiterlesen bei der Presse"
+- „Heute wichtig" = Punkte, jeder Punkt mit „Weiterlesen bei …“ mit dem jeweiligen Medium
 - Lesezeit ≤ 90 s
 
 Kein Befund → kein Issue, keine Nachricht. Für eine andere Ausgabe oder einen

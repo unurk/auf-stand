@@ -15,6 +15,7 @@ from . import podcast as _podcast
 from . import startseite, auswahl, kompass, international
 from . import qualitaet as _qualitaet
 from . import render as _render
+from .prepare_archive import remove_epaper
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SITE_DIR = BASE_DIR / "site"
@@ -66,7 +67,7 @@ _ICON_NYT = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
              '<path d="M3.6 9h16.8M3.6 15h16.8"/>'
              '<path d="M12 3c-2 3-2 15 0 18"/><path d="M12 3c2 3 2 15 0 18"/>'
              '</svg>')
-_ICON_PRESSE = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+_ICON_AUFSTAND = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
                 'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
                 '<rect x="4" y="4" width="16" height="16" rx="2"/>'
                 '<path d="M8 9h8M8 12h5M8 15h3"/>'
@@ -82,8 +83,8 @@ _PAGE_TEMPLATE = """\
   <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="__ROOT__manifest.webmanifest">
   <script src="__ROOT__push-config.js"></script>
-  <link rel="icon" href="__ROOT__favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="__ROOT__apple-touch-icon.png">
+  <link rel="icon" href="__ROOT__zeichen.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="__ROOT__aufstand-touch.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="auf-stand">
@@ -91,7 +92,7 @@ _PAGE_TEMPLATE = """\
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <title>__TITLE__ · Die Presse · auf-stand</title>
+  <title>__TITLE__ · auf-stand</title>
   <style>
     /* Copilot · Die Presse — Richtung C „Briefing-Timeline" (Light, Presse-Stil)
        Schriften: Newsreader (editoriale Serif für Schlagzeilen), Archivo (UI + Text).
@@ -554,8 +555,7 @@ _PAGE_TEMPLATE = """\
 <div class="app">
 <div class="topbar">
   <div class="brandrow">
-    <div class="wordmark-text">Die Presse</div>
-    <div class="copilot-pill">auf-stand</div>
+    <div class="wordmark-text">auf-stand</div>
   </div>
   <div class="progress-track"><div class="progress-bar" id="__pb"></div></div>
 </div>
@@ -568,7 +568,6 @@ __CONTENT__
   <a href="__ROOT__index.html" class="tab __NAV_LAGEBILD__">__ICON_HOME__<span>Lagebild</span></a>
   <a href="__ROOT__dossier.html" class="tab __NAV_DOSSIER__">__ICON_DOSSIER__<span>Themen</span></a>
   <a href="__ROOT__archiv/index.html" class="tab __NAV_ARCHIV__">__ICON_ARCHIV__<span>Archiv</span></a>
-  <a href="https://www.diepresse.com/epaper" class="tab" target="_blank" rel="noopener">__ICON_EPAPER__<span>E-Paper</span></a>
   <a href="__ROOT__nyt/" class="tab">__ICON_NYT__<span>NYT</span></a>
 </nav>
 </div>
@@ -856,11 +855,11 @@ _NYT_PAGE_TEMPLATE = (
         "<html lang=\"en\">"
     )
     .replace(
-        "<title>__TITLE__ · Die Presse · auf-stand</title>",
+        "<title>__TITLE__ · auf-stand</title>",
         "<title>__TITLE__ · NYT Briefing</title>"
     )
     .replace(
-        "<div class=\"wordmark-text\">Die Presse</div>",
+        "<div class=\"wordmark-text\">auf-stand</div>",
         "<div class=\"wordmark-text\">New York Times</div>"
     )
     .replace(
@@ -876,13 +875,13 @@ _NYT_PAGE_TEMPLATE = (
         "<span>Archive</span>"
     )
     .replace(
-        "<a href=\"https://www.diepresse.com/epaper\" class=\"tab\" target=\"_blank\" rel=\"noopener\">__ICON_EPAPER__<span>E-Paper</span></a>",
-        "<a href=\"__NYT_EPAPER_URL__\" class=\"tab\" target=\"_blank\" rel=\"noopener\">__ICON_EPAPER__<span>Today's Paper</span></a>"
+        '<a href="__ROOT__nyt/" class="tab">__ICON_NYT__<span>NYT</span></a>',
+        '<a href="__NYT_EPAPER_URL__" class="tab" target="_blank" rel="noopener">'
+        "__ICON_EPAPER__<span>Today's Paper</span></a>"
+        '<a href="__ROOT__../" class="tab">__ICON_AUFSTAND__<span>auf-stand</span></a>'
     )
-    .replace(
-        "<a href=\"__ROOT__nyt/\" class=\"tab\">__ICON_NYT__<span>NYT</span></a>",
-        "<a href=\"__ROOT__../\" class=\"tab\">__ICON_PRESSE__<span>Presse</span></a>"
-    )
+    .replace("__ROOT__zeichen.svg", "__ROOT__../zeichen.svg")
+    .replace("__ROOT__aufstand-touch.png", "__ROOT__../aufstand-touch.png")
     # JS timeline: German → English countdown strings
     .replace("if(mins<1) return 'gleich';", "if(mins<1) return 'now';")
     .replace(
@@ -923,7 +922,7 @@ _NYT_PAGE_TEMPLATE = (
 
 
 def _render_page(title: str, content: str, active: str, root: str = "") -> str:
-    """Füllt das Presse-Page-Template mit Inhalt und aktivem Tab."""
+    """Füllt die deutsche Seitenvorlage."""
     nav = {"lagebild": "", "dossier": "", "archiv": ""}
     if active in nav:
         nav[active] = "active"
@@ -937,7 +936,6 @@ def _render_page(title: str, content: str, active: str, root: str = "") -> str:
         .replace("__ICON_HOME__", _ICON_HOME)
         .replace("__ICON_DOSSIER__", _ICON_DOSSIER)
         .replace("__ICON_ARCHIV__", _ICON_ARCHIV)
-        .replace("__ICON_EPAPER__", _ICON_EPAPER)
         .replace("__ICON_NYT__", _ICON_NYT)
         .replace("__CONTENT__", content)
     )
@@ -962,7 +960,7 @@ def _render_nyt_page(
         .replace("__ICON_DOSSIER__", _ICON_DOSSIER)
         .replace("__ICON_ARCHIV__", _ICON_ARCHIV)
         .replace("__ICON_EPAPER__", _ICON_EPAPER)
-        .replace("__ICON_PRESSE__", _ICON_PRESSE)
+        .replace("__ICON_AUFSTAND__", _ICON_AUFSTAND)
         .replace("__NYT_EPAPER_URL__", epaper_url)
         .replace("__CONTENT__", content)
     )
@@ -980,7 +978,7 @@ _RESSORT_HUE = {
     "business": 175, "technology": 150, "science": 150, "climate": 130,
 }
 
-_BYLINE = 'Von der „Presse"-Redaktion'
+_BYLINE = _i18n.t("de", "byline")
 _NYT_BYLINE = "By the New York Times briefing desk"
 
 
@@ -1053,7 +1051,7 @@ def _next_edition_hint(edition: str, lang: str = "de") -> str:
     return (
         '<p class="next-edition">'
         f"Nächstes Lagebild: {when} {_EDITION_TIME[nxt]} Uhr · "
-        "Die Presse kuratiert um 6, 11, 16 &amp; 20 Uhr"
+        "Ausgaben um 6, 11, 16 &amp; 20 Uhr"
         "</p>"
     )
 
@@ -1309,7 +1307,7 @@ def _enhance_content(content: str, datum: str = "", edition: str = "", lang: str
             )
         else:
             content = re.sub(
-                r'\(([^)]{2,60})\)\s*(?=<a[^>]*>→ Artikel</a>)', _meta_tag, content
+                r'\(([^)]{2,60})\)\s*(?=<a[^>]*>(?:→ Artikel|Weiterlesen[^<]*)</a>)', _meta_tag, content
             )
     # Nummerierte Emojis + optionale Topic-Emojis am Anfang von h2-Titeln entfernen
     content = re.sub(
@@ -1326,11 +1324,12 @@ def _enhance_content(content: str, datum: str = "", edition: str = "", lang: str
         )
     else:
         content = re.sub(
-            r'<a href="([^"]+)">→ Artikel</a>',
-            r'<a class="source-link" href="\1">Weiterlesen bei der Presse →</a>',
+            r'<a href="([^"]+)">(?:→ Artikel|Weiterlesen[^<]*)</a>',
+            lambda m: f'<a class="source-link" href="{m[1]}">{_render.weiterlesen(m[1])} →</a>',
             content,
         )
-    # E-Paper-Paragraph (📰) entfernen — steht bereits in der Tab-Leiste.
+    # Historische E-Paper-Absätze entfernen.
+    content = remove_epaper(content)
     content = re.sub(r'\s*<p>[^<]*📰.*?</p>', '', content, flags=re.DOTALL)
     # Done-Box: Emoji und ungültige <em>-Tags bereinigen.
     content = re.sub(
@@ -1839,7 +1838,7 @@ _PUSH_SECTION = """
 
 
 def build_archiv_index(editions: list, lang: str = "de", site_dir: Path | None = None,
-                       epaper_url: str = "https://www.diepresse.com/epaper") -> None:
+                       epaper_url: str = "https://www.nytimes.com/section/todayspaper") -> None:
     """Erzeugt archiv/index.html als Karten-Raster."""
     _site = site_dir or SITE_DIR
     _archiv = _site / "archiv"
@@ -1861,8 +1860,8 @@ def build_archiv_index(editions: list, lang: str = "de", site_dir: Path | None =
 
 
 _MANIFEST = {
-    "name": "Auf Stand · Dein Briefing",
-    "short_name": "Auf Stand",
+    "name": "auf-stand · Dein Briefing",
+    "short_name": "auf-stand",
     "description": "Dein tägliches Briefing aus deinen Nachrichtenquellen.",
     "lang": "de-AT",
     "dir": "ltr",
