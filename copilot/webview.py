@@ -1899,86 +1899,13 @@ _NYT_MANIFEST = {
     ],
 }
 
-_SERVICE_WORKER = """\
-const CACHE = 'copilot-v2';
-const SHELL = ['./', './index.html', './dossier.html', './archiv/index.html',
-  './icon-192.png', './icon-512.png', './apple-touch-icon.png', './die-presse-logo.png'];
-
-self.addEventListener('install', function(e){
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(function(c){
-    return Promise.all(SHELL.map(function(u){ return c.add(u).catch(function(){}); }));
-  }));
-});
-
-self.addEventListener('activate', function(e){
-  e.waitUntil(caches.keys().then(function(keys){
-    return Promise.all(keys.filter(function(k){ return k !== CACHE; })
-      .map(function(k){ return caches.delete(k); }));
-  }).then(function(){ return self.clients.claim(); }));
-});
-
-self.addEventListener('fetch', function(e){
-  var req = e.request;
-  if(req.method !== 'GET') return;
-  // cache:'no-store' heißt: nie aus dem Cache bedienen, nie cachen — u. a. der
-  // Engagement-Zähler. Ohne diese Ausnahme beantwortete der Cache-first-Zweig
-  // für fremde Origins (Fonts) auch Zähler-Requests aus dem Cache.
-  if(req.cache === 'no-store') return;
-  var url = new URL(req.url);
-  if(url.origin !== self.location.origin){
-    e.respondWith(caches.open(CACHE).then(function(c){
-      return c.match(req).then(function(hit){
-        return hit || fetch(req).then(function(res){
-          try { c.put(req, res.clone()); } catch(err){}
-          return res;
-        }).catch(function(){ return hit; });
-      });
-    }));
-    return;
-  }
-  e.respondWith(fetch(req).then(function(res){
-    if(res && res.ok){
-      var copy = res.clone();
-      caches.open(CACHE).then(function(c){ c.put(req, copy); });
-    }
-    return res;
-  }).catch(function(){
-    return caches.match(req).then(function(hit){
-      return hit || caches.match('./index.html');
-    });
-  }));
-});
-
-self.addEventListener('push', function(e){
-  var d = {};
-  try { d = e.data.json(); } catch(err){}
-  e.waitUntil(self.registration.showNotification(d.title || 'auf-stand', {
-    body: d.body || '', icon: './icon-192.png', badge: './icon-192.png',
-    data: { url: d.url || './index.html' }, tag: 'lagebild'
-  }));
-});
-
-self.addEventListener('notificationclick', function(e){
-  e.notification.close();
-  var target = (e.notification.data && e.notification.data.url) || './index.html';
-  e.waitUntil(clients.matchAll({type:'window'}).then(function(list){
-    for(var i=0;i<list.length;i++){ if('focus' in list[i]) return list[i].focus(); }
-    if(clients.openWindow) return clients.openWindow(target);
-  }));
-});
-"""
-
-_NYT_SERVICE_WORKER = _SERVICE_WORKER.replace(
-    "const CACHE = 'copilot-v2';",
-    "const CACHE = 'nyt-briefing-v1';"
-).replace(
-    "const SHELL = ['./', './index.html', './dossier.html', './archiv/index.html',\n"
-    "  './icon-192.png', './icon-512.png', './apple-touch-icon.png', './die-presse-logo.png'];",
-    "const SHELL = ['./', './index.html', './dossier.html', './archiv/index.html'];"
-).replace(
-    "tag: 'lagebild'",
-    "tag: 'nyt-briefing'"
+_SERVICE_WORKER = Path(__file__).with_name("service-worker.js").read_text(encoding="utf-8")
+_NYT_SERVICE_WORKER = (
+    _SERVICE_WORKER.replace("aufstand-news-v3", "aufstand-nyt-v2")
+    .replace("copilot-v2", "nyt-briefing-v1")
+    .replace(",\n  './aufstand-192.png', './aufstand-512.png', './aufstand-touch.png', './zeichen.svg'", "")
+    .replace("./aufstand-192.png", "./icon-192.png")
+    .replace("tag: 'lagebild'", "tag: 'nyt-briefing'")
 )
 
 
@@ -2160,7 +2087,7 @@ def _build_presse_site() -> Path:
         if (archiv_dir / mp3_name).exists():
             content = _insert_after_header(content, _audio_player(mp3_name))
         branded = _render_page(
-            _label(d, edition, "de"), content + _zaehler_script(config), "archiv", root="../"
+            _label(d, edition, "de"), content, "archiv", root="../"
         )
         path.write_text(branded, encoding="utf-8")
 

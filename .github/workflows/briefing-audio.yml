@@ -62,7 +62,10 @@ jobs:
           retention-days: 2
       - name: Prepare edition
         if: github.event_name != 'pull_request'
-        run: python copilot/briefing_audio.py
+        run: |
+          python copilot/prepare_archive.py
+          python copilot/briefing_audio.py
+          node copilot/check_edition.cjs --audio
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

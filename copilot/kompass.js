@@ -148,52 +148,58 @@
       const publicValue=row.urgent ? 1 : row.edition ? (row.position===0?.85:.65) : .15;
       const impact=direct?1:watches.length?.8:semantic?.65:hits.length?.45:0;
       const insight=!hits.length && !semantic && !liked && !watches.length && row.fact && row.next ? 1 : 0;
-      const score=30*relevant+25*fresh+20*publicValue+15*impact+10*insight;
+      const reduced=Object.values(memory.votes).some(v=>v.less && v.keys.some(t=>match(t,text)));
+      const score=(reduced?-24:0)+30*relevant+25*fresh+20*publicValue+15*impact+10*insight;
       return {...row,hits,watches,semantic,direct,seen,changed,excluded,liked,score,days:age(row.date),
         muted:vote && !vote.up};
     }).sort((a,b)=>b.score-a.score || b.date.localeCompare(a.date));
   }
+  // Conservative clustering. A shared subject alone is not an event.
+  function sameEvent(a,b) {
+    if(a.id===b.id || (a.link && a.link===b.link) || lex(a.title)===lex(b.title))return true;
+    if(origin(a)===origin(b) || Math.abs(a.days-b.days)>1)return false;
+    const keys=r=>tokens(r.title).filter(t=>t.length>=4 || /^\d+$/.test(t));
+    const x=keys(a),y=keys(b);
+    const numbers=list=>list.filter(t=>/^\d+$/.test(t)).sort().join();
+    if(numbers(x)!==numbers(y))return false;
+    const shared=x.filter(t=>y.includes(t));
+    const qualifiers=/\b(nicht|kein\w*|dementiert|steigt|sinkt|abgelehnt|beschlossen|widerspricht|stoppt)\b/g;
+    if(String(norm(a.title).match(qualifiers))!==String(norm(b.title).match(qualifiers)))return false;
+    return shared.length>=3 && shared.length>=Math.min(x.length,y.length)*.6 &&
+      shared.some(t=>t.length>=7 && !geo(t));
+  }
   function selection(data,rows,first,memory={}) {
     const usable=rows.filter(r=>!r.seen && !r.muted && !r.excluded && r.days>=0 && r.days<=2);
-    const editorial=usable.filter(r=>r.edition===data.edition ||
-      (!first && r.fact && r.days<=1 && (!r.earlier.length || r.changed)));
-    const extra=usable.filter(r=>r.hits.length || r.watches.length || r.semantic || r.liked || r.direct);
-    const sorted=unique([...editorial,...extra]).sort((a,b)=>b.score-a.score);
-    // Supplement short editions with one recent headline per German language source.
+    const priority=usable.filter(r=>r.edition===data.edition ||
+      (!first && !r.source && r.fact && r.days<=1 && (!r.earlier.length || r.changed)) ||
+      r.hits.length || r.watches.length || r.semantic || r.liked || r.direct);
     const local=usable.filter(r=>r.source && german.includes(r.source) && r.days<=1);
-    for(const source of unique(local.map(origin))) {
-      if(sorted.length>=5)break;
-      if(!sorted.some(r=>origin(r)===source))sorted.push(local.find(r=>origin(r)===source));
+    const pool=unique([...priority,...local]);
+    if(memory.mode==='subs'||memory.mode==='free'||memory.disabled?.includes('Die Presse'))
+      for(const row of usable)if(!pool.includes(row))pool.push(row);
+    const result=[];
+    const lead=usable.find(r=>r.edition===data.edition);
+    function add(row){
+      if(result.length>=5 || result.some(t=>sameEvent(row,t)))return;
+      if(isEnglish(row) && result.filter(isEnglish).length>=2)return;
+      result.push(row);
     }
-    if(memory.mode==='subs' || (!sorted.length && (memory.mode==='free' || memory.disabled?.includes('Die Presse')))) {
-      for(const row of usable)if(!sorted.includes(row))sorted.push(row);
-    }
-    // Ein Platz bleibt für die wichtigste aktuelle Nachricht reserviert.
-    const lead=editorial.find(r=>r.edition===data.edition);
-    const result=[],titles=new Set(),links=new Set();
-    const deferred=[];
-    // Prefer a second perspective when two sources cover the same interest.
-    for(const row of sorted){
-      if(row.source && result.some(r=>r.source===row.source)){
-        deferred.push(row);continue;
-      }
-      if(isEnglish(row) && result.filter(isEnglish).length>=2)continue;
-      const key=lex(row.title);
-      if(titles.has(key) || (row.link && links.has(row.link)))continue;
-      titles.add(key);links.add(row.link);result.push(row);
-      if(result.length===5)break;
-    }
-    if(result.length<5) {
-      const second=deferred.find(r=>(!isEnglish(r) || result.filter(isEnglish).length<2) && !titles.has(lex(r.title)) && (!r.link || !links.has(r.link)));
-      if(second)result.push(second);
-    }
-    if (lead && !result.includes(lead)) {
-      const identical=result.findIndex(r=>lex(r.title)===lex(lead.title) || (r.link && r.link===lead.link));
-      result[identical<0?Math.min(result.length,4):identical]=lead;
+    if(lead)add(lead);
+    // Prefer multiple publishers, then fill open slots, even with one feed.
+    for(const group of [priority,local,pool]){
+      for(const row of group)if(!result.some(t=>origin(t)===origin(row)))add(row);
+      for(const row of group)add(row);
     }
     return result.sort((a,b)=>b.score-a.score);
   }
-  if (typeof document==='undefined') { module.exports={compute,selection,parse,job,enabled}; return; }
+  function viennaDay(now=new Date()){
+    return now.toLocaleDateString('sv-SE',{timeZone:'Europe/Vienna'});
+  }
+  function ageLabel(d,today=viennaDay()){
+    const age=(Date.parse(today)-Date.parse(d))/86400000;
+    return age===0?'Heute':age===1?'Gestern':d.slice(8,10)+'.'+d.slice(5,7)+'.';
+  }
+  if (typeof document==='undefined') { module.exports={compute,selection,parse,job,enabled,sameEvent,ageLabel}; return; }
 
   const root=document.getElementById('briefing');
   const data=JSON.parse(document.getElementById('briefing-data').textContent);
@@ -250,11 +256,13 @@
   let manifest=null, loading=null, request=null, objectUrl='', checkedClips=0;
   const speedOptions=[.85,1,1.15,1.3,1.5];
   let speed=speedOptions.includes(memory.speed)?memory.speed:1;
+  let loadedClips=[];
   function getClips(){
+    if(objectUrl)return loadedClips;
     if(!manifest || manifest.edition!==data.edition || !brief.length)return [];
     const clips=brief.map(r=>manifest.clips?.[r.id]);
-    return clips.every((c,i)=>c && c.title===brief[i].title && c.fact===(brief[i].fact||'')
-      && /^[a-f0-9]{64}\.mp3$/.test(c.file) && c.seconds>0 && c.seconds<190)?clips:[];
+    return clips.filter((c,i)=>c && c.title===brief[i].title && c.fact===(brief[i].fact||'')
+      && /^[a-f0-9]{64}\.mp3$/.test(c.file) && c.seconds>0 && c.seconds<190);
   }
   function stop(){
     request?.abort();request=null;
@@ -264,11 +272,18 @@
       player.pause();player.removeAttribute('src');player.load();
     }
     if(objectUrl)URL.revokeObjectURL(objectUrl);
-    objectUrl='';playing=false;
+    objectUrl='';loadedClips=[];playing=false;
     if(speech){speech=null;window.speechSynthesis?.cancel();}
   }
   function paintAudio(){
     const button=$('[data-act=audio]');
+    const dock=$('#dock');
+    dock.hidden=!objectUrl&&!speech&&!request;
+    $('#dock-stop').hidden=!!objectUrl;
+    $('#dock-stop').textContent=request?'Laden abbrechen':'Vorlesen stoppen';
+    $('#recording').hidden=!objectUrl;
+    $('#audio-tools').hidden=!objectUrl;
+    $('#speed').textContent=String(speed).replace('.',',')+'×';
     if(!button)return;
     const clips=getClips();
     const voices=unique(clips.map(c=>c.lang==='en'?'Alba':'Jürgen')).join(' & ');
@@ -279,11 +294,8 @@
         playing?(speech?icon('stop')+' Stoppen':icon('pause')+' Pause'):
         objectUrl&&!player.ended?icon('play')+' Weiter':playLabel();
     msg.textContent=speech?'Gerätestimme':busy?'Audio wird geladen …':
-      voices?'KI-Stimme · '+voices:loading?'Audio wird geprüft …':'Noch keine Aufnahme';
-    $('#audio-tools').hidden=!objectUrl;
-    $('#device-audio').hidden=!!(busy||objectUrl||speech||voices||loading||!window.speechSynthesis);
-    $('#speed').textContent=String(speed).replace('.',',')+'×';
-    player.hidden=!objectUrl;
+      voices?(clips.length<brief.length?clips.length+' von '+brief.length+' vertont · ':'KI-Stimme · ')+voices:loading?'Audio wird geprüft …':'Noch keine Aufnahme';
+    $('#device-audio').hidden=!!(busy||objectUrl||speech||(voices&&clips.length===brief.length)||loading||!window.speechSynthesis);
   }
   function checkClips(force=false){
     if(loading)return loading;
@@ -291,7 +303,7 @@
     checkedClips=Date.now();
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),9000);
-    loading=fetch('stimmen/index.json',{cache:'no-store',signal:controller.signal})
+    loading=fetch('stimmen/index.json',{cache:'reload',signal:controller.signal})
       .then(resp=>{if(!resp.ok)throw Error();return resp.json();})
       .then(index=>{if(index.edition===data.edition)manifest=index;})
       .catch(()=>{}).finally(()=>{loading=null;clearTimeout(timeout);paintAudio();});
@@ -308,6 +320,7 @@
   }
   function audioFailed(){
     stop();paintAudio();
+    if(!$('#device-audio'))return toast('Audio nicht verfügbar.');
     $('#device-audio').hidden=!window.speechSynthesis;
     $('#voice-state').textContent='Audio nicht verfügbar. Erneut versuchen.';
   }
@@ -330,7 +343,7 @@
         toast('Noch keine Aufnahme für diese Auswahl. Nutze vorerst die Gerätestimme.');
         return;
       }
-      const parts=await Promise.all(clips.map(async clip=>{
+      const results=await Promise.allSettled(clips.map(async clip=>{
         const res=await fetch('stimmen/'+clip.file,{signal:task.signal});
         if(!res.ok)throw Error();
         const bytes=new Uint8Array(await res.arrayBuffer());
@@ -338,14 +351,17 @@
         return bytes;
       }));
       if(request!==task)return;
-      request=null;
+      const parts=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
+      if(!parts.length)throw Error('No playable clips');
+      loadedClips=clips.filter((_,i)=>results[i].status==='fulfilled');
+      if(parts.length<brief.length)toast(parts.length+' von '+brief.length+' Beiträgen verfügbar.');
       // One local MP3 supports scrubbing and uninterrupted transitions on mobile.
       objectUrl=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));
       player.onplay=()=>{playing=true;paintAudio();};
       player.onpause=player.onended=()=>{playing=false;paintAudio();};
       player.onerror=audioFailed;
       player.defaultPlaybackRate=speed;
-      player.src=objectUrl;paintAudio();playTrack(player);
+      request=null;player.src=objectUrl;paintAudio();playTrack(player);
     }catch{if(request===task)audioFailed();}
     finally{clearTimeout(timeout);}
   }
@@ -366,11 +382,15 @@
     return `<section class="voice-box" aria-label="Audiobriefing">
       <div class="voice-line"><span id="voice-state" role="status">Audio wird geprüft …</span>
       <button id="device-audio" hidden data-act="device">Gerätestimme nutzen</button>
+      </div></section>`;
+  }
+  // The actual media element lives outside the view that changes on navigation.
+  root.innerHTML=`<div id="view"></div><section id="dock" aria-label="Wiedergabe" hidden>
+      <button id="dock-stop" data-act="close-audio"></button>
       <div id="audio-tools" hidden><button data-act="speed" id="speed" aria-label="Tempo ändern"></button>
-      <button data-act="close-audio" aria-label="Player schließen">${icon('close')}</button></div></div>
+      <button data-act="close-audio" aria-label="Player schließen">${icon('close')}</button></div>
       <audio controls playsinline preload="metadata" hidden id="recording" aria-label="Persönliches Briefing"></audio>
     </section>`;
-  }
   function reason(r){
     if(r.watches.length && !r.direct) return 'Dein Radar · '+r.watches[0];
     if(r.direct) return 'KI-Einordnung für '+r.group+(r.effect?' · '+r.effect:'');
@@ -389,13 +409,16 @@
     return r.premium || /\[premium\]/i.test(r.title)?'Abo':'';
   }
   const linkAttrs='target="_blank" rel="noopener noreferrer"';
-  const eventDate=r=>r.date===date?'Heute':short(r.date);
+  const eventDate=r=>ageLabel(r.date);
   function pin(r) {
     const marked=!!memory.saved[r.id];
     return `<button class="round pin" data-act="pin" aria-pressed="${marked}" aria-label="${marked?'Aus Leseliste entfernen':'Für später speichern'}">${icon('saved')}</button>`;
   }
   function card(r){
     const type=access(r);
+    const also=rows.filter(t=>t.id!==r.id && origin(t)!==origin(r) && t.link!==r.link &&
+      !t.muted && !t.excluded && t.days<=2 && sameEvent(r,t));
+    const sources=unique(also.map(origin)).map(name=>also.find(t=>origin(t)===name));
     const personalised=r.changed||r.watches.length||r.semantic||r.hits.length||r.liked||r.direct;
     return `<article data-story="${esc(r.id)}">
       <div class="bylineNew"><a class="source" href="${esc(r.link)}" ${linkAttrs}>${badge(origin(r))}${esc(publisher(r))}</a>
@@ -404,6 +427,7 @@
       </div>
       <h2 ${isEnglish(r)?'lang="en"':''}><a href="${esc(r.link)}" ${linkAttrs}>${esc(title(r))}${r.fact?'':' '+icon('arrow')}</a></h2>
       ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
+      ${sources.length?'<div class="other">Auch bei '+sources.map(t=>'<a href="'+esc(t.link)+'" '+linkAttrs+'>'+esc(publisher(t))+' '+icon('arrow')+'</a>').join(' ')+'</div>':''}
       ${personalised?'<div class="why">'+icon('spark')+esc(r.changed?'Aktualisiert':reason(r))+'</div>':''}
       <div class="storybar">
         <details><summary>${r.why||r.next?'Einordnung':'Details'} ${icon('more')}</summary>
@@ -413,7 +437,8 @@
           ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
           <a class="simple" href="${esc(r.link)}" ${linkAttrs}>Zum Original ${icon('arrow')}</a>
           <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
-          <button data-act="down">Weniger davon</button><button data-act="share">Teilen</button></div>
+          <button data-act="down">Artikel ausblenden</button>
+          ${suggest(r)?'<button data-act="less">Seltener · '+esc(suggest(r))+'</button>':''}<button data-act="share">Teilen</button></div>
           </div>
         </details>
         <div class="quick"><button class="round" data-act="watch" aria-label="Im Radar beobachten">${icon('radar')}</button>
@@ -433,20 +458,30 @@
     const missed=rows.filter(r=>r.edition===data.edition && (r.excluded||r.muted)).length;
     const read=rows.filter(r=>r.seen && r.days<3);
     const panel=slot==='abend' ? rows.filter(r=>r.days===0 && r.fact && !r.excluded && !r.muted) : [];
-    const finished=!n && (memory.batch.ids.length>0 || read.some(r=>r.edition===data.edition));
-    const welcome=n?greeting+(name?', '+name:'')+'.':finished?'Du bist auf Stand.':'Keine Treffer.';
+    const batch=memory.batch.ids.map(byId).filter(Boolean);
+    const hidden=batch.filter(r=>!r.seen && (r.excluded||r.muted)).length;
+    const finished=!n && !hidden && (batch.length?batch.every(r=>r.seen):read.some(r=>r.edition===data.edition));
+    const noSubs=memory.mode==='subs' && !memory.subscriptions.length;
+    const older=memory.mode==='subs' && rows.find(r=>r.days>2 && !r.muted && !r.excluded);
+    const emptyText=finished?'Du hast alle Meldungen dieser Auswahl gelesen.':
+      hidden?'Du hast die übrigen Meldungen ausgeblendet.':
+      noSubs?'Markiere deine Abos unter Quellen oder ändere deine Auswahl.':
+      memory.mode==='subs' && !rows.length?'Prüfe, ob deine abonnierten Quellen aktiviert sind.':
+      'Für diese Auswahl gibt es gerade keine neuen Meldungen.';
+    const welcome=n?greeting+(name?', '+name:'')+'.':finished?'Du bist auf Stand.':hidden?'Auswahl ausgeblendet.':'Keine neue Ausgabe.';
     const scope=modes[memory.mode]||'Alle Quellen';
     return `<div class="cover">
       <div class="coverText">
-        <div class="edition">${n?icon('wave'):''}${slot==='catchup'||edition==='Ausgabe'?edition:edition+'ausgabe'}</div>
+        <div class="edition">${n?icon('wave'):''}${slot==='catchup'||edition==='Ausgabe'?edition:(slot==='mittag'||slot==='nachmittag'?edition+'s':edition)+'ausgabe'}</div>
         <h1>${esc(welcome)}</h1>
       </div>
         ${n?'<button class="listen" data-act="audio">'+playLabel()+'</button>':
-          '<a class="listen" href="'+(finished?'#radar':'#quellen')+'">'+(finished?'Zum Radar':n?n+' Meldungen':'Quellen wählen')+'</a>'}
+          '<a class="listen" href="'+(finished?'#radar':hidden?'#welt':'#quellen')+'">'+(finished?'Zum Radar':hidden?'Feedback prüfen':'Quellen wählen')+'</a>'}
       ${n?playerMarkup():''}
     </div>
     ${n?'<div class="sectionHead"><b>Dein Briefing <span>'+n+'</span></b><a href="#quellen">'+icon('adjust')+scope+'</a></div>':
-        '<p class="sub">'+(finished?'Du hast alle Meldungen dieser Auswahl gelesen.':memory.mode==='subs'?'Markiere deine Abos unter Quellen oder ändere deine Auswahl.':'Für diese Auswahl gibt es gerade keine neuen Meldungen.')+'</p>'}
+        '<p class="sub">'+emptyText+'</p>'}
+    ${!n && !hidden && !finished && older?'<h3>Zuletzt veröffentlicht</h3>'+mini(older):''}
     ${brief.map(card).join('')}
     ${n?'<button class="primary wide" data-act="finish">'+icon('check')+' Briefing abschließen</button>':''}
     ${!prefs.text&&!memory.radar.length?'<a class="invite" href="#welt"><b>Was interessiert dich?</b><span>Dein Briefing personalisieren</span>'+icon('arrow')+'</a>':''}
@@ -573,7 +608,7 @@
       <p class="sub">Was sollte Auf Stand wissen, um die richtigen Nachrichten für dich zu finden?</p>
       <form id="profile" autocomplete="off">
       <label>Deine Interessen<textarea name="text" rows="5" maxlength="600" spellcheck="false" placeholder="Ich wohne in Wien zur Miete und verfolge, wie sich KI auf den Strombedarf auswirkt.">${esc(prefs.text)}</textarea></label>
-      <label>Weniger davon<input name="exclude" maxlength="200" value="${esc(prefs.exclude)}" placeholder="z. B. Fußball, Promis"></label>
+      <label>Themen ausblenden<input name="exclude" maxlength="200" value="${esc(prefs.exclude)}" placeholder="z. B. Fußball, Promis"></label>
       <fieldset class="matching">
         <label><input name="meaning" type="checkbox" ${memory.meaning?'checked':''}>Nach Bedeutung auswählen</label>
         <p class="hint">Vergleicht deine Interessen und Radarfragen auch mit anders formulierten englischen und deutschen Texten. Der erste Download von jsDelivr und Hugging Face umfasst ca. 135 MB.</p>
@@ -583,7 +618,7 @@
       <p class="hint">Dein Text, dein Radar und dein Lesestand bleiben in diesem Browser.</p>
       <button class="primary wide">Briefing aktualisieren</button></form>
       <details><summary>Feedback und Lesestand ${icon('more')}</summary>
-        ${votes.map(([k,v])=>'<div class="mini" data-story="'+esc(k)+'"><small>'+(v.up?'Relevant':'Ausgeblendet')+'</small>'+esc(v.title)+'<button data-act="resetvote">Zurücknehmen</button></div>').join('') || '<p class="hint">Noch keine Bewertungen.</p>'}
+        ${votes.map(([k,v])=>'<div class="mini" data-story="'+esc(k)+'"><small>'+(v.up?'Relevant':v.less?'Seltener':'Ausgeblendet')+'</small>'+esc(v.title)+'<button data-act="resetvote">Zurücknehmen</button></div>').join('') || '<p class="hint">Noch keine Bewertungen.</p>'}
         <p class="hint">Gelesene Quellen und Bewertungen werden für bis zu 30 Tage berücksichtigt.</p>
         <button data-act="clear">Profil, Radar und Lesestand zurücksetzen</button></details>
       <details><summary>Wie wird ausgewählt? ${icon('more')}</summary>
@@ -644,23 +679,24 @@
     } catch { failed(); }
   }
   function draw(reset=true){
-    stop();
+    const before=brief?.map(r=>r.id).join();
     tab=route();
     const previous=$('main')?.scrollTop||0;
     syncModel();
 
     rows=compute(data,prefs,memory,scores);
     const current=memory.batch?.edition===data.edition;
-    const stale=Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Vienna'}))-Date.parse(date)>86400000;
-    const revision = data.rows.filter(r=>enabled(r,memory) && (r.edition===data.edition || r.source)).map(r=>r.id+(r.rev||'')).join();
+    const stale=date<viennaDay();
+    const revision = 'v3:'+data.rows.filter(r=>enabled(r,memory) && (r.edition===data.edition || r.source)).map(r=>r.id+(r.rev||'')).join();
     if (tab==='heute' && (!current || memory.batch.revision!==revision)) {
       memory.batch={edition:data.edition,revision,semantic:!!Object.keys(scores).length,ids:selection(data,rows,!memory.visited,memory).map(r=>r.id)};
       memory.visited=true;
       save();
     }
     brief=(memory.batch?.ids||[]).map(byId).filter(r=>r&&!r.seen&&!r.muted&&!r.excluded);
-    root.innerHTML=`${masthead()}
-      <main tabindex="-1">${stale?'<p class="alert">Gespeicherte Ausgabe vom '+short(date)+' · <button data-act="refresh">Neu laden</button></p>':''}${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}
+    if(before!==brief.map(r=>r.id).join() && (objectUrl||request||speech))stop();
+    $('#view').innerHTML=`${masthead()}
+      <main tabindex="-1"><p id="stale" class="alert" ${stale?'':'hidden'}>Gespeicherte Ausgabe vom ${short(date)} · <button data-act="refresh">Neu laden</button></p>${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}
       <div class="hint" id="model" role="status">${esc(status)}</div>
       <button id="apply-model" class="chip" data-act="apply-model" hidden>Neue Auswahl anzeigen</button>
       ${({welt:world,radar,heute:today,quellen:sources,saved:savedPage})[tab]()}</main>
@@ -668,7 +704,8 @@
       <div role="status" id="meldung"></div>`;
     root.dataset.tab=tab;
     appearance();
-    if($('#recording')){checkClips();paintAudio();}
+    if($('#voice-state'))checkClips();
+    paintAudio();
     $('main').scrollTop=reset?0:previous;
     if(notice){toast(notice);notice='';}
   }
@@ -758,7 +795,10 @@
         if(memory.saved[id])delete memory.saved[id];
         else if(r)memory.saved[id]={id,title:r.title,link:r.link,date:r.date,source:r.source,premium:r.premium};
         save();
-        if(tab==='saved')draw(false);else button.setAttribute('aria-pressed',String(!!memory.saved[id]));
+        if(tab==='saved')draw(false);else {
+          button.setAttribute('aria-pressed',String(!!memory.saved[id]));
+          button.setAttribute('aria-label',memory.saved[id]?'Aus Leseliste entfernen':'Für später speichern');
+        }
         toast(memory.saved[id]?'In der Leseliste gespeichert.':'Aus der Leseliste entfernt.');return;
       }
       case 'unlink':
@@ -810,10 +850,12 @@
         button.remove();return;
       case 'up':
       case 'down':
+      case 'less':
         if(act==='up' && memory.votes[r.id]?.up)delete memory.votes[r.id];
-        else memory.votes[r.id]={title:title(r),keys:tokens(suggest(r)),up:act==='up'};
+        else memory.votes[r.id]={title:title(r),keys:tokens(suggest(r)),up:act==='up',less:act==='less'};
         memory.days[r.id]=date;
-        notice=act==='up'?'Feedback gespeichert.':'Ausgeblendet. In „Meine Welt“ rückgängig machen.';
+        if(act==='less')delete memory.batch;
+        notice=act==='less'?'Ähnliche Themen werden seltener gezeigt.':act==='up'?'Feedback gespeichert.':'Ausgeblendet. In „Meine Welt“ rückgängig machen.';
         break;
       case 'resetvote':delete memory.votes[r.id];delete memory.batch;break;
       case 'clear':
@@ -832,7 +874,7 @@
   }
   save();
   window.addEventListener('hashchange',()=>{if(route()!=='radar'){editing='';draft='';}draw();});
-  window.addEventListener('pagehide',stop);
+  window.addEventListener('pagehide',()=>{stop();paintAudio();});
   window.addEventListener('pageshow', event=>{
     if(!event.persisted || tab!=='heute')return;
     memory={...empty(),...read(key,memory)};
@@ -845,15 +887,22 @@
   // Bei erneutem Öffnen eine neue Ausgabe anbieten, ohne Texteingaben zu verlieren.
   let checked=Date.now();
   document.addEventListener('visibilitychange',async()=>{
+    if(!document.hidden && tab==='heute'){
+      for(const el of root.querySelectorAll('article[data-story] .when')){
+        const r=byId(el.closest('article').dataset.story);
+        if(r)el.textContent=eventDate(r)+(isEnglish(r)?' · EN':'');
+      }
+      $('#stale').hidden=date>=viennaDay();
+    }
     if(document.hidden || tab!=='heute' || Date.now()-checked<60000 || location.protocol==='file:')return;
     checked=Date.now();
     try{
       const response=await fetch('index.html',{cache:'no-store'});
       if(!response.ok)return;
       const latest=(await response.text()).match(/<header class="lagebild-header" data-ausgabe="([^"]+)"/);
-      if(latest && latest[1]!==data.edition && tab==='heute'){
+      if(latest && latest[1]!==data.edition && tab==='heute' && !$('#new-edition')){
         const button=document.createElement('button');
-        button.className='primary wide';
+        button.id='new-edition';button.className='primary wide';
         button.textContent='Neue Ausgabe laden';
         button.onclick=()=>location.reload();
         $('main').prepend(button);
@@ -862,7 +911,7 @@
     }catch{}
   });
   setInterval(()=>{
-    if(!document.hidden && $('#recording') && !playing && !request && !objectUrl && !getClips().length)checkClips();
+    if(!document.hidden && $('#voice-state') && !playing && !request && !objectUrl && !getClips().length)checkClips();
   },60000);
   draw();
   document.querySelector('.app').hidden=true;
