@@ -61,6 +61,8 @@ def lies_zaehler(base: str, ns: str, key: str, http_get=None, pause=time.sleep) 
         if r.status_code == 429 and versuch == 0:  # Rate-Limit (30 Anfragen / 10 s)
             pause(10)
             continue
+        if key.startswith("wal_") and r.status_code == 400:
+            return None
         if r.status_code in (400, 404):  # Schlüssel existiert nicht = nie geöffnet
             return 0
         if r.status_code != 200:
@@ -230,14 +232,50 @@ def schreibe_bericht(abschnitt: str, woche_id: str, pfad: Path = BERICHT_PFAD,
     return pfad
 
 
+def wochen_config(config):
+    """Erst nach Prüfung der Datenschutzhinweise für den bestehenden Anbieter aktivieren."""
+    zc = zaehler_config(config)
+    info = (config.get("engagement") or {}).get("wocheninfo", "")
+    if (zc and zc[0] == "https://abacus.jasoncameron.dev"
+            and re.fullmatch(r"https://unurk\.github\.io/auf-stand/[\w./-]+", info or "")):
+        return (*zc, info)
+    return None
+
+
+def wochenbericht(config, heute, http_get=None, pause=time.sleep):
+    settings = wochen_config(config)
+    if not settings:
+        return ""
+    base, ns, _ = settings
+    montag = heute - timedelta(days=heute.weekday() + 7)
+
+    def wert(tag, art):
+        pause(0.4)
+        return lies_zaehler(base, ns, f"wal_{tag}_{art}", http_get, pause)
+
+    neu, wieder, aktiv = (wert(montag, art) for art in ("neu", "rueckkehr", "aktiv"))
+    vorher = wert(montag - timedelta(days=7), "neu")
+    wal = "unbekannt"
+    quote = "unbekannt"
+    if None not in (neu, wieder, aktiv) and neu + wieder + aktiv > 0:
+        wal = str(neu + wieder + aktiv)
+        if vorher and wieder <= vorher:
+            quote = f"{_quote(wieder, vorher)} ({wieder} von {vorher})"
+    return (f"\n**Wochenstatistik mit Einwilligung** · {montag} bis {montag + timedelta(days=6)} "
+            f"(Wien) · WAL {wal} · Rückkehr der erstmals Aktiven der Vorwoche {quote}\n"
+            "Gezählt werden Browser mit mindestens zwei verschiedenen Ausgaben. "
+            "Freiwillige Stichprobe, keine Hochrechnung.\n")
+
+
 def cmd_engagement(config: dict, state: dict, dry_run: bool = False, heute: date | None = None,
                    http_get=None, pause=time.sleep, pfad: Path = BERICHT_PFAD) -> int:
-    heute = heute or datetime.now().date()
+    from zoneinfo import ZoneInfo
+    heute = heute or datetime.now(ZoneInfo("Europe/Vienna")).date()
     tage = zeitraum(heute)
     geliefert = ausgaben_im_zeitraum(state, tage)
     web = web_signale(geliefert, config, http_get, pause)
     auswertung = auswerten(state, tage, web)
-    abschnitt = bericht_markdown(auswertung)
+    abschnitt = bericht_markdown(auswertung) + wochenbericht(config, heute, http_get, pause)
     print(abschnitt)
     if dry_run:
         print("Dry-Run: Auswertung nicht gespeichert.")

@@ -237,3 +237,74 @@ def test_service_worker_cacht_zaehler_requests_nicht():
     sw = webview._SERVICE_WORKER
     assert sw.index("if(req.cache === 'no-store') return;") < sw.index("url.origin !== self.location.origin")
     assert "cache:'no-store'" in webview._PAGE_TEMPLATE
+
+
+WOCHEN = {"engagement": {"zaehler_url": "https://abacus.jasoncameron.dev", "namespace": "test",
+                         "wocheninfo": "https://unurk.github.io/auf-stand/datenschutz.html"}}
+
+
+def test_wochenbericht_nur_mit_freigabe():
+    assert not webview._wochen_script(KONFIG)
+    assert not engagement.wochenbericht(KONFIG, HEUTE)
+    werte = {"wal_2026-11-09_neu": (200, 3), "wal_2026-11-09_rueckkehr": (200, 2),
+             "wal_2026-11-09_aktiv": (200, 7), "wal_2026-11-02_neu": (200, 5)}
+
+    def bericht():
+        return engagement.wochenbericht(WOCHEN, HEUTE, _fake_get(werte), lambda _: None)
+
+    assert "2026-11-09 bis 2026-11-15 (Wien) · WAL 12" in bericht()
+    assert "40 % (2 von 5)" in bericht()
+    werte["wal_2026-11-02_neu"] = (404, None)
+    assert "Vorwoche unbekannt" in bericht()
+    werte["wal_2026-11-09_neu"] = (503, None)
+    assert "WAL unbekannt" in bericht()
+
+
+def test_wochen_opt_in_mobil(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+
+    browser = shutil.which("google-chrome") or shutil.which("chromium")
+    if not browser:
+        pytest.skip("Chrome fehlt")
+    page = tmp_path / "test.html"
+    page.write_text("""<!doctype html><meta charset="utf-8">
+    <header class="lagebild-header" data-ausgabe="2026-12-28-morgen"></header>
+    <wochen-statistik></wochen-statistik>
+    <script>
+    const hits=[], key='aufstand:wochen:v1', check=ok=>{if(!ok)throw Error('Messung')};
+    window.fetch=async (url,opts)=>{hits.push([url,opts])};
+    Object.defineProperty(navigator,'locks',{value:{request:async (name,fn)=>fn()}});
+    let now='2026-12-28T10:00Z';
+    const RealDate=Date;
+    window.Date=class extends RealDate {constructor(t){super(t??now)}};
+    </script>""" + webview._wochen_script(WOCHEN) + """
+    <script>
+    const button=document.querySelector('wochen-statistik button');
+    check(!localStorage.getItem(key) && !hits.length);
+    button.click();
+    const openSlot=slot=>{
+      document.querySelector('header').dataset.ausgabe='2026-12-28-'+slot;
+      window.dispatchEvent(new Event('pageshow'));
+    };
+    openSlot('morgen');
+    check(!hits.length && JSON.parse(localStorage.getItem(key)).edition);
+    openSlot('mittag');openSlot('abend');
+    check(hits.length===1 && hits[0][0].endsWith('/test/wal_2026-12-28_neu'));
+    check(hits[0][1].credentials==='omit' && hits[0][1].referrerPolicy==='no-referrer');
+    now='2027-01-03T23:00Z';
+    openSlot('morgen');openSlot('mittag');
+    check(hits.length===2 && hits[1][0].endsWith('2027-01-04_rueckkehr'));
+    now='2027-01-11T12:00Z';
+    openSlot('mittag');openSlot('morgen');
+    check(hits.length===3 && hits[2][0].endsWith('2027-01-11_aktiv'));
+    button.click();
+    openSlot('morgen');openSlot('abend');
+    check(hits.length===3 && !localStorage.getItem(key));
+    document.body.dataset.result='ok';
+    </script>""", encoding="utf-8")
+    result = subprocess.run([browser, "--headless", "--no-sandbox", "--window-size=390,844",
+                             f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", page.as_uri()],
+                            capture_output=True, text=True, timeout=30, check=True)
+    assert 'data-result="ok"' in result.stdout
