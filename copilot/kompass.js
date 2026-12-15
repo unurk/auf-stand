@@ -33,7 +33,8 @@
   ];
   const lex = text => ' ' + words(text).join(' ') + ' ';
   const unique = a => [...new Set(a)];
-  const providers=['Reuters','Import AI','Interconnects','One Useful Thing','OpenAI','Google DeepMind','Google Research'];
+  const worldNews=['BBC','NPR','CBC'];
+  const providers=[...worldNews,'Reuters','Import AI','Interconnects','One Useful Thing','OpenAI','Google DeepMind','Google Research'];
   const names=new Map([...providers,'ORF','ORF Wien','tagesschau','Die Presse'].map(name=>[norm(name).replaceAll(' ',''),name]));
   function tokens(s) {
     // Treat publisher names as units. “One Useful Thing” must not match “one”.
@@ -84,7 +85,7 @@
     'One Useful Thing':['1','#a45a2a'],OpenAI:['O','#193936'],'Google DeepMind':['D','#305fa4'],'Google Research':['G','#276bbe']
   };
   const origin=r=>r.source||'Die Presse';
-  const publisher=r=>r.source==='Reuters'?'Reuters via Google News':origin(r);
+  const publisher=r=>r.source==='Reuters'?'Reuters via Google News':origin(r)+(r.wire?' · '+r.wire:'');
   const isEnglish=r=>providers.includes(r.source);
   const isOpen=r=>['ORF','ORF Wien','tagesschau','Google Research','Google DeepMind','OpenAI'].includes(r.source);
   function enabled(row,memory) {
@@ -127,7 +128,8 @@
     const questions=memory.radar.map(q=>({q,...parse(q)}));
     const today=data.edition.slice(0,10);
     const age = d => (Date.parse(today)-Date.parse(d))/86400000;
-    return data.rows.filter(row=>enabled(row,memory)).map(row=>{
+    const shared=row=>row.edition===data.edition && row.position<3;
+    return data.rows.filter(row=>shared(row)||enabled(row,memory)).map(row=>{
       const text=lex([row.title,row.fact||'',...(row.tags||[]),row.group||'',row.source==='ORF Wien'?'Wien':''].join(' '));
       const named=[norm(origin(row)).replaceAll(' ','')];
       const hits=unique([...related(p.yes,text),...named.filter(t=>p.yes.includes(t))]).filter(term=>{
@@ -154,9 +156,28 @@
       const insight=!hits.length && !semantic && !liked && !watches.length && row.fact && row.next ? 1 : 0;
       const reduced=dislikes.some(v=>v.keys.some(t=>match(t,text)));
       const score=(reduced?-24:0)+30*relevant+25*fresh+20*publicValue+15*impact+10*insight;
-      return {...row,hits,watches,semantic,direct,seen,changed,excluded,liked,reduced,score,days:age(row.date),
-        muted:vote && !vote.up};
+      const top=shared(row);
+      return {...row,hits,watches,semantic,direct,seen,changed,liked,reduced,score,days:age(row.date),top,
+        excluded:!top && excluded, muted:!top && vote && !vote.up};
     }).sort((a,b)=>b.score-a.score || b.date.localeCompare(a.date));
+  }
+  const desk=r=>origin(r)==='ORF Wien'?'ORF':origin(r);
+  const copy=(a,b)=>a.fact && b.fact && lex(a.fact)===lex(b.fact);
+  // A related headline is insufficient. Require a new, sourced finding in the teaser.
+  function context(story,data){
+    const subject=tokens(story.title).filter(t=>t.length>=5 && !geo(t));
+    const known=lex(story.title+' '+(story.fact||''));
+    return data.rows.find(t=>{
+      if(!t.fact || !t.link || t.wire || desk(t)===desk(story) || copy(t,story) ||
+         ![...german,...worldNews].includes(origin(t)) || t.link===story.link ||
+         Math.abs(Date.parse(t.date)-Date.parse(story.date))>86400000)return false;
+      if(data.rows.some(other=>other.wire && copy(other,t)))return false;
+      const text=lex(t.title+' '+t.fact);
+      return subject.filter(k=>match(k,text)).length>=2 &&
+        /\b(studie|daten|statistik|analyse|urteil|gutachten|befragung|erhebung|research|survey|study|data)\b/i.test(t.fact) &&
+        !/\b(angeblich|unbestätigt|gerücht|unconfirmed|rumou?rs?)\b/i.test(t.fact) &&
+        tokens(t.fact).filter(k=>k.length>=5 && !match(k,known)).length>=3;
+    });
   }
   // Conservative clustering. A shared subject alone is not an event.
   function sameEvent(a,b) {
@@ -164,6 +185,7 @@
     // Keep digits, signs and directions even when keyword extraction drops them.
     const figures=r=>(r.title.match(/[+−-]?\d+(?:[.,:]\d+)*(?:\s*%)?/g)||[]).join('|');
     if(figures(a)!==figures(b))return false;
+    if(copy(a,b))return true;
     const headline=r=>norm(r.title).replace(/\[premium\]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
     if(headline(a) && headline(a)===headline(b))return true;
     if(origin(a)===origin(b) || Math.abs(a.days-b.days)>1)return false;
@@ -172,6 +194,7 @@
     const keys=r=>tokens(r.title).filter(t=>t.length>=4 || /^\d+$/.test(t));
     const x=keys(a),y=keys(b);
     const shared=x.filter(t=>y.includes(t));
+    if(a.wire && a.wire===b.wire && shared.length>=2 && shared.some(t=>t.length>=7 && !geo(t)))return true;
     return shared.length>=3 && shared.length>=Math.min(x.length,y.length)*.6 &&
       shared.some(t=>t.length>=7 && !geo(t));
   }
@@ -181,29 +204,33 @@
     // Suppress repeats in Today only. Keep the original reading history and the Radar intact.
     const usable=recent.filter(r=>!r.seen && !r.muted &&
       (r.changed || !handled.some(other=>sameEvent(r,other))));
-    const priority=usable.filter(r=>r.edition===data.edition ||
+    const priority=usable.filter(r=>!r.top && (r.edition===data.edition ||
       (!first && !r.source && r.fact && r.days<=1 && (!r.earlier.length || r.changed)) ||
-      r.hits.length || r.watches.length || r.semantic || r.liked || r.direct);
-    const local=usable.filter(r=>r.source && german.includes(r.source) && r.days<=1);
-    const pool=unique([...priority,...local]);
+      r.hits.length || r.watches.length || r.semantic || r.liked || r.direct));
+    const general=usable.filter(r=>!r.top && r.source && (german.includes(r.source)||worldNews.includes(r.source)) && r.days<=1)
+      .sort((a,b)=>Number(!!a.wire)-Number(!!b.wire));
+    const pool=unique([...priority,...general]);
     if(memory.mode==='subs'||memory.mode==='free'||memory.disabled?.includes('Die Presse'))
-      for(const row of usable)if(!pool.includes(row))pool.push(row);
+      for(const row of usable)if(!row.top && !pool.includes(row))pool.push(row);
     const result=[];
-    const editorial=usable.filter(r=>r.edition===data.edition);
-    const lead=editorial.find(r=>!r.reduced)||editorial[0];
+    const editorial=recent.filter(r=>r.top).sort((a,b)=>a.position-b.position);
+    let wordsLeft=250; // reserve room for source labels within 90 s at 3.2 words/s
     function add(row){
       if(result.length>=5 || result.some(t=>sameEvent(row,t)))return;
       if(isEnglish(row) && result.filter(isEnglish).length>=2)return;
+      const size=(row.title+' '+(row.fact||'')).trim().split(/\s+/).length;
+      if(size>wordsLeft)return;
+      wordsLeft-=size;
       result.push(row);
     }
-    if(lead)add(lead);
+    for(const row of editorial)if(!row.seen)add(row);
     // Prefer multiple publishers, then fill open slots, even with one feed.
-    for(const group of [priority,local,pool]){
+    for(const group of [priority,general,pool]){
       for(const row of group)if(!row.reduced && !result.some(t=>origin(t)===origin(row)))add(row);
       for(const row of group)if(!row.reduced)add(row);
     }
     for(const row of pool)if(row.reduced)add(row);
-    return result.sort((a,b)=>b.score-a.score);
+    return result.filter(r=>r.top).concat(result.filter(r=>!r.top).sort((a,b)=>b.score-a.score));
   }
   function viennaDay(now=new Date()){
     return now.toLocaleDateString('sv-SE',{timeZone:'Europe/Vienna'});
@@ -212,7 +239,7 @@
     const age=(Date.parse(today)-Date.parse(d))/86400000;
     return age===0?'Heute':age===1?'Gestern':d.slice(8,10)+'.'+d.slice(5,7)+'.';
   }
-  if (typeof document==='undefined') { module.exports={compute,selection,parse,job,enabled,sameEvent,ageLabel}; return; }
+  if (typeof document==='undefined') { module.exports={compute,selection,parse,job,enabled,sameEvent,ageLabel,context}; return; }
 
   const root=document.getElementById('briefing');
   const data=JSON.parse(document.getElementById('briefing-data').textContent);
@@ -432,9 +459,7 @@
   }
   function card(r){
     const type=access(r);
-    const also=rows.filter(t=>t.id!==r.id && origin(t)!==origin(r) && t.link!==r.link &&
-      !t.muted && !t.excluded && t.days<=2 && sameEvent(r,t));
-    const sources=unique(also.map(origin)).map(name=>also.find(t=>origin(t)===name));
+    const extra=context(r,data);
     const personalised=r.changed||r.watches.length||r.semantic||r.hits.length||r.liked||r.direct;
     return `<article data-story="${esc(r.id)}">
       <div class="bylineNew"><a class="source" href="${esc(r.link)}" ${linkAttrs}>${badge(origin(r))}${esc(publisher(r))}</a>
@@ -443,17 +468,17 @@
       </div>
       <h2 ${isEnglish(r)?'lang="en"':''}><a href="${esc(r.link)}" ${linkAttrs}>${esc(title(r))}${r.fact?'':' '+icon('arrow')}</a></h2>
       ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
-      ${sources.length?'<div class="other">Auch bei '+sources.map(t=>'<a href="'+esc(t.link)+'" '+linkAttrs+'>'+esc(publisher(t))+' '+icon('arrow')+'</a>').join(' ')+'</div>':''}
-      ${personalised?'<div class="why">'+icon('spark')+esc(r.changed?'Aktualisiert':reason(r))+'</div>':''}
+      ${!r.top && personalised?'<div class="why">'+icon('spark')+esc(r.changed?'Aktualisiert':reason(r))+'</div>':''}
       <div class="storybar">
-        <details><summary>${r.why||r.next?'Einordnung':'Details'} ${icon('more')}</summary>
+        <details><summary>${extra?'Weitere Quelle':r.why||r.next?'Einordnung':'Details'} ${icon('more')}</summary>
           <div class="insight">
           ${r.why?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
           ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
+          ${extra?'<h3>Weitere Einordnung · <a href="'+esc(extra.link)+'" '+linkAttrs+'>'+esc(publisher(extra))+'</a></h3><p>'+esc(extra.fact)+'</p>':''}
           ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
           <a class="simple" href="${esc(r.link)}" ${linkAttrs}>Weiterlesen bei ${esc(origin(r)==='Die Presse'?'der Presse':publisher(r))} ${icon('arrow')}</a>
           <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
-          <button data-act="down">Artikel ausblenden</button>
+          ${r.top?'':'<button data-act="down">Artikel ausblenden</button>'}
           ${suggest(r)?'<button data-act="less">Seltener · '+esc(suggest(r))+'</button>':''}<button data-act="share">Teilen</button></div>
           </div>
         </details>
@@ -469,6 +494,7 @@
   const playLabel=()=>icon('play')+' Anhören <span>'+duration()+'</span>';
   function today(){
     const n=brief.length;
+    const top=brief.filter(r=>r.top), picks=brief.filter(r=>!r.top);
     const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
     const greeting=hour<5||hour>=18?'Guten Abend':hour<11?'Guten Morgen':'Guten Tag';
     const missed=rows.filter(r=>r.edition===data.edition && (r.excluded||r.muted)).length;
@@ -500,10 +526,10 @@
           '<a class="listen" href="'+(finished?'#radar':hidden?'#welt':'#quellen')+'">'+(finished?'Zum Radar':hidden?'Feedback prüfen':'Quellen wählen')+'</a>'}
       ${n?playerMarkup():''}
     </div>
-    ${n?'<div class="sectionHead"><b>Dein Briefing <span>'+n+'</span></b><a href="#quellen">'+icon('adjust')+scope+'</a></div>':
-        '<p class="sub">'+emptyText+'</p>'}
+    ${top.length?'<div class="sectionHead"><b>Topmeldungen <span>'+top.length+'</span></b></div>'+top.map(card).join(''):''}
+    ${picks.length?'<div class="sectionHead"><b>Für dich <span>'+picks.length+'</span></b><a href="#quellen">'+icon('adjust')+scope+'</a></div>'+picks.map(card).join(''):''}
+    ${n?'':'<p class="sub">'+emptyText+'</p>'}
     ${!n && !hidden && !finished && older?'<h3>Zuletzt veröffentlicht</h3>'+mini(older):''}
-    ${brief.map(card).join('')}
     ${n?'<button class="primary wide" data-act="finish">'+icon('check')+' Briefing abschließen</button>':''}
     ${!prefs.text&&!memory.radar.length?'<a class="invite" href="#welt"><b>Was interessiert dich?</b><span>Dein Briefing personalisieren</span>'+icon('arrow')+'</a>':''}
     ${memory.radar.length?'<a class="invite" href="#radar"><b>Dein Radar</b><span>'+memory.radar.length+' Beobachtungen · '+rows.filter(r=>r.watches.length&&!r.seen&&!r.excluded&&!r.muted).length+' ungelesene Treffer</span>'+icon('arrow')+'</a>':''}
@@ -581,7 +607,7 @@
       </div>`;
     }
     return `<div class="eyebrow">Deine Auswahl</div><h1>Quellen</h1>
-      <p class="sub">Was möchtest du in deinem Briefing lesen?</p>
+      <p class="sub">Die Topmeldungen sind für alle gleich. Welche Quellen möchtest du bei den Empfehlungen sehen?</p>
       <div class="segments" role="group" aria-label="Zugang">
         ${Object.entries(modes).map(([k,label])=>`<button data-act="mode" data-item="${k}" aria-pressed="${mode===k}">${label}</button>`).join('')}
       </div>
@@ -644,7 +670,7 @@
         <p class="hint">Gelesene Quellen und Bewertungen werden für bis zu 30 Tage berücksichtigt.</p>
         <button data-act="clear">Profil, Radar und Lesestand zurücksetzen</button></details>
       <details><summary>Wie wird ausgewählt? ${icon('more')}</summary>
-        <p class="hint">Bis zu fünf Meldungen. Gewichte im Ranking: 30 % persönliche Relevanz, 25 % Neuigkeit, 20 % öffentliche Bedeutung, 15 % Betroffenheit und 10 % neue Perspektiven. Ein Platz ist für die aktuelle Ausgabe reserviert. „Seltener“ stuft ähnliche Beiträge zurück. Falls Plätze frei bleiben, können sie weiter erscheinen.</p>
+        <p class="hint">Bis zu fünf Meldungen. Gewichte im Ranking: 30 % persönliche Relevanz, 25 % Neuigkeit, 20 % öffentliche Bedeutung, 15 % Betroffenheit und 10 % neue Perspektiven. Die ersten drei Meldungen der Ausgabe stehen vor den Empfehlungen und bleiben unabhängig von deinem Profil. „Seltener“ stuft ähnliche Beiträge zurück. Falls Plätze frei bleiben, können sie weiter erscheinen.</p>
         <p class="hint">Wir vergleichen Stichwörter und Synonyme. Optional vergleicht ein mehrsprachiges Modell auf deinem Gerät die Bedeutung deiner ersten 20 Interessen und 30 Radarfragen mit Überschriften und verfügbaren Kurztexten. Die Zuordnung kann irren. Radar-Treffer sind Hinweise, keine Belege für eine Annahme. Der Versand bleibt unabhängig vom Gerät.</p></details>
       <a class="simple" href="#quellen">Quellen und Abos ${icon('next')}</a>
       <a class="simple" href="dossier.html">Themen, Profil, Podcast &amp; Push ${icon('arrow')}</a>
@@ -709,7 +735,7 @@
     rows=compute(data,prefs,memory,scores);
     const current=memory.batch?.edition===data.edition;
     const stale=date<viennaDay();
-    const revision = 'v4:'+data.rows.filter(r=>enabled(r,memory) && (r.edition===data.edition || r.source)).map(r=>r.id+(r.rev||'')).join();
+    const revision = 'v5:'+data.rows.filter(r=>r.edition===data.edition || (enabled(r,memory) && r.source)).map(r=>r.id+(r.rev||'')).join();
     if (tab==='heute' && (!current || memory.batch.revision!==revision)) {
       memory.batch={edition:data.edition,revision,semantic:!!Object.keys(scores).length,ids:selection(data,rows,!memory.visited,memory).map(r=>r.id)};
       memory.visited=true;
