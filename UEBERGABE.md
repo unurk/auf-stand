@@ -25,6 +25,16 @@ Ziel sind ein verständlicher Erstbesuch in 30 Sekunden und ein Lagebild in höc
   [Merge-Regeln](AGENTS.md#merge-und-nachkontrolle), danach Pages und nächste
   Ausgabe kontrollieren. Ergebnisse ins [Ziel-Log](https://github.com/unurk/auf-stand/issues/55).
 
+## Feed-Domains
+
+- Jede neue Feed-Domain (RSS/Atom-Quelle, auch für internationale Quellen) vorab
+  im [Ziel-Log](https://github.com/unurk/auf-stand/issues/55) zur Freigabe melden,
+  wie in [AGENTS.md](AGENTS.md) festgelegt. Unur gibt frei.
+- Ein PR, der eine noch nicht freigegebene Feed-Domain einführt, bleibt offen,
+  bis die Freigabe im Ziel-Log steht. Er fällt nicht unter den Selbst-Merge.
+- Freigaben werden im Ziel-Log festgehalten. Zuletzt am 15.12.2026
+  (nachträglich): `feeds.bbci.co.uk`, `feeds.npr.org`, `www.cbc.ca` aus #62.
+
 ## Was der tägliche Check prüft
 
 Gelesen wird genau das, was die Leserin sieht: `site/archiv/<datum>-morgen.html`.
