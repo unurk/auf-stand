@@ -86,13 +86,28 @@ def encode(model, state, text, dest):
     dest.write_bytes(result.stdout)
 
 
+def _tokenizer_loader(tokenizer):
+    """Pocket TTS 4.0.1 expects the pre-1.0 Tokenizer API while loading models."""
+    from contextlib import nullcontext
+    from unittest.mock import patch
+
+    if hasattr(tokenizer, "get_vocab_size") or not hasattr(tokenizer, "compile"):
+        return nullcontext()
+    # In tokenizers 1.0 only CompiledTokenizer has get_vocab_size, encode and decode.
+    # Scope the adapter to model setup in this single-threaded CLI.
+    load = tokenizer.from_file
+    return patch.object(tokenizer, "from_file", staticmethod(lambda path: load(path).compile()))
+
+
 def speaker(lang):
     import torch
     from pocket_tts import TTSModel
+    from tokenizers import Tokenizer
     torch.set_num_threads(2)
     language, voice = PRESETS[lang]
-    model = TTSModel.load_model(language=language)
-    state = model.get_state_for_audio_prompt(voice)
+    with _tokenizer_loader(Tokenizer):
+        model = TTSModel.load_model(language=language)
+        state = model.get_state_for_audio_prompt(voice)
     def generate(text, dest):
         torch.manual_seed(42)
         encode(model, state, text, dest)
