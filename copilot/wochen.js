@@ -26,7 +26,7 @@
       // Vor dem Versand reservieren. Bei Netzfehlern lieber unterzählen als doppelt senden.
       localStorage.setItem(key, JSON.stringify({counted:week, first:state.first || week}));
       fetch(hit + week + '_' + type, {credentials:'omit', referrerPolicy:'no-referrer',
-        redirect:'error', cache:'no-store', mode:'no-cors'}).catch(() => {});
+        redirect:'error', cache:'no-store', mode:'cors'}).catch(() => {});
     }).catch(() => {});
   }
 
@@ -40,21 +40,34 @@
         Unter „Meine Welt“ jederzeit widerrufbar. <a>Datenschutz</a></p><button class="chip"></button>`;
       this.querySelector('a').href = info;
       const button = this.querySelector('button');
-      const label = () => {
-        button.dataset.action = enabled() ? 'revoke' : 'allow';
-        button.textContent = button.dataset.action === 'revoke' ? 'Einwilligung widerrufen' : 'Wochenstatistik erlauben';
-      };
-      try { label(); } catch { this.hidden = true; }
+      this.refresh();
       button.onclick = () => {
-        try {
-          if (button.dataset.action === 'revoke') localStorage.removeItem(key);
+        const revoke = button.dataset.action === 'revoke';
+        // Serialize withdrawal and consent with the read-modify-write in opened().
+        navigator.locks.request(key, () => {
+          if (revoke) localStorage.removeItem(key);
           else if (!enabled()) localStorage.setItem(key, '{}');
-          label();
-          opened();
-        } catch { button.textContent = 'Speicherung nicht möglich'; }
+          this.refresh();
+          if (!revoke) opened();
+        }).catch(() => { button.textContent = 'Speicherung nicht möglich'; });
       };
     }
+    refresh() {
+      const button = this.querySelector('button');
+      try {
+        const active = enabled();
+        button.dataset.action = active ? 'revoke' : 'allow';
+        button.textContent = active ? 'Einwilligung widerrufen' : 'Wochenstatistik erlauben';
+        this.hidden = false;
+      } catch { this.hidden = true; }
+    }
   });
+  // A storage event is sent to other tabs only. Clearing all keys has key === null.
+  const refresh = () => document.querySelectorAll('wochen-statistik').forEach(el => el.refresh());
+  addEventListener('storage', event => {
+    if (event.key === key || event.key === null) refresh();
+  });
+  addEventListener('pageshow', refresh);
   addEventListener('hashchange', opened);
   addEventListener('pageshow', opened);
   document.addEventListener('visibilitychange', opened);

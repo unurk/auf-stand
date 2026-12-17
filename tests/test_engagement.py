@@ -283,6 +283,13 @@ def test_wochen_opt_in_mobil(tmp_path):
     <script>
     const button=document.querySelector('wochen-statistik button');
     check(!localStorage.getItem(key) && !hits.length);
+    // Simulate consent in another tab, then clearing all site data there.
+    localStorage.setItem(key, '{}');
+    window.dispatchEvent(new StorageEvent('storage', {key, newValue:'{}'}));
+    check(button.textContent==='Einwilligung widerrufen');
+    localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent('storage', {key:null}));
+    check(button.textContent==='Wochenstatistik erlauben' && !hits.length);
     button.click();
     const openSlot=slot=>{
       document.querySelector('header').dataset.ausgabe='2026-12-28-'+slot;
@@ -293,6 +300,9 @@ def test_wochen_opt_in_mobil(tmp_path):
     openSlot('mittag');openSlot('abend');
     check(hits.length===1 && hits[0][0].endsWith('/test/wal_2026-12-28_neu'));
     check(hits[0][1].credentials==='omit' && hits[0][1].referrerPolicy==='no-referrer');
+    // Browsers reject no-cors with redirect:error before sending a request.
+    const request=new Request(hits[0][0],hits[0][1]);
+    check(request.mode==='cors' && request.redirect==='error');
     now='2027-01-03T23:00Z';
     openSlot('morgen');openSlot('mittag');
     check(hits.length===2 && hits[1][0].endsWith('2027-01-04_rueckkehr'));
