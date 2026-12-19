@@ -665,6 +665,7 @@
       ${ideas.length?'<p class="hint">Aus deinem Feedback · Zum Übernehmen antippen</p>'+ideas.map(t=>'<button type="button" class="chip" data-act="idea">'+esc(pretty(t))+'</button>').join(''):''}
       <p class="hint">Dein Text, dein Radar und dein Lesestand bleiben in diesem Browser.</p>
       <button class="primary wide">Briefing aktualisieren</button></form>
+      <wochen-statistik></wochen-statistik>
       <details><summary>Feedback und Lesestand ${icon('more')}</summary>
         ${votes.map(([k,v])=>'<div class="mini" data-story="'+esc(k)+'"><small>'+(v.up?'Relevant':v.less?'Seltener':'Ausgeblendet')+'</small>'+esc(v.title)+'<button data-act="resetvote">Zurücknehmen</button></div>').join('') || '<p class="hint">Noch keine Bewertungen.</p>'}
         <p class="hint">Gelesene Quellen und Bewertungen werden für bis zu 30 Tage berücksichtigt.</p>
