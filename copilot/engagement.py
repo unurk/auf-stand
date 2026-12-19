@@ -28,6 +28,7 @@ from pathlib import Path
 SLOTS = [("morgen", "06"), ("mittag", "11"), ("nachmittag", "16"), ("abend", "20")]
 _SLOT_NAMEN = {e for e, _ in SLOTS}
 BERICHT_PFAD = Path(__file__).resolve().parent.parent / "berichte" / "engagement.md"
+WOCHENINFO_DATEI = Path(__file__).resolve().parent.parent / "site" / "datenschutz.html"
 MAX_WOCHEN = 12
 _WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
@@ -236,10 +237,19 @@ def wochen_config(config):
     """Erst nach Prüfung der Datenschutzhinweise für den bestehenden Anbieter aktivieren."""
     zc = zaehler_config(config)
     info = (config.get("engagement") or {}).get("wocheninfo", "")
-    if (zc and zc[0] == "https://abacus.jasoncameron.dev"
-            and re.fullmatch(r"https://unurk\.github\.io/auf-stand/[\w./-]+", info or "")):
-        return (*zc, info)
-    return None
+    if not zc or zc[0] != "https://abacus.jasoncameron.dev":
+        return None
+    if info != "https://unurk.github.io/auf-stand/datenschutz.html":
+        return None
+    # Die Seite muss im Pages-Build liegen. Inhalt und Freigabe manuell prüfen.
+    try:
+        if WOCHENINFO_DATEI.is_symlink() or not WOCHENINFO_DATEI.is_file():
+            return None
+        if not WOCHENINFO_DATEI.read_text(encoding="utf-8").strip():
+            return None
+    except (OSError, UnicodeError):
+        return None
+    return (*zc, info)
 
 
 def wochenbericht(config, heute, http_get=None, pause=time.sleep):

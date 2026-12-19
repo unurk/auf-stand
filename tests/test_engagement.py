@@ -1,6 +1,8 @@
 """Engagement-Messung: Öffnungen je Ausgabe (Web + Telegram) und Feedback-Rate."""
 from datetime import date
 
+import pytest
+
 from copilot import engagement, webview
 
 HEUTE = date(2026, 11, 21)  # Samstag → Zeitraum Sa 14.11. – Fr 20.11.
@@ -243,7 +245,30 @@ WOCHEN = {"engagement": {"zaehler_url": "https://abacus.jasoncameron.dev", "name
                          "wocheninfo": "https://unurk.github.io/auf-stand/datenschutz.html"}}
 
 
-def test_wochenbericht_nur_mit_freigabe():
+@pytest.fixture
+def wocheninfo(tmp_path, monkeypatch):
+    seite = tmp_path / "datenschutz.html"
+    monkeypatch.setattr(engagement, "WOCHENINFO_DATEI", seite)
+    seite.write_text("<h1>Datenschutz</h1>", encoding="utf-8")
+    return seite
+
+
+def test_wochenmessung_braucht_lokale_datenschutzseite(wocheninfo):
+    def bleibt_aus(config):
+        assert not webview._wochen_script(config)
+        assert not engagement.wochenbericht(config, HEUTE, lambda *a, **kw: pytest.fail("Abruf"))
+
+    assert webview._wochen_script(WOCHEN)
+    for pfad in ("../datenschutz.html", "index.html"):
+        url = "https://unurk.github.io/auf-stand/" + pfad
+        bleibt_aus({"engagement": {**WOCHEN["engagement"], "wocheninfo": url}})
+    wocheninfo.write_text("  ", encoding="utf-8")
+    bleibt_aus(WOCHEN)
+    wocheninfo.unlink()
+    bleibt_aus(WOCHEN)
+
+
+def test_wochenbericht_nur_mit_freigabe(wocheninfo):
     assert not webview._wochen_script(KONFIG)
     assert not engagement.wochenbericht(KONFIG, HEUTE)
     werte = {"wal_2026-11-09_neu": (200, 3), "wal_2026-11-09_rueckkehr": (200, 2),
@@ -260,10 +285,9 @@ def test_wochenbericht_nur_mit_freigabe():
     assert "WAL unbekannt" in bericht()
 
 
-def test_wochen_opt_in_mobil(tmp_path):
+def test_wochen_opt_in_mobil(tmp_path, wocheninfo):
     import shutil
     import subprocess
-    import pytest
 
     browser = shutil.which("google-chrome") or shutil.which("chromium")
     if not browser:
