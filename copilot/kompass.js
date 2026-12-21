@@ -202,17 +202,6 @@
   const wordCount=s=>s.trim().split(/\s+/).filter(Boolean).length;
   const storySize=r=>wordCount(r.title+' '+(r.fact||''));
   const impactLabel='Was heißt das für mich?';
-  // Older briefs often include several sentences of context. Never cut a
-  // sentence, or move an explicit caveat or a pending condition out of sight.
-  function splitFact(fact){
-    if(wordCount(fact)<=30 || !Intl.Segmenter)return [fact,''];
-    const sentences=new Intl.Segmenter('de',{granularity:'sentence'}).segment(fact);
-    const lead=sentences.containing(0).segment;
-    const rest=fact.slice(lead.length).trim();
-    if(wordCount(lead)<7 || /\b(aber|allerdings|bisher|bislang|dennoch|doch|erst|falls|jedoch|kein\w*|könnte\w*|nicht|noch|nur|sofern|vorbehalt\w*|wenn|würde\w*)\b/i.test(rest))
-      return [fact,''];
-    return [lead.trim(),rest];
-  }
   // Keep the shared stories intact. Spend only the remaining reading time on
   // complete answers, in display order, also for an already cached selection.
   function withImpact(items,prefs){
@@ -231,11 +220,10 @@
         answer='Für '+r.group+' · '+r.effect;
       }
       if(!answer || lex(answer)===lex(r.fact||''))return {...r,answer:'',inline:false};
-      const [lead,detail]=splitFact(r.fact||'');
-      const cost=wordCount(impactLabel+' '+answer)-wordCount(detail);
+      const cost=wordCount(impactLabel+' '+answer);
       if(cost>remaining)return {...r,answer,inline:false};
       remaining-=cost;
-      return {...r,answer,inline:true,lead,detail};
+      return {...r,answer,inline:true};
     });
   }
   function selection(data,rows,first,memory={}) {
@@ -508,13 +496,12 @@
         ${type?'<span class="tag">'+type+'</span>':''}${pin(r)}
       </div>
       <h2 ${isEnglish(r)?'lang="en"':''}><a href="${esc(r.link)}" ${linkAttrs}>${esc(title(r))}${r.fact?'':' '+icon('arrow')}</a></h2>
-      ${r.fact?'<p>'+esc(r.lead||r.fact)+'</p>':''}
+      ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
       ${r.inline?impact:''}
       ${!r.top && !r.inline && personalised?'<div class="why">'+icon('spark')+esc(r.changed?'Aktualisiert':reason(r))+'</div>':''}
       <div class="storybar">
         <details><summary>${impact&&!r.inline?'Was heißt das?':extra?'Weitere Quelle':impact||r.next?'Hintergrund':'Details'} ${icon('more')}</summary>
           <div class="insight">
-          ${r.detail?'<p>'+esc(r.detail)+'</p>':''}
           ${!r.inline?impact:''}
           ${background?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
           ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}

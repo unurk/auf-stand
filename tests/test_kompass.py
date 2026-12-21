@@ -96,15 +96,12 @@ const long=view('','',{...story,fact:'Wort '.repeat(246)});
 assert.equal(long.inline,false);
 assert.equal(long.answer,view().answer);
 assert.equal(long.top,true);
-const lead='Die EZB hat den Leitzins von 2,5 auf 2,75 Prozent erhöht.';
-const detail='Ein weiterer Satz mit Hintergrund. '.repeat(5).trim();
-const extended={...story,fact:lead+' '+detail};
-const compact=view('','',extended);
-assert.equal(compact.lead,lead);
-assert.equal(compact.detail,detail);
-assert.equal(compact.fact,extended.fact);
-const conditional={...extended,fact:extended.fact+' Der Beschluss ist noch nicht endgültig.'};
-assert.equal(view('','',conditional).lead,conditional.fact);
+// 21.12.2026, Nachmittag: Die Bedingung gehört zum sichtbaren Fakt.
+const fact='Die Raiffeisen Bank International darf nun über in Russland festgehaltene Aktien im Wert von über drei Milliarden Euro verfügen. '+
+  'Voraussetzung ist, dass sie einen Käufer für die Anteile am Baukonzern Strabag findet. (Wirtschaft)';
+const rbi=view('','',{...story,title:'Raiffeisen',fact,why:'Die Rückführung entlastet die Bilanz.'});
+assert.equal(rbi.inline,true);
+assert.equal(rbi.lead||rbi.fact,fact);
 """], cwd=ASSETS, check=True)
 
 
@@ -145,7 +142,8 @@ def test_mobil(tmp_path, visited):
         pytest.skip("Chrome fehlt")
     data = {"edition":"2026-12-12-mittag", "rows":[
         dict(id="123", edition="2026-12-12-mittag", title="Mieten in Wien",
-             link=LINK, premium=True, date="2026-12-12", fact="Mieten steigen.", earlier=[], position=0,
+             link=LINK, premium=True, date="2026-12-12", fact="Mieten steigen. " + "Ein weiterer Satz mit Hintergrund. " * 5
+             + "Voraussetzung ist die Zustimmung des Gemeinderats.", earlier=[], position=0,
              why="Neuverträge werden teurer.", group="Mieter", effect="Altverträge bleiben gleich."),
         dict(id="int-1", edition="", title="Electricity bills", source="Reuters",
              link="https://news.google.com/rss/articles/ABC", date="2026-12-12", earlier=[])
@@ -171,7 +169,7 @@ def test_mobil(tmp_path, visited):
     check(find('.logo').firstChild.textContent==='auf-stand');
     check(find('article .insight a').textContent.includes('Weiterlesen bei der Presse'));
     check(find('article .tag').innerText==='Original mit Abo');
-    check(find('article > p').innerText==='Mieten steigen.');
+    check(find('article > p').innerText.endsWith('Voraussetzung ist die Zustimmung des Gemeinderats.'));
     check(find('article > .impact h3').textContent==='Was heißt das für mich?');
     check(find('article > .impact p').innerText==='Neuverträge werden teurer.');
     check(!find('article details').open && !find('article .insight').textContent.includes('Neuverträge'));
