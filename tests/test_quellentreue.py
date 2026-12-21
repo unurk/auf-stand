@@ -150,3 +150,24 @@ def test_abo_vermerk_steht_nicht_im_titel():
     md = ausgabe((a.title, "Die EU plant höhere Gebühren.", "Müll wird teurer.", a))
     out = main._pruefe_titel(md, [a])
     assert "[premium]" not in out and "1️⃣ Mülldeponien sollen EU-weit teurer werden\n" in out
+
+
+ALPHABET = artikel(41567245, "Alphabet zahlt in der EU nur 362 Millionen Dollar Steuern – trotz Milliardenumsätzen",
+                   "Der Google-Mutterkonzern wickelte sein Europageschäft großteils über Irland ab.")
+
+
+def test_vorwurf_ohne_beleg_wird_originalschlagzeile_21_12():
+    punkt = ("Alphabet umgeht EU-Steuern über Irland",
+             "Alphabet zahlte in der EU 362 Millionen Dollar Steuern.", "Es geht um viel Geld.", ALPHABET)
+    out = main._pruefe_quellen(ausgabe(punkt, PUTIN_PUNKT), [ALPHABET, PUTIN], "de")
+    assert f"## 1️⃣ 🌍 {ALPHABET.title}\n" in out and "umgeht" not in out
+
+
+@pytest.mark.parametrize("text, material, vorwurf", [
+    ("Konzern umgeht Steuern", "Wie der Konzern Steuern umgehen konnte", ""),
+    ("Betrug bei Förderungen", "Anklage wegen Fördergeldbetrugs", ""),
+    ("Bank umgibt sich mit Beratern", "Bank holt Berater", ""),
+    ("Minister lügt im Ausschuss", "Minister sagt im Ausschuss aus", "lügt"),
+])
+def test_vorwurf_braucht_ein_wort_in_der_quelle(text, material, vorwurf):
+    assert quellentreue.vorwurf_ohne_beleg(text, material) == vorwurf

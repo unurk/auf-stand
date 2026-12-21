@@ -167,7 +167,7 @@ def paket(editions, pool, signals):
     return {"edition": f"{newest}-{editions[0][0][2]}", "rows": list(rows.values())}
 
 
-def einbauen(page, data, extra_css=""):
+def einbauen(page, data):
     # Keine alten Zähler, Lesebeobachter oder parallelen Profil-Editoren auf der
     # neuen Startseite. Der statische Text bleibt auch ohne JS lesbar.
     page = re.sub(r"<script\b[^>]*>.*?</script>", "", page, flags=re.S | re.I)
@@ -181,7 +181,7 @@ def einbauen(page, data, extra_css=""):
     if not data["rows"] and 'class="source-link"' in page:
         return page
     folder = Path(__file__).parent
-    css = (folder / "kompass.css").read_text(encoding="utf-8") + extra_css
+    css = (folder / "kompass.css").read_text(encoding="utf-8")
     js = (folder / "kompass.js").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     # Die bisherige Ausgabe bleibt ein funktionierender Fallback ohne JavaScript.

@@ -10,6 +10,8 @@ Original (öffentliche Schlagzeile + Teaser). Vorfälle aus dem Archiv:
   Quelle „Ford will in Deutschland keine Autos mehr bauen“.
 - Fremde Quelle (17.12.): „EZB hält Leitzinsen bei 2,50 Prozent“ mit Link auf
   einen Artikel zum digitalen Euro. Tatsächlich wurde auf 2,75 Prozent erhöht.
+- Vorwurf ohne Beleg (21.12.): „Alphabet umgeht EU-Steuern über Irland“, Quelle
+  „Alphabet zahlt in der EU nur 362 Millionen Dollar Steuern“.
 
 Alles deterministisch und ohne Netz. Nur für die deutsche Ausgabe.
 """
@@ -83,6 +85,20 @@ def ist_vollzug_statt_absicht(titel: str, text: str, original: str) -> bool:
     if m and _VOLLZUG_TEXT_RE.search(m.group(1)):
         return False  # im Text steht ein Beschluss, die Schlagzeile kann älter sein
     return _gemeinsam(titel, original) >= 2
+
+
+_VORWURF_RE = re.compile(
+    r"\b(umgeh(?:t|en)|hinterzieh\w*|hinterzog\w*|betr[üo]g\w*|betrug|trickst?\w*|vertusch\w*"
+    r"|verschleier\w*|täusch(?:t|en|te|ten)|getäuscht|lüg(?:t|en)|manipulier\w*|besticht|bestochen"
+    r"|veruntreu\w*|unterschlag\w*|unterschlug\w*)\b", re.IGNORECASE)
+
+
+def vorwurf_ohne_beleg(text: str, material: str) -> str:
+    """Erster Vorwurf im Text, für den Schlagzeile und Teaser kein Wort liefern, sonst ''."""
+    for m in _VORWURF_RE.finditer(text):
+        if m.group(0).lower()[:5] not in material.lower():
+            return m.group(0)
+    return ""
 
 
 def ist_fremde_quelle(titel: str, text: str, artikel) -> bool:
@@ -162,6 +178,11 @@ def pruefe_quellen(markdown: str, articles: list) -> tuple[str, list[str]]:
             lines[s] = praefix + original
             ueberholt.append(titel)
             log.append(f"Punkt {n}: Quelle meldet Absicht — „{titel}“ → „{original}“")
+        elif (artikel.teaser and (vorwurf := vorwurf_ohne_beleg(titel, f"{original} {artikel.teaser}"))
+              and zahlen(original, False) <= zahlen(_ohne_links(text))):
+            lines[s] = praefix + original
+            ueberholt.append(titel)
+            log.append(f"Punkt {n}: Vorwurf „{vorwurf}“ ohne Beleg — „{titel}“ → „{original}“")
     if gestrichen:
         for n, (s, _) in enumerate(_punkte(lines), 1):
             lines[s] = re.sub(r"^## \d", f"## {n}", lines[s])

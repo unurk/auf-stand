@@ -658,7 +658,7 @@ def main() -> int:
             return 0
         if args.command == "prototyp":
             from . import prototyp
-            print(f"Presse-Prototyp: {prototyp.baue()}")
+            print(f"Presse-Prototyp: {prototyp.baue(config=config)}")
             return 0
         if args.command == "pruefen":
             from . import pruefung

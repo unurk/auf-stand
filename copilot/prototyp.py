@@ -1,53 +1,119 @@
-"""Presse-Prototyp: dieselbe App nur mit Presse-Artikeln, als eine Datei zum Vorführen.
+"""Presse-Prototyp: „Auf Stand“ als Modul einer Nachrichten-App, eine Datei zum Vorführen.
 
-`python -m copilot.main prototyp` liest die zuletzt veröffentlichte Startseite und
-schreibt out/presse-prototyp.html. Kein API-Aufruf, kein Deploy: site/ und die
-öffentliche App bleiben neutral. Farben und Satz lehnen sich an diepresse.com an.
-Logo und Hausschriften sind bewusst nicht enthalten.
+`python -m copilot.main prototyp` nimmt die Auswahl der zuletzt veröffentlichten
+Ausgabe, holt dazu Schlagzeile und Vorspann frisch aus den öffentlichen Feeds und
+schreibt out/presse-prototyp.html. Kein Modellaufruf, kein Deploy.
+
+Leser sehen zunächst nur den Wortlaut der Redaktion. Der KI-Kurztext ist ein
+Vorschlag, den die Redaktionsansicht neben das Original stellt. Anlass
+(21.12.2026): „Bawag und easybank lahmgelegt“ stand noch da, als das Original
+längst „Inzwischen funktionieren die Services wieder“ meldete.
 """
 from __future__ import annotations
 
+from datetime import datetime
 import json
-import re
 from pathlib import Path
+import re
+from zoneinfo import ZoneInfo
 
-from . import kompass, quellentreue
+from . import kompass, quellentreue, titelcheck
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-_HUELLE = """<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#fffdfb">
-<title>auf-stand</title><style>body{margin:0}</style></head><body><div class="app"></div></body></html>"""
+ROOT = Path(__file__).resolve().parent.parent
+MAX_MELDUNGEN = 5
+WOERTER_PRO_SEKUNDE = 3.2  # wie qualitaet.lesezeit_sekunden
+WIEN = ZoneInfo("Europe/Vienna")
 
-
-def nur_presse(data: dict) -> dict:
-    """Nur Presse-Artikel, ohne Kurztexte, die ihrer Originalschlagzeile widersprechen."""
-    rows = []
-    for row in data["rows"]:
-        if row.get("source"):
-            continue
-        original = row["link"].rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
-        text = f"**Was ist neu:** {row.get('fact', '')}"
-        if row.get("fact") and (
-            quellentreue.ist_umkehrung(row["title"], original)
-            or quellentreue.ist_vollzug_statt_absicht(row["title"], text, original)
-        ):
-            continue
-        rows.append({**row, **{k: kompass._RESSORT_ENDE_RE.sub("", row[k])
-                               for k in ("fact", "why", "next") if row.get(k)}})
-    return {**data, "brand": "presse", "rows": rows}
+_DATEN_RE = re.compile(r'<script type="application/json" id="briefing-data">(.*?)</script>', re.S)
+_DU_RE = re.compile(r"\b(du|dich|dir|dein\w*)\b", re.IGNORECASE)
+_SLOTS = {"morgen": 0, "mittag": 1, "nachmittag": 2, "abend": 3}
 
 
-def baue(quelle: Path = BASE_DIR / "site" / "index.html",
-         ziel: Path = BASE_DIR / "out" / "presse-prototyp.html") -> Path:
-    treffer = re.search(r'<script type="application/json" id="briefing-data">(.*?)</script>',
-                        quelle.read_text(encoding="utf-8"), re.DOTALL)
-    if not treffer:
-        raise SystemExit(f"Keine Ausgabe in {quelle} gefunden.")
-    css = (Path(__file__).parent / "presse.css").read_text(encoding="utf-8")
-    seite = kompass.einbauen(_HUELLE, nur_presse(json.loads(treffer[1])), extra_css=css)
-    seite = re.sub(r"<title>.*?</title>", "<title>auf-stand · Presse-Prototyp</title>", seite, count=1)
+def hinweise(row: dict, artikel, geaendert: bool) -> list[str]:
+    """Was die Redaktion vor der Übernahme des KI-Texts wissen muss."""
+    titel, text = row["title"], row.get("fact", "")
+    original = titelcheck.ohne_abo_vermerk(artikel.title)
+    material = f"{original} {artikel.teaser}"
+    out = []
+    if geaendert:
+        out.append("Das Original wurde seither geändert. Der Vorschlag beruht auf dem früheren Stand.")
+    if quellentreue.ist_umkehrung(titel, original):
+        out.append("Der Titel kehrt die Aussage des Originals um.")
+    if quellentreue.ist_vollzug_statt_absicht(titel, f"**Was ist neu:** {text}", original):
+        out.append("Das Original meldet eine Absicht, der Titel eine Tatsache.")
+    if vorwurf := quellentreue.vorwurf_ohne_beleg(f"{titel} {text}", material):
+        out.append(f"Der Vorwurf „{vorwurf}“ steht nicht in Schlagzeile oder Vorspann.")
+    if fremd := titelcheck.zahlen(f"{titel} {text}", False) - titelcheck.zahlen(material, False):
+        out.append("Zahl ohne Beleg im Vorspann: " + ", ".join(sorted(fremd)) + ".")
+    if _DU_RE.search(f"{titel} {text}"):
+        out.append("Spricht die Leser mit „du“ an.")
+    return out
+
+
+def _uhrzeit(artikel) -> str:
+    return artikel.published.astimezone(WIEN).isoformat(timespec="minutes") if artikel.published else ""
+
+
+def auswahl(data: dict, artikel: list) -> list[dict]:
+    """Höchstens fünf Meldungen des Tages, die wichtigste jeder Ausgabe zuerst.
+
+    Ohne Original im Feed keine Meldung: Dann ließe sich der Stand nicht prüfen.
+    """
+    originale = {}
+    for a in artikel:
+        key = kompass.presse_id(a.link)
+        # Dieselbe Meldung steht oft auch auf der Startseite. Das Fachressort sagt mehr.
+        if key and a.teaser and (key not in originale or originale[key].ressort == "Startseite"):
+            originale[key] = a
+    tag = data["edition"][:10]
+    rows = [r for r in data["rows"]
+            if r["date"] == tag and r.get("fact") and r.get("edition") and not r.get("source")
+            and r["id"] in originale]
+    rows.sort(key=lambda r: (r.get("position", 9), -_SLOTS.get(r["edition"][11:], 0)))
+    out = []
+    for r in rows[:MAX_MELDUNGEN]:
+        a = originale[r["id"]]
+        stand = kompass._digest(a.title[:160] + (a.teaser or "")[:160])
+        geaendert = bool(r.get("rev")) and r["rev"] != stand
+        out.append({
+            "id": r["id"], "link": "https://www.diepresse.com/" + r["link"].split(".com/", 1)[1],
+            "ressort": a.ressort if a.ressort != "Startseite" else (r.get("tags") or ["Aktuell"])[0],
+            "zeit": _uhrzeit(a), "abo": "[premium]" in a.title.lower(), "aktualisiert": geaendert,
+            "titel": titelcheck.ohne_abo_vermerk(a.title), "text": a.teaser,
+            "ki": {"titel": r["title"], "text": kompass._RESSORT_ENDE_RE.sub("", r["fact"]),
+                   "einordnung": kompass._RESSORT_ENDE_RE.sub("", r.get("why", "")),
+                   "hinweise": hinweise(r, a, geaendert)},
+        })
+    return out
+
+
+def baue(quelle: Path = ROOT / "site" / "index.html",
+         ziel: Path = ROOT / "out" / "presse-prototyp.html",
+         artikel: list | None = None, jetzt: datetime | None = None, config: dict | None = None) -> Path:
+    match = _DATEN_RE.search(quelle.read_text(encoding="utf-8"))
+    if not match:
+        raise ValueError(f"Keine Ausgabe in {quelle} gefunden")
+    if artikel is None:
+        from . import fetch
+        artikel = fetch.fetch_all(config or {}).articles
+    data = json.loads(match[1])
+    meldungen = auswahl(data, artikel)
+    if not meldungen:
+        raise ValueError("Keine Meldung der Ausgabe steht noch in den Presse-Feeds. "
+                         "Den Prototyp am Tag der Ausgabe bauen.")
+    jetzt = (jetzt or datetime.now(WIEN)).astimezone(WIEN)
+    daten = {"ausgabe": data["edition"], "abgeglichen": jetzt.isoformat(timespec="minutes"),
+             "wps": WOERTER_PRO_SEKUNDE, "meldungen": meldungen}
+    ordner = Path(__file__).parent
+    payload = json.dumps(daten, ensure_ascii=False).replace("<", r"\u003c")
     ziel.parent.mkdir(parents=True, exist_ok=True)
-    ziel.write_text(seite, encoding="utf-8")
+    ziel.write_text(
+        '<!doctype html><html lang="de-AT"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        '<meta name="robots" content="noindex"><meta name="color-scheme" content="light dark">'
+        f'<title>Auf Stand · Prototyp</title><style>{(ordner / "presse.css").read_text(encoding="utf-8")}</style>'
+        '</head><body><div id="app"></div>'
+        f'<script type="application/json" id="daten">{payload}</script>'
+        f'<script>{(ordner / "presse.js").read_text(encoding="utf-8")}</script></body></html>',
+        encoding="utf-8")
     return ziel
