@@ -198,6 +198,46 @@
     return shared.length>=3 && shared.length>=Math.min(x.length,y.length)*.6 &&
       shared.some(t=>t.length>=7 && !geo(t));
   }
+  const readingBudget=250;
+  const wordCount=s=>s.trim().split(/\s+/).filter(Boolean).length;
+  const storySize=r=>wordCount(r.title+' '+(r.fact||''));
+  const impactLabel='Was heißt das für mich?';
+  // Older briefs often include several sentences of context. Never cut a
+  // sentence, or move an explicit caveat or a pending condition out of sight.
+  function splitFact(fact){
+    if(wordCount(fact)<=30 || !Intl.Segmenter)return [fact,''];
+    const sentences=new Intl.Segmenter('de',{granularity:'sentence'}).segment(fact);
+    const lead=sentences.containing(0).segment;
+    const rest=fact.slice(lead.length).trim();
+    if(wordCount(lead)<7 || /\b(aber|allerdings|bisher|bislang|dennoch|doch|erst|falls|jedoch|kein\w*|könnte\w*|nicht|noch|nur|sofern|vorbehalt\w*|wenn|würde\w*)\b/i.test(rest))
+      return [fact,''];
+    return [lead.trim(),rest];
+  }
+  // Keep the shared stories intact. Spend only the remaining reading time on
+  // complete answers, in display order, also for an already cached selection.
+  function withImpact(items,prefs){
+    let remaining=readingBudget-items.reduce((n,r)=>n+storySize(r),0);
+    const {yes,no}=parse(prefs.text);
+    const avoid=[...no,...tokens(prefs.exclude)];
+    return items.map(r=>{
+      const why=(r.why||'').replace(/\s*\((?:Wirtschaft|Politik|Recht|International|Wissenschaft|Kultur|Sport|Chronik|Wien|Ausland|Inland)(?: · [^()]*)?\)\s*$/,'').trim();
+      const group=tokens(r.group||'').filter(t=>!geo(t));
+      const tailored=r.direct && r.effect && group.length &&
+        group.every(t=>match(t,lex(yes.join(' '))) && !match(t,lex(avoid.join(' '))));
+      let answer=why;
+      if(r.draft || /Reifegrad:\s*Entwurf\b/i.test(why)){
+        answer='Der Entwurf allein ändert die geltenden Regeln noch nicht.';
+      }else if(r.group && r.effect && (tailored || !why)){
+        answer='Für '+r.group+' · '+r.effect;
+      }
+      if(!answer || lex(answer)===lex(r.fact||''))return {...r,answer:'',inline:false};
+      const [lead,detail]=splitFact(r.fact||'');
+      const cost=wordCount(impactLabel+' '+answer)-wordCount(detail);
+      if(cost>remaining)return {...r,answer,inline:false};
+      remaining-=cost;
+      return {...r,answer,inline:true,lead,detail};
+    });
+  }
   function selection(data,rows,first,memory={}) {
     const recent=rows.filter(r=>r.days>=0 && r.days<=2 && !r.excluded);
     const handled=recent.filter(r=>r.seen||r.muted);
@@ -214,11 +254,11 @@
       for(const row of usable)if(!row.top && !pool.includes(row))pool.push(row);
     const result=[];
     const editorial=recent.filter(r=>r.top).sort((a,b)=>a.position-b.position);
-    let wordsLeft=250; // reserve room for source labels within 90 s at 3.2 words/s
+    let wordsLeft=readingBudget; // reserve room for source labels within 90 s at 3.2 words/s
     function add(row){
       if(result.length>=5 || result.some(t=>sameEvent(row,t)))return;
       if(isEnglish(row) && result.filter(isEnglish).length>=2)return;
-      const size=(row.title+' '+(row.fact||'')).trim().split(/\s+/).length;
+      const size=storySize(row);
       if(size>wordsLeft)return;
       wordsLeft-=size;
       result.push(row);
@@ -239,7 +279,7 @@
     const age=(Date.parse(today)-Date.parse(d))/86400000;
     return age===0?'Heute':age===1?'Gestern':d.slice(8,10)+'.'+d.slice(5,7)+'.';
   }
-  if (typeof document==='undefined') { module.exports={compute,selection,parse,job,enabled,sameEvent,ageLabel,context}; return; }
+  if (typeof document==='undefined') { module.exports={compute,selection,withImpact,parse,job,enabled,sameEvent,ageLabel,context}; return; }
 
   const root=document.getElementById('briefing');
   const data=JSON.parse(document.getElementById('briefing-data').textContent);
@@ -436,7 +476,6 @@
     </section>`;
   function reason(r){
     if(r.watches.length && !r.direct) return 'Dein Radar · '+r.watches[0];
-    if(r.direct) return 'KI-Einordnung für '+r.group+(r.effect?' · '+r.effect:'');
     if(r.semantic) return 'Sinngemäß passend · '+r.semantic;
     if(r.hits.length) return 'Deine Interessen · '+r.hits.slice(0,3).map(pretty).join(', ');
     if(r.liked) return 'Ähnlich wie eine von dir markierte Meldung';
@@ -460,19 +499,24 @@
   function card(r){
     const type=access(r);
     const extra=context(r,data);
-    const personalised=r.changed||r.watches.length||r.semantic||r.hits.length||r.liked||r.direct;
+    const personalised=r.changed||r.watches.length||r.semantic||r.hits.length||r.liked;
+    const impact=r.answer?'<div class="impact"><h3>'+impactLabel+'</h3><p>'+esc(r.answer)+'</p></div>':'';
+    const background=r.why && !r.why.startsWith(r.answer) && lex(r.why)!==lex(r.fact||'');
     return `<article data-story="${esc(r.id)}">
       <div class="bylineNew"><a class="source" href="${esc(r.link)}" ${linkAttrs}>${badge(origin(r))}${esc(publisher(r))}</a>
         <span class="when">${eventDate(r)}${isEnglish(r)?' · EN':''}</span>
         ${type?'<span class="tag">'+type+'</span>':''}${pin(r)}
       </div>
       <h2 ${isEnglish(r)?'lang="en"':''}><a href="${esc(r.link)}" ${linkAttrs}>${esc(title(r))}${r.fact?'':' '+icon('arrow')}</a></h2>
-      ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
-      ${!r.top && personalised?'<div class="why">'+icon('spark')+esc(r.changed?'Aktualisiert':reason(r))+'</div>':''}
+      ${r.fact?'<p>'+esc(r.lead||r.fact)+'</p>':''}
+      ${r.inline?impact:''}
+      ${!r.top && !r.inline && personalised?'<div class="why">'+icon('spark')+esc(r.changed?'Aktualisiert':reason(r))+'</div>':''}
       <div class="storybar">
-        <details><summary>${extra?'Weitere Quelle':r.why||r.next?'Einordnung':'Details'} ${icon('more')}</summary>
+        <details><summary>${impact&&!r.inline?'Was heißt das?':extra?'Weitere Quelle':impact||r.next?'Hintergrund':'Details'} ${icon('more')}</summary>
           <div class="insight">
-          ${r.why?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
+          ${r.detail?'<p>'+esc(r.detail)+'</p>':''}
+          ${!r.inline?impact:''}
+          ${background?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
           ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
           ${extra?'<h3>Weitere Einordnung · <a href="'+esc(extra.link)+'" '+linkAttrs+'>'+esc(publisher(extra))+'</a></h3><p>'+esc(extra.fact)+'</p>':''}
           ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
@@ -741,7 +785,7 @@
       memory.visited=true;
       save();
     }
-    brief=(memory.batch?.ids||[]).map(byId).filter(r=>r&&!r.seen&&!r.muted&&!r.excluded);
+    brief=withImpact((memory.batch?.ids||[]).map(byId).filter(r=>r&&!r.seen&&!r.muted&&!r.excluded),prefs);
     if(before!==brief.map(r=>r.id).join() && (objectUrl||request||speech))stop();
     $('#view').innerHTML=`${masthead()}
       <main tabindex="-1"><p id="stale" class="alert" ${stale?'':'hidden'}>Gespeicherte Ausgabe vom ${short(date)} · <button data-act="refresh">Neu laden</button></p>${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}

@@ -122,7 +122,7 @@ def _stories(raw):
             return next((s[len(prefix):].lstrip(": ") for s in parts if s.startswith(prefix)), "")
         yield dict(id=key, title=_text(block.split("</h2>")[0]), link=unescape(link[1]),
                    fact=section("Was ist neu"), why=section("Warum es zählt"),
-                   next=section("Was kommt"))
+                   next=section("Was kommt"), draft='class="rg rg-entwurf"' in block)
 
 
 def paket(editions, pool, signals):

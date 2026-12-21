@@ -170,7 +170,13 @@ def test_dossier_behaelt_entfernte_zeilen():
     """Die Ausgabe zeigt die Doppelung nicht — der Tracker-Verlauf bekommt sie trotzdem."""
     s: dict = {}
     topics = [{"name": "Mietrecht und Wohnkosten", "schlagwort": "Mietrecht"}]
-    state.update_dossier(s, AUSGABE, topics, "2026-11-19")  # main übergibt die Fassung vor dem Gate
+    # Den 30-Tage-Filter relativ zur historischen Testausgabe prüfen.
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+
+    with patch.object(state, "datetime", wraps=datetime) as uhr:
+        uhr.now.return_value = datetime(2026, 11, 19, 6, tzinfo=timezone.utc)
+        state.update_dossier(s, AUSGABE, topics, "2026-11-19")
     assert "Airbnb" in s["dossier"]["Mietrecht und Wohnkosten"][0]["summary"]
 
 

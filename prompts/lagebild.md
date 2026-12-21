@@ -49,14 +49,14 @@ Gib das Lagebild exakt in dieser Markdown-Struktur aus, ohne Vor- oder Nachbemer
 ---
 
 ## 1️⃣ [Ressort-Emoji] [Prägnante Titelzeile, kein Clickbait]
-**Was ist neu:** [3–4 Sätze: die konkrete Änderung mit Kontext, Zahlen/Fakten wo möglich]
-**Warum es zählt:** [2 Sätze: konkrete Folge für den Leser oder das Land — kein Meta-Satz]
+**Was ist neu:** [1–2 Sätze, höchstens 30 Wörter, konkrete Änderung mit Kontext und Zahlen]
+**Warum es zählt:** [eine konkrete Folge, höchstens 20 Wörter]
 [Nur bei Politik/Recht/Regelungen — **Reifegrad:** genau eines: Gerücht · Entwurf · Beschlossen · „Gilt ab" + echtes Datum (siehe unten)]
 [Optional, nur wenn absehbar — **Was kommt:** 1–2 Sätze Ausblick]
 
 ## 2️⃣ [Ressort-Emoji] [Titelzeile]
 **Was ist neu:** [kürzer: 1–2 Sätze]
-**Warum es zählt:** [1–2 Sätze]
+**Warum es zählt:** [eine konkrete Folge, höchstens 20 Wörter]
 
 ## 3️⃣ ... [nur wenn ein dritter Punkt die Schwelle wirklich erreicht — gleiche Struktur, je 1 Satz]
 
@@ -201,7 +201,13 @@ mit dem Schlagwort des Themas, damit die Zuordnung klar ist, z. B.
   („Die Klimakonferenz drohen zu scheitern" statt „droht"; „könnte Kosten …
   weitergereicht werden" statt „könnten"). Im Zweifel das einfachere, sichere Wort
   und den kürzeren Satz wählen. Österreichische Standardsprache (Jänner, Matura).
-- **„Warum es zählt" nennt konkrete Folgen**, keine Meta-Sätze. Verboten sind
+- **„Warum es zählt" beantwortet „Was heißt das für mich?"** Schreibe einen
+  eigenständig verständlichen Satz mit höchstens 20 Wörtern. Nenne die betroffene
+  Gruppe, die konkrete Folge und, falls bekannt, ab wann sie eintritt. Wiederhole
+  die Nachricht nicht. Setze keine persönliche Situation voraus. Ohne belegte
+  Alltagsfolge nenne die konkrete öffentliche Bedeutung. Bei Entwürfen klar
+  zwischen geplant und geltend unterscheiden. Keine erfundenen Folgen oder Tipps.
+  Verboten sind
   Einleitungen wie „Für dein politisches Verständnis:", „Für dein Verständnis:",
   „Das ist relevant, weil …" oder „Wichtig ist das, weil …". Schreib direkt, was
   sich ändert: wer zahlt, wer profitiert, was als Nächstes passiert.
