@@ -1,0 +1,114 @@
+/* Angelehnt an diepresse.com, ohne Logo und Hausschriften. */
+:root{--papier:#fffdfb;--flaeche:#f1eeea;--tinte:#16202e;--leise:#5c6470;--linie:#ddd8d1;--marine:#25344d;--gruen:#21705f;--auf:#fff;--warn:#8a4b00;--warnfl:#fdf1df;
+  --serif:"Iowan Old Style","Palatino Linotype",Georgia,"Liberation Serif",serif;--sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media(prefers-color-scheme:dark){:root{--papier:#12171f;--flaeche:#1d2530;--tinte:#eef0f2;--leise:#a4acb8;--linie:#333d4b;--marine:#2b3d5c;--gruen:#5fc3ab;--auf:#0d1613;--warn:#ffc879;--warnfl:#33281a}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--papier);color:var(--tinte);font:1rem/1.5 var(--sans)}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:3px solid var(--gruen);outline-offset:2px}
+[hidden]{display:none!important}
+svg{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.telefon{display:flex;flex-direction:column;height:100dvh;background:var(--papier);overflow:hidden;position:relative}
+.rolle{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 24px}
+.leise{color:var(--leise);font-size:.875rem}
+.knopf{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:10px 18px;border-radius:8px;font-weight:650;text-decoration:none;text-align:center}
+.voll{background:var(--gruen);color:var(--auf)}
+.rand{border:1.5px solid var(--gruen);color:var(--gruen)}
+.rund{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:var(--flaeche);flex:none}
+.rund[aria-pressed=true]{background:var(--marine);color:#fff}
+.rund[aria-pressed=true] path{fill:currentColor}
+.rund:disabled{opacity:.35;cursor:default}
+
+/* Startseite: Die App ringsum ist nur angedeutet. */
+.appkopf{display:flex;align-items:center;justify-content:space-between;padding:18px 0 14px;border-bottom:1px solid var(--linie);margin-bottom:18px}
+.balken{display:block;background:var(--flaeche);border-radius:4px;height:14px}
+.modul{background:var(--marine);color:#fff;border-radius:12px;padding:20px;margin-bottom:26px}
+.modul .leise{color:#c9d2e0}
+.modul h1{font:400 2rem/1.1 var(--serif);margin:2px 0 12px}
+.modul ol{list-style:none;margin:0 0 18px;padding:0;border-top:1px solid #ffffff33}
+.modul li{border-bottom:1px solid #ffffff33}
+.modul li button{display:block;width:100%;text-align:left;padding:10px 0;font:400 1.06rem/1.3 var(--serif);min-height:44px}
+.modul .reihe{display:flex;gap:10px}
+.modul .knopf{flex:1;background:#fff;color:#25344d}
+.modul .rund{background:#ffffff24;color:#fff}
+.modul :focus-visible{outline-color:#fff}
+.attrappe{display:grid;grid-template-columns:1fr 88px;gap:14px;padding:16px 0;border-top:1px solid var(--linie)}
+.attrappe .bild{height:66px}
+.attrappe .balken+.balken{margin-top:9px}
+.fuss{padding-top:16px;border-top:1px solid var(--linie)}
+.fuss button{color:var(--gruen);font-weight:650;min-height:44px}
+
+/* Eine Meldung je Seite, mit sichtbarem Ende. */
+.kopf{padding:14px 20px 0}
+.teile{display:flex;gap:5px}
+.teile i{flex:1;height:4px;border-radius:2px;background:var(--linie)}
+.teile .da{background:var(--gruen)}
+.kopf .zeile{display:flex;align-items:center;gap:8px;padding-top:8px}
+.kopf .zeile b{font:400 1.25rem var(--serif);flex:1}
+.kopf .zeile .rund{width:44px;height:44px;background:none}
+.kopf .zeile .rund[aria-pressed=true]{background:var(--marine)}
+.meldung{padding-top:20px;touch-action:pan-y}
+.meldung h1{font:400 1.95rem/1.18 var(--serif);margin:10px 0 16px;text-wrap:balance;hyphens:auto}
+.meldung h1:focus{outline:none}
+.meldung .text{font-size:1.16rem;line-height:1.55}
+.marke{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.875rem;color:var(--leise)}
+.marke b{color:var(--gruen)}
+.marke em{font-style:normal;font-weight:650;color:var(--warn);background:var(--warnfl);padding:1px 8px;border-radius:4px}
+.einordnung{border-left:3px solid var(--gruen);padding-left:14px;margin-top:20px}
+.einordnung h2{font-size:.875rem;color:var(--gruen)}
+.herkunft{margin-top:20px}
+.fussleiste{padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--linie);background:var(--papier)}
+.fussleiste .reihe{display:flex;gap:10px;margin-top:10px}
+.fussleiste .reihe .knopf{flex:1}
+.ende{padding-top:34px}
+.ende h1{font:400 2.5rem/1.1 var(--serif);margin:14px 0 8px}
+.ende h1:focus{outline:none}
+.haken{width:60px;height:60px;border-radius:50%;background:var(--gruen);color:var(--auf);display:grid;place-items:center;font-size:1.3rem}
+.ende h2{font-size:1rem;margin:30px 0 4px}
+.ende ul{list-style:none;margin:0;padding:0}
+.ende li{border-top:1px solid var(--linie)}
+.ende li a{display:block;padding:12px 0;font:400 1.12rem/1.3 var(--serif);text-decoration:none}
+.ende li small{display:block;font:.8125rem var(--sans);color:var(--leise)}
+
+/* Redaktionsansicht */
+.redaktion{padding:20px;max-width:900px}
+.redaktion>header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.redaktion h1{font:400 1.9rem var(--serif)}
+.redaktion .knopf{min-height:44px;font-size:.9375rem}
+.redaktion .kennzahl{margin-bottom:18px}
+.redaktion .ueber{color:var(--warn);font-weight:650}
+.eintrag{border-top:1px solid var(--linie);padding:6px 0}
+.eintrag .titel{display:flex;gap:8px;align-items:center}
+.eintrag .titel>button:first-child{flex:1;text-align:left;font:400 1.15rem/1.3 var(--serif);padding:9px 0;min-height:44px}
+.eintrag .titel small{display:block;font:.8125rem var(--sans);color:var(--leise)}
+.eintrag .titel .rund{width:44px;height:44px;background:none}
+.eintrag.weg .titel>button:first-child{text-decoration:line-through;opacity:.6}
+.vergleich{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:8px 0 14px}
+.fassung{border:1.5px solid var(--linie);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.fassung.aktiv{border-color:var(--gruen)}
+.fassung h2{font-size:.8125rem;color:var(--leise)}
+.fassung h3{font:400 1.12rem/1.3 var(--serif)}
+.fassung p{font-size:.9375rem}
+.fassung mark{background:var(--warnfl);color:inherit;border-bottom:2px solid var(--warn)}
+.fassung .knopf{margin-top:auto}
+.hinweise{margin:0;padding:10px 12px 10px 28px;background:var(--warnfl);color:var(--warn);border-radius:6px;font-size:.875rem}
+.feld{display:block;font-size:.875rem;font-weight:650;margin-bottom:12px}
+.feld textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--leise);border-radius:6px;background:var(--papier);font-weight:400;font-size:1rem;resize:vertical}
+.vorschlag{margin:-4px 0 14px;font-size:.875rem}
+.vorschlag button{color:var(--gruen);font-weight:650;min-height:44px}
+
+@media(min-width:1000px){
+  body{background:var(--flaeche)}
+  #app{display:grid;grid-template-columns:430px minmax(0,1fr);height:100vh}
+  .telefon{width:390px;height:min(844px,calc(100vh - 40px));margin:auto;border-radius:36px;box-shadow:0 0 0 9px #1a1d22,0 18px 50px #0004}
+  .redaktion{height:100vh;overflow-y:auto;background:var(--papier);max-width:none;padding:28px 36px}
+  .redaktion>*{max-width:880px}
+  .nurklein{display:none!important}
+}
+@media(max-width:999px){#app[data-ansicht=lesen] .redaktion,#app[data-ansicht=redaktion] .telefon{display:none}}
+@media(prefers-reduced-motion:no-preference){.neu{animation:rein .22s ease-out}@keyframes rein{from{opacity:0;transform:translateX(14px)}}}

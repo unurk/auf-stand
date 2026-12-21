@@ -49,10 +49,14 @@ copilot/
                  Nachdeploy nach gescheitertem Deploy, sonst kein leerer Deploy
   titelcheck.py  Titel-Faktencheck: Zahlen im Punkt-Text, Absicht nicht als Vollzug,
                  Schlagzeile nur aus Punkt-Titeln/-Texten (sonst Titel von Punkt 1)
+  quellentreue.py Punkte gegen Schlagzeile + Teaser der Quelle: Umkehrung, Absicht als Vollzug,
+                 fremder Link (ohne Beleg im Material → Punkt gestrichen), Vorwurf ohne Beleg
   zeittreue.py   „ab Montag"/„ab morgen" müssen zum Datum im Punkt passen (sonst Datum)
   pruefung.py    Täglicher Qualitätscheck der veröffentlichten Ausgabe (qualitaet.yml → Issue + Telegram)
   budget.py      Lesezeit-Budget (90 s) durchsetzen: stufenweise kürzen, Links/Punkt 1 bleiben
-  main.py        CLI: morgen|mittag|nachmittag|abend|catchup|feeds|woche|rueckkanal|site|karte|engagement [--dry-run]
+  prototyp.py    Presse-Prototyp (presse.js/.css): „Auf Stand“ als App-Modul mit Lese- und
+                 Redaktionsansicht, Originaltext statt KI ohne Freigabe; nur out/, kein Deploy
+  main.py        CLI: morgen|mittag|nachmittag|abend|catchup|feeds|woche|rueckkanal|site|karte|engagement|prototyp [--dry-run]
 prompts/
   lagebild.md    Der redaktionelle Kern-Prompt (das Herz des Produkts; .en.md für NYT)
 config.yaml      Feeds, Themen-Tracker, Empfänger, Provider/Modell (config.nyt.yaml: NYT)

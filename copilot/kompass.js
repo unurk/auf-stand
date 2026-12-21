@@ -236,7 +236,8 @@
       (!first && !r.source && r.fact && r.days<=1 && (!r.earlier.length || r.changed)) ||
       r.hits.length || r.watches.length || r.semantic || r.liked || r.direct));
     const general=usable.filter(r=>!r.top && r.source && (german.includes(r.source)||worldNews.includes(r.source)) && r.days<=1)
-      .sort((a,b)=>Number(!!a.wire)-Number(!!b.wire));
+      // Without a teaser the reader learns nothing here („Erwin Wurm zu Gast“).
+      .sort((a,b)=>Number(!a.fact)-Number(!b.fact) || Number(!!a.wire)-Number(!!b.wire));
     const pool=unique([...priority,...general]);
     if(memory.mode==='subs'||memory.mode==='free'||memory.disabled?.includes('Die Presse'))
       for(const row of usable)if(!row.top && !pool.includes(row))pool.push(row);

@@ -28,9 +28,11 @@ _ZAHLWOERTER = {
     "acht": "8", "neun": "9", "zehn": "10", "elf": "11", "zwölf": "12", "zwanzig": "20",
     "dreißig": "30", "vierzig": "40", "fünfzig": "50", "hundert": "100", "tausend": "1000",
 }
-_EINHEIT = (r"(?:\s*(?:Mio\.?|Millionen|Mrd\.?|Milliarden|Tsd\.?|Tausend|Euro|EUR|€|"
-            r"Dollar|\$|Prozent|%|Stellen|Jobs|Mal))*")
-_VORSATZ = r"(?:(?:rund|fast|über|knapp|bis zu|mehr als|weitere|zusätzlich)\s+)?"
+# Ganze Wörter: 10.12.2026 blieb von „um 0,25 Prozentpunkte an“ ein „um punkte an“.
+_EINHEIT = (r"(?:\s*(?:(?:Mio|Millionen|Mrd|Milliarden|Tsd|Tausend|Euro|EUR|Dollar|Prozentpunkte?|"
+            r"Basispunkte?|Prozent|Stellen|Jobs|Mal)(?![A-Za-zÄÖÜäöüß])\.?|[€$%]))*")
+_VORSATZ = (r"(?:(?:um|auf)\s+)?"
+            r"(?:(?:rund|fast|über|knapp|bis zu|mehr als|weitere|zusätzlich)\s+)?")
 
 
 def zahlen(text: str, zahlwoerter: bool = True) -> set[str]:
@@ -74,6 +76,11 @@ def _quelle(block: str, articles: list):
     return None
 
 
+def ohne_abo_vermerk(titel: str) -> str:
+    """„… warnen vor Schließungen [premium]“ — der Vermerk aus dem Feed ist kein Titel."""
+    return re.sub(r"\s*\[premium\]", "", titel or "", flags=re.IGNORECASE).strip()
+
+
 def _titel_teile(zeile: str) -> tuple[str, str]:
     """„## 1️⃣ 📱 Titel" → („## 1️⃣ 📱 ", „Titel")."""
     m = re.match(r"^## \d️?⃣?\s*[^\wÄÖÜäöüß„\"'(«»]*", zeile)
@@ -91,7 +98,9 @@ def streiche_zahlen(titel: str, erlaubt: set[str]) -> str:
                  ersetze, neu)
     # Stand die Zahl am Ende („Frist kostet 18.632 Euro"), bliebe ein Verb
     # ohne Objekt stehen — dann das nachgestellte kleingeschriebene Wort mit weg.
-    if re.search(rf"{_VORSATZ}\d+(?:[.,]\d+)*{_EINHEIT}\s*$", titel) and neu.strip() != titel.strip():
+    # Nach „um“/„auf“ trägt das Verb allein („Aktie fällt um 20 Prozent“).
+    am_ende = re.search(rf"{_VORSATZ}\d+(?:[.,]\d+)*{_EINHEIT}\s*$", titel)
+    if am_ende and not re.match(r"(?:um|auf)\s", am_ende.group(0)) and neu.strip() != titel.strip():
         neu = re.sub(r"\s+[a-zäöüß]+\s*$", "", neu.rstrip())
     neu = re.sub(r"\s+([,;:—–-])", r"\1", neu)
     neu = re.sub(r"([,;:])(?=\S)", r"\1 ", neu)
@@ -194,9 +203,13 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
         quelle = _quelle(block, articles)
         erlaubt = zahlen(_ohne_links(block))
         praefix, titel = _titel_teile(lines[s])
+        if ohne_abo_vermerk(titel) != titel.strip():
+            titel = ohne_abo_vermerk(titel)
+            lines[s] = praefix + titel
+            korrekturen.append(f"Punkt {n + 1}: Abo-Vermerk aus dem Titel entfernt")
         ungedeckt = zahlen(titel, False) - erlaubt
         if ungedeckt:
-            kandidat = quelle.title.strip() if quelle else ""
+            kandidat = ohne_abo_vermerk(quelle.title) if quelle else ""
             if kandidat and zahlen(kandidat, False) <= erlaubt:
                 neu = kandidat
             else:
@@ -213,7 +226,7 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
             # Die Quell-Schlagzeile ist redaktionell geprüft: bei echten Treffern
             # korrekt formuliert („Hattmannsdorfer für Auslaufen …"), bei einem
             # Fehlalarm harmlos. „Geplant: " nur, wenn keine Quelle da ist.
-            kandidat = quelle.title.strip() if quelle else ""
+            kandidat = ohne_abo_vermerk(quelle.title) if quelle else ""
             if kandidat and zahlen(kandidat, False) <= erlaubt:
                 neu = kandidat
             else:
