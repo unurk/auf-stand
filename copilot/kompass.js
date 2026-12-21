@@ -233,10 +233,11 @@
     const usable=recent.filter(r=>!r.seen && !r.muted &&
       (r.changed || !handled.some(other=>sameEvent(r,other))));
     const priority=usable.filter(r=>!r.top && (r.edition===data.edition ||
-      (!first && !r.source && r.fact && r.days<=1 && (!r.earlier.length || r.changed)) ||
+      !r.source && r.fact && (data.brand ? r.days===0 : !first && r.days<=1) && (!r.earlier.length || r.changed) ||
       r.hits.length || r.watches.length || r.semantic || r.liked || r.direct));
     const general=usable.filter(r=>!r.top && r.source && (german.includes(r.source)||worldNews.includes(r.source)) && r.days<=1)
-      .sort((a,b)=>Number(!!a.wire)-Number(!!b.wire));
+      // Without a teaser the reader learns nothing here („Erwin Wurm zu Gast“).
+      .sort((a,b)=>Number(!a.fact)-Number(!b.fact) || Number(!!a.wire)-Number(!!b.wire));
     const pool=unique([...priority,...general]);
     if(memory.mode==='subs'||memory.mode==='free'||memory.disabled?.includes('Die Presse'))
       for(const row of usable)if(!row.top && !pool.includes(row))pool.push(row);
@@ -271,6 +272,9 @@
 
   const root=document.getElementById('briefing');
   const data=JSON.parse(document.getElementById('briefing-data').textContent);
+  // Single-publisher edition, see prototyp.py. The public app never sets a brand.
+  const press=data.brand==='presse';
+  if(press)root.dataset.brand='presse';
   const $=sel=>root.querySelector(sel);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const short=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.';
@@ -292,12 +296,13 @@
   function get(k){try{return localStorage.getItem(k);}catch{blocked=true;return null;}}
   function put(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch{blocked=true;}}
   function read(k,def){try{return JSON.parse(get(k))??def;}catch{return def;}}
-  const key='aufstand:welt:2', profileKey='presse:interessen:v1';
+  const space=press?'prototyp:':'';
+  const key=space+'aufstand:welt:2', profileKey=space+'presse:interessen:v1', nameKey=space+'presse:name';
   const empty=()=>({read:{},days:{},votes:{},radar:[],notes:{},visited:false,saved:{},subscriptions:[],links:[]});
   let memory={...empty(),...read(key,{})};
-  let prefs={text:'',exclude:'',...read(profileKey,{})}, name=get('presse:name')||'';
+  let prefs={text:'',exclude:'',...read(profileKey,{})}, name=get(nameKey)||'';
   function save(){put(key,JSON.stringify(memory));}
-  if (!get(key)) {
+  if (!get(key) && !press) {
     // Übernehme nur ausdrücklich gespeicherte Ausgaben und persönliche Favoriten.
     for(const r of data.rows){
       if ([r.edition,...r.earlier].some(e=>e && get('presse:gelesen:'+e)==='1'))
@@ -311,7 +316,7 @@
   // draw() setzt visited vor dem Rendern. Den Einstieg beim Tabwechsel beibehalten.
   const firstVisit=!memory.visited;
   let tab,rows,brief,playing=false,notice='',speech,focusQuestion='',draft='';
-  const route=()=>({'#radar':'radar','#welt':'welt','#quellen':'quellen','#saved':'saved'}[location.hash]||'heute');
+  const route=()=>({'#radar':'radar','#welt':'welt','#quellen':press?'heute':'quellen','#saved':'saved'}[location.hash]||'heute');
   const date=data.edition.slice(0,10), slot=data.edition.slice(11);
   const day=new Date(date+'T12:00:00Z');
   const stamp=day.toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Vienna'});
@@ -364,10 +369,11 @@
         playing?(speech?icon('stop')+' Stoppen':icon('pause')+' Pause'):
         objectUrl&&!player.ended?icon('play')+' Weiter':playLabel();
     msg.textContent=speech?'Gerätestimme':busy?'Audio wird geladen …':
-      voices?(clips.length<brief.length?clips.length+' von '+brief.length+' vertont · ':'KI-Stimme · ')+voices:loading?'Audio wird geprüft …':'Noch keine Aufnahme';
-    $('#device-audio').hidden=!!(busy||objectUrl||speech||(voices&&clips.length===brief.length)||loading||!window.speechSynthesis);
+      voices?(clips.length<brief.length?clips.length+' von '+brief.length+' vertont · ':'KI-Stimme · ')+voices:loading?'Audio wird geprüft …':press?'Vorgelesen von deinem Gerät':'Noch keine Aufnahme';
+    $('#device-audio').hidden=!!(press||busy||objectUrl||speech||(voices&&clips.length===brief.length)||loading||!window.speechSynthesis);
   }
   function checkClips(force=false){
+    if(press)return Promise.resolve();
     if(loading)return loading;
     if(!force && Date.now()-checkedClips<45000)return Promise.resolve();
     checkedClips=Date.now();
@@ -398,6 +404,7 @@
   async function toggleAudio(){
     const player=$('#recording');
     if(request||speech){stop();paintAudio();return;}
+    if(press)return readOnDevice();
     if(objectUrl){
       if(player.paused)playTrack(player);else player.pause();
       return;
@@ -491,13 +498,15 @@
     const impact=r.answer?'<div class="impact"><h3>'+impactLabel+'</h3><p>'+esc(r.answer)+'</p></div>':'';
     const background=r.why && !r.why.startsWith(r.answer) && lex(r.why)!==lex(r.fact||'');
     return `<article data-story="${esc(r.id)}">
-      <div class="bylineNew"><a class="source" href="${esc(r.link)}" ${linkAttrs}>${badge(origin(r))}${esc(publisher(r))}</a>
+      <div class="bylineNew">${press?'<span class="source">'+esc(topic(r)==='Lagebild'?'Aktuell':topic(r))+'</span>':
+        '<a class="source" href="'+esc(r.link)+'" '+linkAttrs+'>'+badge(origin(r))+esc(publisher(r))+'</a>'}
         <span class="when">${eventDate(r)}${isEnglish(r)?' · EN':''}</span>
         ${type?'<span class="tag">'+type+'</span>':''}${pin(r)}
       </div>
       <h2 ${isEnglish(r)?'lang="en"':''}><a href="${esc(r.link)}" ${linkAttrs}>${esc(title(r))}${r.fact?'':' '+icon('arrow')}</a></h2>
       ${r.fact?'<p>'+esc(r.fact)+'</p>':''}
       ${r.inline?impact:''}
+      ${press?'<a class="original" href="'+esc(r.link)+'" '+linkAttrs+'>In der „Presse“ weiterlesen '+icon('arrow')+'</a>':''}
       ${!r.top && !r.inline && personalised?'<div class="why">'+icon('spark')+esc(r.changed?'Aktualisiert':reason(r))+'</div>':''}
       <div class="storybar">
         <details><summary>${impact&&!r.inline?'Was heißt das?':extra?'Weitere Quelle':impact||r.next?'Hintergrund':'Details'} ${icon('more')}</summary>
@@ -506,8 +515,8 @@
           ${background?'<h3>KI-Einordnung</h3><p>'+esc(r.why)+'</p>':''}
           ${r.next?'<h3>Worauf es ankommt</h3><p>'+esc(r.next)+'</p>':''}
           ${extra?'<h3>Weitere Einordnung · <a href="'+esc(extra.link)+'" '+linkAttrs+'>'+esc(publisher(extra))+'</a></h3><p>'+esc(extra.fact)+'</p>':''}
-          ${r.earlier.length?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
-          <a class="simple" href="${esc(r.link)}" ${linkAttrs}>Weiterlesen bei ${esc(origin(r)==='Die Presse'?'der Presse':publisher(r))} ${icon('arrow')}</a>
+          ${r.earlier.length&&!press?'<p class="hint">Auch in der Ausgabe vom '+short(r.earlier[0])+' · <a href="archiv/'+r.earlier[0]+'.html">Vergleichen</a></p>':''}
+          ${press?'':'<a class="simple" href="'+esc(r.link)+'" '+linkAttrs+'>Weiterlesen bei '+esc(origin(r)==='Die Presse'?'der Presse':publisher(r))+' '+icon('arrow')+'</a>'}
           <div class="tools"><button data-act="up" aria-pressed="${memory.votes[r.id]?.up===true}">Relevant</button>
           ${r.top?'':'<button data-act="down">Artikel ausblenden</button>'}
           ${suggest(r)?'<button data-act="less">Seltener · '+esc(suggest(r))+'</button>':''}<button data-act="share">Teilen</button></div>
@@ -558,7 +567,7 @@
       ${n?playerMarkup():''}
     </div>
     ${top.length?'<div class="sectionHead"><b>Topmeldungen <span>'+top.length+'</span></b></div>'+top.map(card).join(''):''}
-    ${picks.length?'<div class="sectionHead"><b>Für dich <span>'+picks.length+'</span></b><a href="#quellen">'+icon('adjust')+scope+'</a></div>'+picks.map(card).join(''):''}
+    ${picks.length?'<div class="sectionHead"><b>'+(press&&!prefs.text&&!memory.radar.length?'Außerdem wichtig':'Für dich')+' <span>'+picks.length+'</span></b>'+(press?'':'<a href="#quellen">'+icon('adjust')+scope+'</a>')+'</div>'+picks.map(card).join(''):''}
     ${n?'':'<p class="sub">'+emptyText+'</p>'}
     ${!n && !hidden && !finished && older?'<h3>Zuletzt veröffentlicht</h3>'+mini(older):''}
     ${n?'<button class="primary wide" data-act="finish">'+icon('check')+' Briefing abschließen</button>':''}
@@ -567,8 +576,9 @@
     ${panel.length?'<details><summary>Der Tag im Rückblick '+icon('more')+'</summary>'+panel.map(r=>mini(r)).join('')+'</details>':''}
     ${missed?'<p class="hint">'+missed+' durch deine Filter ausgeblendet.</p>':''}
     ${read.length?'<details><summary>Schon gelesen ('+read.length+') '+icon('more')+'</summary>'+read.map(r=>mini(r,true)).join('')+'</details>':''}
-    ${enabled({},memory)?'<a class="simple" href="archiv/'+data.edition+'.html">Zum Archiv · '+edition+' '+icon('arrow')+'</a>':''}
-    <p class="foot">Kurztexte aus den Feeds oder mit KI erstellt · Originale öffnen beim Anbieter</p>`;
+    ${enabled({},memory)&&!press?'<a class="simple" href="archiv/'+data.edition+'.html">Zum Archiv · '+edition+' '+icon('arrow')+'</a>':''}
+    <p class="foot">${press?'Kurztexte mit KI aus öffentlichen Titeln und Teasern der „Presse“ erstellt. Prototyp, kein Angebot der „Presse“.':
+      'Kurztexte aus den Feeds oder mit KI erstellt · Originale öffnen beim Anbieter'}</p>`;
   }
   function mini(r,undo=false) {
     return `<div class="mini" data-story="${esc(r.id)}"><small>${short(r.date)} · ${esc(publisher(r))}${isEnglish(r)?' · EN':''} ${esc(access(r))}</small>
@@ -668,7 +678,7 @@
         `<button data-act="${key}" data-item="${value}" aria-pressed="${(memory[key]||defaultKey)===value}">${label}</button>`).join('');
     }
     return `<div class="masthead">
-      <a href="#heute" class="logo">auf-stand${tab==='heute'?'<span>'+esc(stamp)+'</span>':''}</a>
+      <a href="#heute" class="logo">auf-stand${press?'<em>mit Artikeln der „Presse“ · Prototyp</em>':''}${tab==='heute'?'<span>'+esc(stamp)+'</span>':''}</a>
       <button data-act="appearance" class="round type" aria-label="Darstellung" aria-haspopup="dialog">Aa</button>
       <a href="${tab==='saved'?'#heute':'#saved'}" class="round library" aria-label="${tab==='saved'?'Schließen':'Leseliste'}">${icon(tab==='saved'?'close':'saved')}</a>
     </div>
@@ -688,10 +698,10 @@
       <form id="profile" autocomplete="off">
       <label>Deine Interessen<textarea name="text" rows="5" maxlength="600" spellcheck="false" placeholder="Ich wohne in Wien zur Miete und verfolge, wie sich KI auf den Strombedarf auswirkt.">${esc(fields.text)}</textarea></label>
       <label>Themen ausblenden<input name="exclude" maxlength="200" value="${esc(fields.exclude)}" placeholder="z. B. Fußball, Promis"></label>
-      <fieldset class="matching">
+      ${press?'':`<fieldset class="matching">
         <label><input name="meaning" type="checkbox" ${fields.meaning?'checked':''}>Nach Bedeutung auswählen</label>
         <p class="hint">Vergleicht deine Interessen und Radarfragen auch mit anders formulierten englischen und deutschen Texten. Der erste Download von jsDelivr und Hugging Face umfasst ca. 135 MB.</p>
-      </fieldset>
+      </fieldset>`}
       <label>Vorname · optional<input name="name" maxlength="32" value="${esc(fields.name)}"></label>
       ${ideas.length?'<p class="hint">Aus deinem Feedback · Zum Übernehmen antippen</p>'+ideas.map(t=>'<button type="button" class="chip" data-act="idea">'+esc(pretty(t))+'</button>').join(''):''}
       <p class="hint">Dein Text, dein Radar und dein Lesestand bleiben in diesem Browser.</p>
@@ -702,11 +712,11 @@
         <button data-act="clear">Profil, Radar und Lesestand zurücksetzen</button></details>
       <details><summary>Wie wird ausgewählt? ${icon('more')}</summary>
         <p class="hint">Bis zu fünf Meldungen. Gewichte im Ranking: 30 % persönliche Relevanz, 25 % Neuigkeit, 20 % öffentliche Bedeutung, 15 % Betroffenheit und 10 % neue Perspektiven. Die ersten drei Meldungen der Ausgabe stehen vor den Empfehlungen und bleiben unabhängig von deinem Profil. „Seltener“ stuft ähnliche Beiträge zurück. Falls Plätze frei bleiben, können sie weiter erscheinen.</p>
-        <p class="hint">Wir vergleichen Stichwörter und Synonyme. Optional vergleicht ein mehrsprachiges Modell auf deinem Gerät die Bedeutung deiner ersten 20 Interessen und 30 Radarfragen mit Überschriften und verfügbaren Kurztexten. Die Zuordnung kann irren. Radar-Treffer sind Hinweise, keine Belege für eine Annahme. Der Versand bleibt unabhängig vom Gerät.</p></details>
-      <a class="simple" href="#quellen">Quellen und Abos ${icon('next')}</a>
+        <p class="hint">Wir vergleichen Stichwörter und Synonyme. ${press?'':'Optional vergleicht ein mehrsprachiges Modell auf deinem Gerät die Bedeutung deiner ersten 20 Interessen und 30 Radarfragen mit Überschriften und verfügbaren Kurztexten.'} Die Zuordnung kann irren. Radar-Treffer sind Hinweise, keine Belege für eine Annahme. Der Versand bleibt unabhängig vom Gerät.</p></details>
+      ${press?'':`<a class="simple" href="#quellen">Quellen und Abos ${icon('next')}</a>
       <a class="simple" href="dossier.html">Themen, Profil, Podcast &amp; Push ${icon('arrow')}</a>
       <a class="simple" href="archiv/index.html">Alle Ausgaben ${icon('arrow')}</a>
-      <a class="simple" href="nyt/">NYT Briefing ${icon('arrow')}</a>`;
+      <a class="simple" href="nyt/">NYT Briefing ${icon('arrow')}</a>`}`;
   }
   let scores={}, active='', worker, deadline, status='', pendingScores=null;
   function showStatus(message) {
@@ -775,11 +785,11 @@
     brief=withImpact((memory.batch?.ids||[]).map(byId).filter(r=>r&&!r.seen&&!r.muted&&!r.excluded),prefs);
     if(before!==brief.map(r=>r.id).join() && (objectUrl||request||speech))stop();
     $('#view').innerHTML=`${masthead()}
-      <main tabindex="-1"><p id="stale" class="alert" ${stale?'':'hidden'}>Gespeicherte Ausgabe vom ${short(date)} · <button data-act="refresh">Neu laden</button></p>${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}
+      <main tabindex="-1"><p id="stale" class="alert" ${stale?'':'hidden'}>${press?'Ausgabe vom '+short(date):`Gespeicherte Ausgabe vom ${short(date)} · <button data-act="refresh">Neu laden</button>`}</p>${blocked?'<p class="alert">Speicher blockiert. Änderungen gelten nur bis zum Neuladen.</p>':''}
       <div class="hint" id="model" role="status">${esc(status)}</div>
       <button id="apply-model" class="chip" data-act="apply-model" ${pendingScores && tab==='heute'?'':'hidden'}>Neue Auswahl anzeigen</button>
       ${({welt:world,radar,heute:today,quellen:sources,saved:savedPage})[tab]()}</main>
-      <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',quellen:'Quellen',welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
+      <nav aria-label="Hauptnavigation">${Object.entries({heute:'Heute',radar:'Radar',...(press?{}:{quellen:'Quellen'}),welt:'Meine Welt'}).map(([k,v])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${icon(k)}${v}</a>`).join('')}</nav>
       <div role="status" id="meldung"></div>`;
     root.dataset.tab=tab;
     appearance();
@@ -839,7 +849,7 @@
       name=d.get('name').trim();
       prefs={text:d.get('text').trim(),exclude:d.get('exclude').trim()};
       memory.meaning=d.has('meaning');
-      put('presse:name',name||null);
+      put(nameKey,name||null);
       put(profileKey,JSON.stringify(prefs));
       delete memory.batch;
       save();
@@ -957,7 +967,7 @@
         if(!confirm('Profil, Radar, Leseliste, Quellen, Direktlinks und Lesestand auf diesem Gerät löschen?'))return;
         profileDraft=paperDraft=null;
         prefs={text:'',exclude:''}; name='';memory=empty();speed=1;editing='';focusQuestion='';draft='';
-        put(profileKey,null);put('presse:name',null);notice='Zurückgesetzt.';break;
+        put(profileKey,null);put(nameKey,null);notice='Zurückgesetzt.';break;
       default:return;
     }
     save();draw(false);
@@ -990,7 +1000,7 @@
       }
       $('#stale').hidden=date>=viennaDay();
     }
-    if(document.hidden || tab!=='heute' || Date.now()-checked<60000 || location.protocol==='file:')return;
+    if(press || document.hidden || tab!=='heute' || Date.now()-checked<60000 || location.protocol==='file:')return;
     checked=Date.now();
     try{
       const response=await fetch('index.html',{cache:'no-store'});
@@ -1012,7 +1022,7 @@
   draw();
   document.querySelector('.app').hidden=true;
   root.hidden=false;
-  if ('serviceWorker' in navigator && location.protocol==='https:') {
+  if (!press && 'serviceWorker' in navigator && location.protocol==='https:') {
     navigator.serviceWorker.register('sw.js').catch(()=>{});
   }
 })();

@@ -597,7 +597,7 @@ def main() -> int:
     load_dotenv(BASE_DIR / ".env")
     parser = argparse.ArgumentParser(description="auf-stand — Lagebild-Generator")
     parser.add_argument("command", nargs="?", default="auto",
-                        choices=["auto", "slot", "morgen", "mittag", "nachmittag", "abend", "catchup", "feeds", "woche", "rueckkanal", "site", "karte", "vapid-keys", "engagement", "pages-check", "pruefen"])
+                        choices=["auto", "slot", "morgen", "mittag", "nachmittag", "abend", "catchup", "feeds", "woche", "rueckkanal", "site", "karte", "vapid-keys", "engagement", "pages-check", "pruefen", "prototyp"])
     parser.add_argument(
         "--config", default="config.yaml",
         help="Config-Datei (z. B. config.nyt.yaml für die englische NYT-Edition)",
@@ -655,6 +655,10 @@ def main() -> int:
         if args.command == "site":
             from . import webview
             webview.build_site(config)
+            return 0
+        if args.command == "prototyp":
+            from . import prototyp
+            print(f"Presse-Prototyp: {prototyp.baue()}")
             return 0
         if args.command == "pruefen":
             from . import pruefung

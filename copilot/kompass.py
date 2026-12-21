@@ -110,6 +110,14 @@ def push_erlaubt(edition, markdown, signals, announced):
     )
 
 
+# „(Wissenschaft/Tech)“ am Satzende ist eine Notiz der Pipeline. Auf der Karte und
+# in der Aufnahme stört sie, die Quelle steht ohnehin darüber.
+_RESSORT = (r"(?:Startseite|Politik|Innenpolitik|Außenpolitik|Parlament|Wirtschaft|Börse|Recht|Justiz"
+            r"|International|Ausland|Inland|Wissenschaft|Science|Tech|Energie|Immobilien|Wohnen"
+            r"|Kultur|Sport|Chronik|Wien|Lokales)")
+_RESSORT_ENDE_RE = re.compile(rf"\s*\({_RESSORT}(?:/{_RESSORT})*(?: · [^()]*)?\)\s*$")
+
+
 def _stories(raw):
     for block in raw.split("<h2>")[1:]:
         block = block.split('<h2')[0].split('<div class="article-fb"')[0]
@@ -119,7 +127,8 @@ def _stories(raw):
         parts = [_text(re.sub(r'<(?:span|a)\b.*?</(?:span|a)>', '', p))
                  for p in re.findall(r'<p[^>]*>(.*?)</p>', block, re.S)]
         def section(prefix):
-            return next((s[len(prefix):].lstrip(": ") for s in parts if s.startswith(prefix)), "")
+            text = next((s[len(prefix):].lstrip(": ") for s in parts if s.startswith(prefix)), "")
+            return _RESSORT_ENDE_RE.sub("", text)
         yield dict(id=key, title=_text(block.split("</h2>")[0]), link=unescape(link[1]),
                    fact=section("Was ist neu"), why=section("Warum es zählt"),
                    next=section("Was kommt"), draft='class="rg rg-entwurf"' in block)
@@ -158,7 +167,7 @@ def paket(editions, pool, signals):
     return {"edition": f"{newest}-{editions[0][0][2]}", "rows": list(rows.values())}
 
 
-def einbauen(page, data):
+def einbauen(page, data, extra_css=""):
     # Keine alten Zähler, Lesebeobachter oder parallelen Profil-Editoren auf der
     # neuen Startseite. Der statische Text bleibt auch ohne JS lesbar.
     page = re.sub(r"<script\b[^>]*>.*?</script>", "", page, flags=re.S | re.I)
@@ -172,7 +181,7 @@ def einbauen(page, data):
     if not data["rows"] and 'class="source-link"' in page:
         return page
     folder = Path(__file__).parent
-    css = (folder / "kompass.css").read_text(encoding="utf-8")
+    css = (folder / "kompass.css").read_text(encoding="utf-8") + extra_css
     js = (folder / "kompass.js").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     # Die bisherige Ausgabe bleibt ein funktionierender Fallback ohne JavaScript.
