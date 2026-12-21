@@ -139,6 +139,12 @@ def auswerten(state: dict, tage: list[date], web: dict | None) -> dict:
     # Wer öffnet, hat eine Ausgabe bekommen — auch wenn stats fehlen (Cache-Verlust).
     geliefert = ausgaben_im_zeitraum(state, tage) | offen
     mit_fb = tg_fb | web_fb
+    # Seit #49 sendet die Startseite keine Öffnungen je Ausgabe mehr.
+    # Ein konfigurierter Zähler liefert für diese Lücke trotzdem Nullen.
+    ohne_webmessung = {
+        (tag, slot) for tag, slot in geliefert
+        if tag > "2026-12-12" or (tag == "2026-12-12" and slot in ("nachmittag", "abend"))
+    }
 
     slots = []
     for edition, uhr in SLOTS:
@@ -159,7 +165,7 @@ def auswerten(state: dict, tage: list[date], web: dict | None) -> dict:
             elif k in offen:
                 quelle = ("W" if k in web_offen else "") + ("T" if k in tg_offen else "")
                 zeile.append("✓" + quelle + ("💬" if k in mit_fb else ""))
-            elif k in web_unbekannt:
+            elif k in web_unbekannt or k in ohne_webmessung:
                 zeile.append("?")
             else:
                 zeile.append("–")
@@ -168,6 +174,7 @@ def auswerten(state: dict, tage: list[date], web: dict | None) -> dict:
         "tage": tage, "slots": slots, "matrix": matrix,
         "geliefert": len(geliefert), "offen": len(offen), "feedback": len(mit_fb),
         "feedback_taps": tg_fb_taps + web_fb_taps,
+        "messluecke": bool(ohne_webmessung),
         "web_aktiv": web_aktiv, "web_fehler": len(web_unbekannt),
     }
 
@@ -179,27 +186,43 @@ def _quote(teil: int, ganz: int) -> str:
 def bericht_markdown(a: dict) -> str:
     tage = a["tage"]
     von, bis = tage[0], tage[-1]
-    zeilen = [
-        f"## Woche {von:%d.%m.}–{bis:%d.%m.%Y}",
-        "",
-        f"**Geöffnet:** {a['offen']} von {a['geliefert']} Ausgaben "
-        f"({_quote(a['offen'], a['geliefert'])}) · "
-        f"**Feedback-Rate:** {_quote(a['feedback'], a['offen'])} "
-        f"({a['feedback']} von {a['offen']} geöffneten Ausgaben, {a['feedback_taps']} Taps)",
-        "",
-        "| Ausgabe | geliefert | geöffnet | Quote | davon Web | davon Telegram | mit Feedback | Feedback-Rate |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
-    ]
-    for s in a["slots"]:
-        zeilen.append(
-            f"| {s['uhr']} Uhr | {s['geliefert']} | {s['offen']} | {_quote(s['offen'], s['geliefert'])} "
-            f"| {s['web'] if a['web_aktiv'] else '–'} | {s['telegram']} | {s['feedback']} "
-            f"| {_quote(s['feedback'], s['offen'])} |"
-        )
+    zeilen = [f"## Woche {von:%d.%m.}–{bis:%d.%m.%Y}", ""]
+    if a["messluecke"] or a["web_fehler"]:
+        zeilen += [
+            f"**Öffnungsquote unbekannt** · {a['geliefert']} Ausgaben geliefert, "
+            f"für {a['offen']} liegt ein Öffnungssignal vor.",
+            "",
+            "| Ausgabe | geliefert | mit Signal | davon Web | davon Telegram | mit Feedback |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+        for s in a["slots"]:
+            zeilen.append(
+                f"| {s['uhr']} Uhr | {s['geliefert']} | {s['offen']} "
+                f"| {s['web'] if a['web_aktiv'] else '–'} | {s['telegram']} | {s['feedback']} |"
+            )
+    else:
+        zeilen += [
+            f"**Geöffnet:** {a['offen']} von {a['geliefert']} Ausgaben "
+            f"({_quote(a['offen'], a['geliefert'])}) · "
+            f"**Feedback-Rate:** {_quote(a['feedback'], a['offen'])} "
+            f"({a['feedback']} von {a['offen']} geöffneten Ausgaben, {a['feedback_taps']} Taps)",
+            "",
+            "| Ausgabe | geliefert | geöffnet | Quote | davon Web | davon Telegram | mit Feedback | Feedback-Rate |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        for s in a["slots"]:
+            zeilen.append(
+                f"| {s['uhr']} Uhr | {s['geliefert']} | {s['offen']} | {_quote(s['offen'], s['geliefert'])} "
+                f"| {s['web'] if a['web_aktiv'] else '–'} | {s['telegram']} | {s['feedback']} "
+                f"| {_quote(s['feedback'], s['offen'])} |"
+            )
     zeilen += ["", "| Tag | 06 | 11 | 16 | 20 |", "|---|:-:|:-:|:-:|:-:|"]
     for d, felder in a["matrix"]:
         zeilen.append(f"| {_WOCHENTAGE[d.weekday()]} {d:%d.%m.} | " + " | ".join(felder) + " |")
-    hinweise = ["✓ geöffnet (W = Web, T = Telegram) · 💬 mit Feedback · – nicht geöffnet · · nicht ausgeliefert"]
+    hinweise = ["✓ geöffnet (W = Web, T = Telegram) · 💬 mit Feedback · – kein Signal · · nicht ausgeliefert"]
+    if a["messluecke"]:
+        hinweise.append("Seit 12.12.2026 um 16 Uhr zählt die Startseite keine Öffnungen je Ausgabe. "
+                        "? = Webnutzung unbekannt. Die Tabelle zeigt nur erfasste Signale.")
     if not a["web_aktiv"]:
         hinweise.append("Web-Zähler nicht konfiguriert (config.yaml → engagement) — nur Telegram gezählt.")
     elif a["web_fehler"]:
@@ -212,7 +235,10 @@ def bericht_markdown(a: dict) -> str:
 _KOPF = (
     "# Engagement — Öffnungen und Feedback je Ausgabe\n\n"
     "Wöchentlich automatisch erzeugt (GitHub Action, Samstag) aus Telegram-Taps und "
-    "dem cookie-freien Web-Zähler. Siehe `copilot/engagement.py`.\n"
+    "dem cookie-freien Web-Zähler. Siehe `copilot/engagement.py`.\n\n"
+    "**Messlücke ab 12.12.2026, 16 Uhr** · Die Startseite erfasst seither keine "
+    "einzelnen Öffnungen. Auch bereits ausgewiesene Öffnungsquoten sind "
+    "für betroffene Wochen nicht aussagekräftig.\n"
 )
 
 

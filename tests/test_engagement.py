@@ -151,6 +151,24 @@ def test_bericht_ohne_web_zaehler_nur_telegram():
     assert "| 06 Uhr | 7 | 1 | 14 % | – | 1 | 0 | 0 % |" in md
 
 
+def test_messluecke_ab_12_dezember_bewahrt_signale_ohne_quote():
+    tage = engagement.zeitraum(date(2026, 12, 19))
+    stats = [{"date": d.isoformat(), "edition": slot} for d in tage for slot, _ in engagement.SLOTS]
+    web = {(s["date"], s["edition"]): {"offen": int(i < 2), "fb": 0} for i, s in enumerate(stats)}
+    state = {"stats": stats}
+    md = engagement.bericht_markdown(engagement.auswerten(state, tage, web))
+    assert "Öffnungsquote unbekannt" in md and "%" not in md
+    assert "28 Ausgaben geliefert, für 2 liegt ein Öffnungssignal vor" in md
+    assert "| Sa 12.12. | ✓W | ✓W | ? | ? |" in md
+    assert "| Fr 18.12. | ? | ? | ? | ? |" in md
+
+    # Vor der Umstellung bleibt ein gemessener Nullwert unterscheidbar.
+    web[("2026-12-12", "mittag")]["offen"] = 0
+    state["read_events"] = [{"for_date": "2026-12-12", "edition": "abend"}]
+    a = engagement.auswerten(state, tage, web)
+    assert a["matrix"][0][1] == ["✓W", "–", "?", "✓T"]
+
+
 def test_unerreichbarer_web_zaehler_wird_markiert():
     def offline(url, timeout=15):
         raise OSError
@@ -159,6 +177,7 @@ def test_unerreichbarer_web_zaehler_wird_markiert():
     a = engagement.auswerten(_state(), tage, web)
     assert "?" in dict(a["matrix"])[date(2026, 11, 16)]
     assert "nicht erreichbar" in engagement.bericht_markdown(a)
+    assert "Öffnungsquote unbekannt" in engagement.bericht_markdown(a)
 
 
 # ── Bericht-Datei ────────────────────────────────────────────────────────────
