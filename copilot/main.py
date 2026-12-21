@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 from . import budget as budget_mod
 from . import (
-    deliver, epaper, i18n, karte, leserprofil, profil, qualitaet, render, slot, state, synthesize, titelcheck,
+    deliver, epaper, i18n, karte, leserprofil, profil, qualitaet, quellentreue, render, slot, state, synthesize, titelcheck,
     telegram, tts, vorausschau, webpush, kompass, international,
 )
 from .fetch import fetch_all, filter_recent
@@ -145,6 +145,18 @@ def _sichere_quell_links(lagebild: str, articles: list, lang: str) -> str:
     if ergaenzt or umgebaut:
         print(f"Qualitäts-Gate: {ergaenzt} fehlende(n) Quell-Link(s) ergänzt, "
               f"{umgebaut} Link(s) ins Quell-Format gebracht.")
+    return lagebild
+
+
+def _pruefe_quellen(lagebild: str, articles: list, lang: str) -> str:
+    """Punkte gegen Schlagzeile und Teaser ihrer Quelle prüfen (nur deutsche Ausgabe)."""
+    if lang != "de":
+        return lagebild
+    lagebild, korrekturen = quellentreue.pruefe_quellen(lagebild, articles)
+    for k in korrekturen:
+        print(f"Qualitäts-Gate (Quellentreue): {k}")
+    if korrekturen:
+        lagebild, _ = qualitaet.synchronisiere_heute_wichtig(lagebild)
     return lagebild
 
 
@@ -290,6 +302,7 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     lagebild = synthesize.synthesize(prompt, config)
     lagebild = _bereinige_modell_output(lagebild, lang, config)
     lagebild = _sichere_quell_links(lagebild, selection, lang)
+    lagebild = _pruefe_quellen(lagebild, selection, lang)
     lagebild = _pruefe_titel(lagebild, selection)
     # Qualitäts-Gate VOR der Lesezeit-Rechnung: leere Themen-Deltas („hat sich
     # nichts geändert") raus, Abschnitt auf 3 Zeilen kappen. Der Prompt verbietet
@@ -573,6 +586,7 @@ def cmd_catchup(config: dict, dry_run: bool) -> int:
     lagebild = synthesize.synthesize(prompt, config)
     lagebild = _bereinige_modell_output(lagebild, lang, config)
     lagebild = _sichere_quell_links(lagebild, articles, lang)
+    lagebild = _pruefe_quellen(lagebild, articles, lang)
     lagebild = _pruefe_titel(lagebild, articles)
     md_path, html_path = render.write_output(lagebild, "catchup", lang)
     print(f"Catch-up erzeugt:\n  {md_path}\n  {html_path}")
