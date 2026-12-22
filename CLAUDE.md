@@ -54,8 +54,16 @@ copilot/
   zeittreue.py   „ab Montag"/„ab morgen" müssen zum Datum im Punkt passen (sonst Datum)
   pruefung.py    Täglicher Qualitätscheck der veröffentlichten Ausgabe (qualitaet.yml → Issue + Telegram)
   budget.py      Lesezeit-Budget (90 s) durchsetzen: stufenweise kürzen, Links/Punkt 1 bleiben
-  prototyp.py    Presse-Prototyp (presse.js/.css): „Auf Stand“ als App-Modul mit Lese- und
-                 Redaktionsansicht, Originaltext statt KI ohne Freigabe; nur out/, kein Deploy
+  prototyp.py    Presse-Prototyp (presse.js/.css): „Täglicher Ausblick“ als eine Zeile über dem Feed einer
+                 Presse-App. Sie öffnet einen kurzen Fließtext zum Tag, je Geschichte ein Absatz: was passiert
+                 ist und was es für die selbst gewählte Lebenslage heißt, Betroffenes zuerst. Darunter
+                 Lesetipps und Fragen: Eine Suche ohne KI
+                 zitiert Artikel aus den öffentlichen Feeds im Wortlaut, ohne Treffer keine Antwort (Suchseite
+                 und Archiv der „Presse“ sind für Bots gesperrt). Dazu Redaktionsansicht. Nur eigene Geschichten mit Autor und Porträt,
+                 keine Agenturmeldungen, kein Maskottchen. Aussehen wie die
+                 „Presse“-App, ohne Logo und Hausschriften (freie Schriften in schriften/). Texte aus out/fuer-dich.json gelten als „noch nicht
+                 freigegeben“, bis der Autor zustimmt; bei Hinweis oder geändertem Original steht dessen
+                 Wortlaut; nur out/, kein Deploy
   main.py        CLI: morgen|mittag|nachmittag|abend|catchup|feeds|woche|rueckkanal|site|karte|engagement|prototyp [--dry-run]
 prompts/
   lagebild.md    Der redaktionelle Kern-Prompt (das Herz des Produkts; .en.md für NYT)
