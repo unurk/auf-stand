@@ -39,13 +39,13 @@ def test_leser_sehen_das_original_und_die_redaktion_den_hinweis():
     m = prototyp.auswahl({"edition": f"{TAG}-abend", "rows": [BAWAG]}, [BAWAG_NEU])[0]
     assert m["titel"] == BAWAG_NEU.title and m["text"] == BAWAG_NEU.teaser
     assert m["aktualisiert"] and "seither geändert" in m["ki"]["hinweise"][0]
-    assert m["ki"]["text"].endswith("gesperrt.") and m["zeit"].endswith("21:00+01:00")
+    assert m["kurz"] == "" and m["ki"]["text"].endswith("gesperrt.") and m["zeit"].endswith("21:00+01:00")
 
 
 def test_unveraendertes_original_gilt_nicht_als_aktualisiert():
     rev = kompass._digest(BAWAG_NEU.title[:160] + BAWAG_NEU.teaser[:160])
     m = prototyp.auswahl({"edition": f"{TAG}-abend", "rows": [{**BAWAG, "rev": rev}]}, [BAWAG_NEU])[0]
-    assert not m["aktualisiert"] and m["ki"]["hinweise"] == []
+    assert not m["aktualisiert"] and m["ki"]["hinweise"] == [] and m["kurz"] == m["ki"]["text"]
 
 
 @pytest.mark.parametrize("titel, text, hinweis", [
@@ -120,7 +120,7 @@ def test_letzte_geschichten_von_der_profilseite():
 def test_vorgemerkte_geschichten_zuerst_und_ohne_ki_vorschlag():
     feed = [artikel(1, "A", "Vorspann."), artikel(5, "Eigene Geschichte", "Vorspann.")]
     out = prototyp.auswahl({"edition": f"{TAG}-abend", "rows": [BAWAG]}, feed, vorgemerkt=["5", "99"])
-    assert [(m["id"], bool(m["ki"])) for m in out] == [("5", False), ("1", True)]
+    assert [(m["id"], "ki" in m) for m in out] == [("5", False), ("1", True)]
 
 
 def test_wichtig_fuer_dich_nur_solange_das_original_gleich_ist(tmp_path):
@@ -131,6 +131,10 @@ def test_wichtig_fuer_dich_nur_solange_das_original_gleich_ist(tmp_path):
                          {"id": "2", "titel": "Titel", "text": "Vorspann."})
     prototyp.lies_fuer_dich(datei, [gleich, neu, ohne])
     assert gleich["fuer"] == {"alle": "Satz"} and neu["fuer"] == {} and ohne["fuer"] == {}
+    datei.write_text(json.dumps({"1": {"stand": "Titel Vorspann.", "kurz": "**Neu** ist das."},
+                                 "2": {"stand": "Titel Vorspann.", "kurz": "Es kostet 500 Euro."}}), encoding="utf-8")
+    prototyp.lies_fuer_dich(datei, [gleich, ohne])
+    assert gleich["kurz"] == "**Neu** ist das." and ohne["kurz"] == "" and "500" in ohne["ki"]["hinweise"][0]
     prototyp.lies_fuer_dich(tmp_path / "fehlt.json", [gleich])
     assert gleich["fuer"] == {}
 
@@ -169,17 +173,18 @@ assert.equal(fremd('gibt',original),true);
 assert.equal(fremd('Aktien,',original),false);
 assert.equal(fremd('Käufers',original),false);
 assert.equal(fremd('wird',original),false);
-assert.equal(sekunden([{titel:'a b',text:'c d',einordnung:''}],2),2);
+assert.equal(sekunden(['a b','c d'],2),2);
 assert.equal(dauer(63),'1 Minute');assert.equal(dauer(88),'1½ Minuten');assert.equal(dauer(41),'40 Sekunden');
 assert.equal(naechste('abend'),'morgen um 6 Uhr');assert.equal(naechste('morgen'),'heute um 11 Uhr');
 """)
 
 
-def test_vorspann_zwei_saetze_im_wortlaut_rest_im_hintergrund():
+def test_ausblick_wortlaut_als_rueckfall_und_betroffenes_zuerst():
     _node("""
-const {teile}=require('./presse.js');
-assert.deepEqual(teile('Am 6. Jänner sinkt der Zins auf 2.5 Prozent. Wer zahlt? Alle. „Gut so.“'),['Am 6. Jänner sinkt der Zins auf 2.5 Prozent. Wer zahlt?','Alle. „Gut so.“']);
-assert.deepEqual(teile('Nur einer.'),['Nur einer.','']);
+const {anfangssaetze,ordne,ohneStern}=require('./presse.js');
+assert.equal(anfangssaetze('Am 6. Jänner sinkt der Zins auf 2.5 Prozent. Wer zahlt? Alle.'),'Am 6. Jänner sinkt der Zins auf 2.5 Prozent. Wer zahlt?');
+assert.deepEqual(ordne([{id:1},{id:2,wegen:'x'},{id:3},{id:4,wegen:'y'}]).map(x=>x.id),[2,4,1,3]);
+assert.equal(ohneStern('**Fett** und nicht'),'Fett und nicht');
 """)
 
 

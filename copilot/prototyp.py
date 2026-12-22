@@ -24,7 +24,7 @@ import httpx
 from . import kompass, quellentreue, titelcheck
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_MELDUNGEN = 3  # wie die Topmeldungen einer Ausgabe
+MAX_MELDUNGEN = 3  # Absätze im Ausblick
 WOERTER_PRO_SEKUNDE = 3.2  # wie qualitaet.lesezeit_sekunden
 WIEN = ZoneInfo("Europe/Vienna")
 
@@ -33,11 +33,9 @@ _DU_RE = re.compile(r"\b(du|dich|dir|dein\w*)\b", re.IGNORECASE)
 _SLOTS = {"morgen": 0, "mittag": 1, "nachmittag": 2, "abend": 3}
 
 
-def hinweise(row: dict, artikel, geaendert: bool) -> list[str]:
-    """Was die Redaktion vor der Übernahme des KI-Texts wissen muss."""
-    titel, text = row["title"], row.get("fact", "")
-    original = titelcheck.ohne_abo_vermerk(artikel.title)
-    material = f"{original} {artikel.teaser}"
+def hinweise(titel: str, text: str, original: str, vorspann: str, geaendert: bool = False) -> list[str]:
+    """Was gegen einen KI-Text spricht. Mit Hinweis steht im Ausblick der Wortlaut des Originals."""
+    material = f"{original} {vorspann}"
     out = []
     if geaendert:
         out.append("Das Original wurde seither geändert. Der Vorschlag beruht auf dem früheren Stand.")
@@ -155,26 +153,37 @@ def auswahl(data: dict, artikel: list, hoechstens: int = MAX_MELDUNGEN, vorgemer
             "id": r["id"], "link": "https://www.diepresse.com/" + r["link"].split(".com/", 1)[1],
             "ressort": a.ressort if a.ressort != "Startseite" else (r.get("tags") or ["Aktuell"])[0],
             "zeit": _uhrzeit(a), "abo": "[premium]" in a.title.lower(), "aktualisiert": geaendert,
-            "titel": titelcheck.ohne_abo_vermerk(a.title), "text": a.teaser, "tags": r.get("tags") or [],
-            "ki": {"titel": r["title"], "text": kompass._RESSORT_ENDE_RE.sub("", r["fact"]),
-                   "einordnung": kompass._RESSORT_ENDE_RE.sub("", r.get("why", "")),
-                   "hinweise": hinweise(r, a, geaendert)} if r.get("fact") else None,
+            "titel": titelcheck.ohne_abo_vermerk(a.title), "text": a.teaser,
         })
+        if r.get("fact"):
+            text = kompass._RESSORT_ENDE_RE.sub("", r["fact"])
+            _setze_kurztext(out[-1], text, hinweise(r["title"], text, out[-1]["titel"], a.teaser, geaendert))
     return out
 
 
-def lies_fuer_dich(pfad: Path, meldungen: list[dict]) -> None:
-    """Sätze für „Für dich“, je Meldung und Gruppe, aus einer geprüften Datei.
+def _setze_kurztext(m: dict, text: str, warnungen: list[str]) -> None:
+    m["kurz"] = "" if warnungen else text
+    m["ki"] = {"text": text, "hinweise": warnungen}
 
-    {"41567510": {"stand": "<Schlagzeile> <Vorspann>", "texte": {"alle": "…", "miete": "…"}}}
-    Hat sich das Original seither geändert, fallen die Sätze weg: Sie könnten nicht mehr stimmen.
+
+def lies_fuer_dich(pfad: Path, meldungen: list[dict]) -> None:
+    """Texte für den Ausblick, je Geschichte, aus einer geprüften Datei.
+
+    {"41567510": {"stand": "<Schlagzeile> <Vorspann>", "kurz": "Was ist passiert?",
+                  "lesen": "Warum lesenswert?", "texte": {"alle": "…", "miete": "…"}}}
+    Hat sich das Original seither geändert, fallen sie weg: Sie könnten nicht mehr stimmen.
     """
     daten = json.loads(pfad.read_text(encoding="utf-8")) if pfad.exists() else {}
     for m in meldungen:
         eintrag = daten.get(m["id"], {})
         if eintrag and eintrag.get("stand") != f"{m['titel']} {m['text']}":
-            print(f"„Für dich“ entfällt, Original geändert: {m['titel']}")
+            print(f"Text für den Ausblick entfällt, Original geändert: {m['titel']}")
             eintrag = {}
+        if kurz := eintrag.get("kurz"):
+            _setze_kurztext(m, kurz, hinweise("", kurz.replace("**", ""), m["titel"], m["text"]))
+            for warnung in m["ki"]["hinweise"]:
+                print(f"Kurztext nicht übernommen ({m['titel']}): {warnung}")
+        m["lesen"] = eintrag.get("lesen", "")
         m["fuer"] = {k: v for k, v in eintrag.get("texte", {}).items() if isinstance(v, str)}
 
 
@@ -208,7 +217,7 @@ def baue(quelle: Path = ROOT / "site" / "index.html",
     jetzt = (jetzt or datetime.now(WIEN)).astimezone(WIEN)
     daten = {"ausgabe": data["edition"], "abgeglichen": jetzt.isoformat(timespec="minutes"),
              "wps": WOERTER_PRO_SEKUNDE, "meldungen": meldungen,
-             # Lesetipps von Standl: nur Abo-Artikel, denn Agenturmeldungen sind frei zugänglich.
+             # Lesetipps in den Antworten: nur Abo-Artikel, denn Agenturmeldungen sind frei zugänglich.
              "archiv": [{"titel": t, "link": l} for l, t in {
                  a.link: titelcheck.ohne_abo_vermerk(a.title) for a in artikel
                  if kompass.presse_id(a.link) and "[premium]" in a.title.lower()}.items()]}
