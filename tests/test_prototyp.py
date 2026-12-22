@@ -82,7 +82,35 @@ def test_eine_datei_ohne_nachladen(tmp_path):
     daten = json.loads(re.search(r'id="daten">(.*?)</script>', seite, re.S)[1])
     assert daten["meldungen"][0]["titel"] == "</script><b>x" and daten["abgeglichen"].startswith("2026-12-21T21:00")
     assert 'content="noindex"' in seite and "kein Angebot der „Presse“" in seite
-    assert not re.search(r'<(?:script|link|img)[^>]+(?:src|href)=|url\(|@import', seite)
+    # Nur die Fotos der „Presse“ kommen aus dem Netz, und nur, wenn eine Meldung eines hat.
+    assert not re.search(r'<(?:script|link)[^>]+(?:src|href)=|url\(|@import', seite)
+    assert not re.search(r'<img[^>]+src="(?!\$\{esc\(b\.url\)\}")', seite)
+    assert not daten["meldungen"][0].get("bild")
+    assert daten["archiv"] == [{"titel": "</script><b>x", "link": boese.link}]
+
+
+def test_wichtig_fuer_dich_nur_solange_das_original_gleich_ist(tmp_path):
+    datei = tmp_path / "fuer.json"
+    datei.write_text(json.dumps({"1": {"stand": "Titel Vorspann.", "texte": {"alle": "Satz", "miete": 3}}}), encoding="utf-8")
+    gleich, neu, ohne = ({"id": "1", "titel": "Titel", "text": "Vorspann."},
+                         {"id": "1", "titel": "Titel", "text": "Vorspann geändert."},
+                         {"id": "2", "titel": "Titel", "text": "Vorspann."})
+    prototyp.lies_fuer_dich(datei, [gleich, neu, ohne])
+    assert gleich["fuer"] == {"alle": "Satz"} and neu["fuer"] == {} and ohne["fuer"] == {}
+    prototyp.lies_fuer_dich(tmp_path / "fehlt.json", [gleich])
+    assert gleich["fuer"] == {}
+
+
+def test_foto_nur_mit_nachweis_und_nur_vom_server_der_presse():
+    def seite(foto, url="https://img.diepresse.com/a.jpg?x=1&amp;y=2"):
+        return (f'<meta property="og:image" content="{url}">'
+                f'<script type="application/ld+json">{json.dumps([{"image": foto}])}</script>')
+    foto = {"author": "Reuters", "caption": "Symbolbild."}
+    assert prototyp.bild_aus(seite(foto)) == {
+        "url": "https://img.diepresse.com/a.jpg?x=1&y=2", "text": "Symbolbild.", "von": "Reuters"}
+    assert prototyp.bild_aus(seite({"caption": "Ohne Nachweis"})) == {}
+    assert prototyp.bild_aus(seite(foto, "https://example.org/a.jpg")) == {}
+    assert prototyp.bild_aus("<script type='application/ld+json'>kaputt</script>") == {}
 
 
 def test_ohne_originale_kein_ungepruefter_prototyp(tmp_path):
@@ -125,6 +153,32 @@ assert.equal(naechste('abend'),'morgen um 6 Uhr');assert.equal(naechste('morgen'
 """)
 
 
+def test_ratespiel_nur_aus_schlagzeilen_und_nie_mit_ernsten_themen():
+    _node("""
+const {quiz}=require('./presse.js');
+const m=(id,titel,text='',tags=[])=>({id,titel,text,tags,ressort:'Wirtschaft'});
+const tag=[m('1','easybank, BAWAG und PayLife: Apps gesperrt','BAWAG-Dienste laufen wieder.',['easybank','Bawag']),
+  m('2','Raiffeisen: Milliarden kommen nach Wien','',['Raiffeisen','Oligarchen Aktien']),
+  m('3','OeNB-Prognose: Wirtschaft wächst'), m('4','Sexualstrafrecht: ÖVP will Gesamtpaket','',['Sexualstrafrecht']),
+  m('5','Cyberangriffe nehmen zu: EZB rät zu Bargeld')];
+const fragen=quiz(tag);
+assert.deepEqual(fragen.map(f=>f.antwort),['BAWAG','Raiffeisen','OeNB']);
+for(const f of fragen){
+  assert.equal(f.optionen.length,3);assert.equal(new Set(f.optionen).size,3);assert(f.optionen.includes(f.antwort));
+  assert(tag.some(x=>x.titel===f.vor+f.antwort+f.nach));
+}
+assert.deepEqual(quiz(tag),fragen);
+// 21.12.: kein Spiel mit Gewalt, Tod oder Krieg.
+assert(!quiz([tag[3],tag[4],tag[1],m('6','NATO: Drei Tote bei Anschlag')]).some(f=>/ÖVP|NATO/.test(f.antwort)));
+assert.deepEqual(quiz(tag.slice(0,1)),[]);
+""")
+
+
+def test_seite_laeuft_auf_aelteren_iphones():
+    # Safari vor iOS 16.4 bricht bei Lookbehind das ganze Skript ab.
+    assert not re.search(r"\(\?<[!=]", (ASSETS / "presse.js").read_text(encoding="utf-8"))
+
+
 def test_empfehlungen_mit_kurztext_zuerst():
     _node("""
 const {compute,selection}=require('./kompass.js');
@@ -134,4 +188,20 @@ const row=(id,title,more)=>({id,title,link:'https://example.org/'+id,date:'2026-
 const data={edition:'2026-12-21-abend',rows:[row('leer','Erwin Wurm zu Gast'),
   row('text','RBI erhält Zugriff auf Milliarden',{fact:'Die Bank hat eine Genehmigung erhalten.'})]};
 assert.equal(selection(data,compute(data,prefs,memory()),true,memory())[0].id,'text');
+""")
+
+
+def test_grund_behauptet_keine_betroffenheit_und_suche_erfindet_nichts():
+    _node("""
+const {grund,finde,GLOSSAR,PROFIL}=require('./presse.js');
+const fuer={miete:'Miete-Satz',alle:'Für alle',job:' '};
+assert.deepEqual(grund(fuer,['miete']),{text:'Miete-Satz',wegen:PROFIL.miete[1]});
+assert.deepEqual(grund(fuer,['job']),{text:'Für alle',wegen:''});
+assert.deepEqual(grund(fuer,[]),{text:'Für alle',wegen:''});
+assert.deepEqual(grund(undefined,['miete']),{text:'',wegen:''});
+const archiv=[{titel:'Raiffeisen verkauft Aktien',link:'a'},{titel:'Wetter in Tirol',link:'b'}];
+assert.deepEqual(finde('Was macht Raiffeisen?',archiv).map(x=>x.link),['a']);
+assert.deepEqual(finde('Was macht Raiffeisen?',archiv,['a']),[]);
+assert.deepEqual(finde('Wer gewinnt die Wahl?',archiv),[]);
+assert.ok(GLOSSAR.every(g=>g.length===3&&g[0].test(g[1])),'Jede Glossarfrage findet ihre Antwort');
 """)

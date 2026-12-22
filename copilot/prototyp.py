@@ -11,11 +11,15 @@ längst „Inzwischen funktionieren die Services wieder“ meldete.
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from html import unescape
 import json
 from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
+
+import httpx
 
 from . import kompass, quellentreue, titelcheck
 
@@ -50,6 +54,41 @@ def hinweise(row: dict, artikel, geaendert: bool) -> list[str]:
     return out
 
 
+def bild_aus(seite: str) -> dict:
+    """Vorschaubild eines Artikels samt Nachweis aus den Angaben für Suchmaschinen."""
+    for block in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', seite, re.S):
+        try:
+            daten = json.loads(block)
+        except ValueError:
+            continue
+        for eintrag in daten if isinstance(daten, list) else [daten]:
+            foto = eintrag.get("image") if isinstance(eintrag, dict) else None
+            foto = foto[0] if isinstance(foto, list) and foto else foto
+            vorschau = re.search(r'<meta[^>]*property="og:image"[^>]*content="([^"]+)"', seite)
+            if not isinstance(foto, dict) or not vorschau or not foto.get("author"):
+                continue  # Ohne Bildnachweis kein Bild.
+            if not vorschau[1].startswith("https://img.diepresse.com/"):
+                continue
+            return {"url": unescape(vorschau[1]), "text": str(foto.get("caption") or ""),
+                    "von": str(foto["author"])}
+    return {}
+
+
+def hole_bilder(meldungen: list[dict]) -> None:
+    """Merkt sich nur die Adresse. Das Foto selbst bleibt auf dem Server der „Presse“."""
+    from .fetch import USER_AGENT
+
+    def hole(m):
+        try:
+            antwort = httpx.get(m["link"], headers={"User-Agent": USER_AGENT}, timeout=15, follow_redirects=True)
+            return bild_aus(antwort.text) if antwort.status_code == 200 else {}
+        except httpx.HTTPError:
+            return {}
+    with ThreadPoolExecutor(MAX_MELDUNGEN) as pool:
+        for m, bild in zip(meldungen, pool.map(hole, meldungen)):
+            m["bild"] = bild
+
+
 def _uhrzeit(artikel) -> str:
     return artikel.published.astimezone(WIEN).isoformat(timespec="minutes") if artikel.published else ""
 
@@ -79,7 +118,7 @@ def auswahl(data: dict, artikel: list) -> list[dict]:
             "id": r["id"], "link": "https://www.diepresse.com/" + r["link"].split(".com/", 1)[1],
             "ressort": a.ressort if a.ressort != "Startseite" else (r.get("tags") or ["Aktuell"])[0],
             "zeit": _uhrzeit(a), "abo": "[premium]" in a.title.lower(), "aktualisiert": geaendert,
-            "titel": titelcheck.ohne_abo_vermerk(a.title), "text": a.teaser,
+            "titel": titelcheck.ohne_abo_vermerk(a.title), "text": a.teaser, "tags": r.get("tags") or [],
             "ki": {"titel": r["title"], "text": kompass._RESSORT_ENDE_RE.sub("", r["fact"]),
                    "einordnung": kompass._RESSORT_ENDE_RE.sub("", r.get("why", "")),
                    "hinweise": hinweise(r, a, geaendert)},
@@ -87,13 +126,30 @@ def auswahl(data: dict, artikel: list) -> list[dict]:
     return out
 
 
+def lies_fuer_dich(pfad: Path, meldungen: list[dict]) -> None:
+    """Sätze für „Für dich“, je Meldung und Gruppe, aus einer geprüften Datei.
+
+    {"41567510": {"stand": "<Schlagzeile> <Vorspann>", "texte": {"alle": "…", "miete": "…"}}}
+    Hat sich das Original seither geändert, fallen die Sätze weg: Sie könnten nicht mehr stimmen.
+    """
+    daten = json.loads(pfad.read_text(encoding="utf-8")) if pfad.exists() else {}
+    for m in meldungen:
+        eintrag = daten.get(m["id"], {})
+        if eintrag and eintrag.get("stand") != f"{m['titel']} {m['text']}":
+            print(f"„Für dich“ entfällt, Original geändert: {m['titel']}")
+            eintrag = {}
+        m["fuer"] = {k: v for k, v in eintrag.get("texte", {}).items() if isinstance(v, str)}
+
+
 def baue(quelle: Path = ROOT / "site" / "index.html",
          ziel: Path = ROOT / "out" / "presse-prototyp.html",
-         artikel: list | None = None, jetzt: datetime | None = None, config: dict | None = None) -> Path:
+         artikel: list | None = None, jetzt: datetime | None = None, config: dict | None = None,
+         fuer: Path = ROOT / "out" / "fuer-dich.json") -> Path:
     match = _DATEN_RE.search(quelle.read_text(encoding="utf-8"))
     if not match:
         raise ValueError(f"Keine Ausgabe in {quelle} gefunden")
-    if artikel is None:
+    live = artikel is None
+    if live:
         from . import fetch
         artikel = fetch.fetch_all(config or {}).articles
     data = json.loads(match[1])
@@ -101,9 +157,15 @@ def baue(quelle: Path = ROOT / "site" / "index.html",
     if not meldungen:
         raise ValueError("Keine Meldung der Ausgabe steht noch in den Presse-Feeds. "
                          "Den Prototyp am Tag der Ausgabe bauen.")
+    lies_fuer_dich(fuer, meldungen)
+    if live:
+        hole_bilder(meldungen)
     jetzt = (jetzt or datetime.now(WIEN)).astimezone(WIEN)
     daten = {"ausgabe": data["edition"], "abgeglichen": jetzt.isoformat(timespec="minutes"),
-             "wps": WOERTER_PRO_SEKUNDE, "meldungen": meldungen}
+             "wps": WOERTER_PRO_SEKUNDE, "meldungen": meldungen,
+             # Für „Frag nach“: heutige Schlagzeilen mit Link, sonst nichts.
+             "archiv": [{"titel": t, "link": l} for l, t in {
+                 a.link: titelcheck.ohne_abo_vermerk(a.title) for a in artikel if kompass.presse_id(a.link)}.items()]}
     ordner = Path(__file__).parent
     payload = json.dumps(daten, ensure_ascii=False).replace("<", r"\u003c")
     ziel.parent.mkdir(parents=True, exist_ok=True)
