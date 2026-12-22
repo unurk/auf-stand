@@ -1,4 +1,4 @@
-"""Presse-Prototyp: „Auf Stand“ als Modul einer Nachrichten-App, eine Datei zum Vorführen.
+"""Presse-Prototyp: die Heute-Seite von „auf-stand“ in einer Presse-App, eine Datei zum Vorführen.
 
 `python -m copilot.main prototyp` nimmt die Auswahl der zuletzt veröffentlichten
 Ausgabe, davon nur eigene Geschichten mit Autor und Porträt, holt dazu Schlagzeile und Vorspann frisch aus den öffentlichen Feeds und
@@ -24,7 +24,7 @@ import httpx
 from . import kompass, quellentreue, titelcheck
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_MELDUNGEN = 5
+MAX_MELDUNGEN = 3  # wie die Topmeldungen einer Ausgabe
 WOERTER_PRO_SEKUNDE = 3.2  # wie qualitaet.lesezeit_sekunden
 WIEN = ZoneInfo("Europe/Vienna")
 
@@ -56,26 +56,6 @@ def hinweise(row: dict, artikel, geaendert: bool) -> list[str]:
 
 # Kürzel am Ende von Agenturmeldungen: „(APA/dpa)“, „(Reuters)“, „(red./APA)“.
 _AGENTUR_RE = re.compile(r"\((?:[\w.]+/)*(?:APA|Reuters|AFP|dpa|AP|Bloomberg)(?:/[\w.]+)*\)")
-
-
-def bild_aus(seite: str) -> dict:
-    """Vorschaubild eines Artikels samt Nachweis aus den Angaben für Suchmaschinen."""
-    for block in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', seite, re.S):
-        try:
-            daten = json.loads(block)
-        except ValueError:
-            continue
-        for eintrag in daten if isinstance(daten, list) else [daten]:
-            foto = eintrag.get("image") if isinstance(eintrag, dict) else None
-            foto = foto[0] if isinstance(foto, list) and foto else foto
-            vorschau = re.search(r'<meta[^>]*property="og:image"[^>]*content="([^"]+)"', seite)
-            if not isinstance(foto, dict) or not vorschau or not foto.get("author"):
-                continue  # Ohne Bildnachweis kein Bild.
-            if not vorschau[1].startswith("https://img.diepresse.com/"):
-                continue
-            return {"url": unescape(vorschau[1]), "text": str(foto.get("caption") or ""),
-                    "von": str(foto["author"])}
-    return {}
 
 
 def autor_aus(seite: str) -> dict:
@@ -118,7 +98,7 @@ def geschichten_aus(seite: str) -> list[dict]:
 
 
 def hole_angaben(meldungen: list[dict]) -> None:
-    """Foto und Autor je Artikel. Gemerkt wird nur die Adresse, die Bilder bleiben bei der „Presse“."""
+    """Autor samt Porträt je Artikel. Gemerkt wird nur die Adresse, das Bild bleibt bei der „Presse“."""
     from .fetch import USER_AGENT
 
     def lade(url):
@@ -129,15 +109,14 @@ def hole_angaben(meldungen: list[dict]) -> None:
             return ""
 
     def hole(m):
-        seite = lade(m["link"])
-        autor = autor_aus(seite)
+        autor = autor_aus(lade(m["link"]))
         if autor:
             autor["geschichten"] = [g for g in geschichten_aus(lade(autor["link"]))
                                     if kompass.presse_id(g["link"]) != m["id"]][:3]
-        return bild_aus(seite), autor
+        return autor
     with ThreadPoolExecutor(MAX_MELDUNGEN) as pool:
-        for m, (bild, autor) in zip(meldungen, pool.map(hole, meldungen)):
-            m["bild"], m["autor"] = bild, autor
+        for m, autor in zip(meldungen, pool.map(hole, meldungen)):
+            m["autor"] = autor
 
 
 def _uhrzeit(artikel) -> str:
@@ -145,7 +124,7 @@ def _uhrzeit(artikel) -> str:
 
 
 def auswahl(data: dict, artikel: list, hoechstens: int = MAX_MELDUNGEN, vorgemerkt: list[str] = ()) -> list[dict]:
-    """Höchstens fünf Meldungen des Tages, die wichtigste jeder Ausgabe zuerst.
+    """Höchstens drei Meldungen des Tages, die wichtigste jeder Ausgabe zuerst.
 
     `vorgemerkt` sind Artikel, für die es Sätze „Für dich“ gibt: Sie kommen zuerst, in ihrer
     Reihenfolge, und auch dann, wenn die öffentliche Ausgabe sie nicht hatte (dann ohne KI-Vorschlag).

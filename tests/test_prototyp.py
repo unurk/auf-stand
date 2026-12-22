@@ -59,14 +59,14 @@ def test_hinweise_vor_der_freigabe(titel, text, hinweis):
     assert hinweis in " ".join(m["ki"]["hinweise"])
 
 
-def test_auswahl_nur_heute_nur_presse_nur_mit_original_hoechstens_fuenf():
+def test_auswahl_nur_heute_nur_presse_nur_mit_original_hoechstens_drei():
     rows = [zeile(10, "Zweite am Abend", "x", position=1), zeile(11, "Erste am Mittag", "x", edition=f"{TAG}-mittag"),
             zeile(12, "Erste am Abend", "x"), zeile(13, "Gestern", "x", date="2026-12-20"),
             zeile(14, "ORF-Meldung", "x", source="ORF"), zeile(15, "Nicht mehr im Feed", "x"),
             *[zeile(20 + i, "Weitere", "x", position=2) for i in range(5)]]
     feed = [artikel(n, "T", "Vorspann.") for n in (10, 11, 12, 13, 14, 20, 21, 22, 23, 24)]
     ids = [m["id"] for m in prototyp.auswahl({"edition": f"{TAG}-abend", "rows": rows}, feed)]
-    assert ids == ["12", "11", "10", "20", "21"]
+    assert ids == ["12", "11", "10"]
 
 
 def _index(tmp_path, rows):
@@ -83,10 +83,9 @@ def test_eine_datei_ohne_nachladen(tmp_path):
     daten = json.loads(re.search(r'id="daten">(.*?)</script>', seite, re.S)[1])
     assert daten["meldungen"][0]["titel"] == "</script><b>x" and daten["abgeglichen"].startswith("2026-12-21T21:00")
     assert 'content="noindex"' in seite and "kein Angebot der „Presse“" in seite
-    # Nur die Fotos der „Presse“ kommen aus dem Netz, und nur, wenn eine Meldung eines hat.
+    # Nur die Porträts der „Presse“ kommen aus dem Netz.
     assert not re.search(r'<(?:script|link)[^>]+(?:src|href)=|url\(|@import', seite)
-    assert not re.search(r'<img[^>]+src="(?!\$\{esc\((?:b\.url|a\.foto|m\.autor\.foto)\)\}")', seite)
-    assert not daten["meldungen"][0].get("bild")
+    assert not re.search(r'<img[^>]+src="(?!\$\{esc\((?:a\.foto|m\.autor\.foto)\)\}")', seite)
     assert daten["archiv"] == [{"titel": "</script><b>x", "link": boese.link}]
 
 
@@ -136,18 +135,6 @@ def test_wichtig_fuer_dich_nur_solange_das_original_gleich_ist(tmp_path):
     assert gleich["fuer"] == {}
 
 
-def test_foto_nur_mit_nachweis_und_nur_vom_server_der_presse():
-    def seite(foto, url="https://img.diepresse.com/a.jpg?x=1&amp;y=2"):
-        return (f'<meta property="og:image" content="{url}">'
-                f'<script type="application/ld+json">{json.dumps([{"image": foto}])}</script>')
-    foto = {"author": "Reuters", "caption": "Symbolbild."}
-    assert prototyp.bild_aus(seite(foto)) == {
-        "url": "https://img.diepresse.com/a.jpg?x=1&y=2", "text": "Symbolbild.", "von": "Reuters"}
-    assert prototyp.bild_aus(seite({"caption": "Ohne Nachweis"})) == {}
-    assert prototyp.bild_aus(seite(foto, "https://example.org/a.jpg")) == {}
-    assert prototyp.bild_aus("<script type='application/ld+json'>kaputt</script>") == {}
-
-
 def test_ohne_originale_kein_ungepruefter_prototyp(tmp_path):
     with pytest.raises(ValueError, match="Presse-Feeds"):
         prototyp.baue(_index(tmp_path, [BAWAG]), tmp_path / "p.html", [], JETZT)
@@ -188,24 +175,11 @@ assert.equal(naechste('abend'),'morgen um 6 Uhr');assert.equal(naechste('morgen'
 """)
 
 
-def test_ratespiel_nur_aus_schlagzeilen_und_nie_mit_ernsten_themen():
+def test_vorspann_zwei_saetze_im_wortlaut_rest_im_hintergrund():
     _node("""
-const {quiz}=require('./presse.js');
-const m=(id,titel,text='',tags=[])=>({id,titel,text,tags,ressort:'Wirtschaft'});
-const tag=[m('1','easybank, BAWAG und PayLife: Apps gesperrt','BAWAG-Dienste laufen wieder.',['easybank','Bawag']),
-  m('2','Raiffeisen: Milliarden kommen nach Wien','',['Raiffeisen','Oligarchen Aktien']),
-  m('3','OeNB-Prognose: Wirtschaft wächst'), m('4','Sexualstrafrecht: ÖVP will Gesamtpaket','',['Sexualstrafrecht']),
-  m('5','Cyberangriffe nehmen zu: EZB rät zu Bargeld')];
-const fragen=quiz(tag);
-assert.deepEqual(fragen.map(f=>f.antwort),['BAWAG','Raiffeisen','OeNB']);
-for(const f of fragen){
-  assert.equal(f.optionen.length,3);assert.equal(new Set(f.optionen).size,3);assert(f.optionen.includes(f.antwort));
-  assert(tag.some(x=>x.titel===f.vor+f.antwort+f.nach));
-}
-assert.deepEqual(quiz(tag),fragen);
-// 21.12.: kein Spiel mit Gewalt, Tod oder Krieg.
-assert(!quiz([tag[3],tag[4],tag[1],m('6','NATO: Drei Tote bei Anschlag')]).some(f=>/ÖVP|NATO/.test(f.antwort)));
-assert.deepEqual(quiz(tag.slice(0,1)),[]);
+const {teile}=require('./presse.js');
+assert.deepEqual(teile('Am 6. Jänner sinkt der Zins auf 2.5 Prozent. Wer zahlt? Alle. „Gut so.“'),['Am 6. Jänner sinkt der Zins auf 2.5 Prozent. Wer zahlt?','Alle. „Gut so.“']);
+assert.deepEqual(teile('Nur einer.'),['Nur einer.','']);
 """)
 
 

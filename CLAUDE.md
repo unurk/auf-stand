@@ -54,11 +54,11 @@ copilot/
   zeittreue.py   „ab Montag"/„ab morgen" müssen zum Datum im Punkt passen (sonst Datum)
   pruefung.py    Täglicher Qualitätscheck der veröffentlichten Ausgabe (qualitaet.yml → Issue + Telegram)
   budget.py      Lesezeit-Budget (90 s) durchsetzen: stufenweise kürzen, Links/Punkt 1 bleiben
-  prototyp.py    Presse-Prototyp (presse.js/.css): „Auf Stand“ als kompaktes App-Modul (ein Bildschirm,
-                 kein eigener Feed) mit Lese- und Redaktionsansicht; nur eigene Geschichten mit Autor und
-                 Porträt, keine Agenturmeldungen; „Für dich“ je selbst gewählter Lebenslage
-                 (out/fuer-dich.json, entfällt bei geändertem Original) heißt „KI-Entwurf“, bis der Autor
-                 freigibt; Fotos nur mit Nachweis; Originaltext statt KI-Kurztext ohne
+  prototyp.py    Presse-Prototyp (presse.js/.css): Heute-Seite von „auf-stand“ als Tab einer Presse-App,
+                 gleicher Aufbau und gleiches Aussehen wie kompass.css; dazu Redaktionsansicht. Nur eigene
+                 Geschichten mit Autor und Porträt, keine Agenturmeldungen; „Was heißt das für mich?“ je
+                 selbst gewählter Lebenslage (out/fuer-dich.json, entfällt bei geändertem Original) gilt als
+                 „noch nicht freigegeben“, bis der Autor zustimmt; Originaltext statt KI-Kurztext ohne
                  Freigabe; nur out/, kein Deploy
   main.py        CLI: morgen|mittag|nachmittag|abend|catchup|feeds|woche|rueckkanal|site|karte|engagement|prototyp [--dry-run]
 prompts/
