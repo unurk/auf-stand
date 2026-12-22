@@ -59,7 +59,7 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fett=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
   const bild=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  const I={zu:'M6 6l12 12M18 6L6 18',start:'M7 4l12 8-12 8z',haken:'M4 12l5 5L20 6',tag:'M12 7a5 5 0 100 10 5 5 0 000-10M12 1v2M12 21v2M1 12h2M21 12h2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',nacht:'M20 14A8.5 8.5 0 0110 4a8.5 8.5 0 1010 10z',stopp:'M7 7h10v10H7z',weiter:'M9 5l7 7-7 7',hoch:'M6 15l6-6 6 6',runter:'M6 9l6 6 6-6',
+  const I={suche:'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13M15.5 15.5L21 21',konto:'M12 2.5a9.5 9.5 0 100 19 9.5 9.5 0 000-19M12 6.5a3 3 0 100 6 3 3 0 000-6M5.8 19q1-4 6.2-4t6.2 4',menue:'M3 6h18M3 12h18M3 18h18',zu:'M6 6l12 12M18 6L6 18',start:'M7 4l12 8-12 8z',haken:'M4 12l5 5L20 6',tag:'M12 7a5 5 0 100 10 5 5 0 000-10M12 1v2M12 21v2M1 12h2M21 12h2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',nacht:'M20 14A8.5 8.5 0 0110 4a8.5 8.5 0 1010 10z',stopp:'M7 7h10v10H7z',weiter:'M9 5l7 7-7 7',hoch:'M6 15l6-6 6 6',runter:'M6 9l6 6 6-6',
     senden:'M12 19V5M6 11l6-6 6 6',weg:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',wieder:'M5 12a7 7 0 107-7H7M10 2L7 5l3 3'};
   const [tag,slot]=[daten.ausgabe.slice(0,10),daten.ausgabe.slice(11)];
   const uhr=iso=>iso.slice(11,16).replace(':','.')+' Uhr';
@@ -108,17 +108,17 @@
 
   // Die Presse-App ist nur angedeutet. Neu ist eine Zeile über ihrem Feed.
   function start(){
-    const m=liste(), grau='<div class="grau"><i></i><i></i><i></i></div>';
-    return `<main class="start" tabindex="-1"><div class="kopf" aria-hidden="true"><i></i><i></i></div>
+    const m=liste(), grau='<div class="grau"><i></i><i></i><i></i><i></i></div>';
+    return `<main class="start" tabindex="-1"><div aria-hidden="true"><div class="kopf">${bild(I.suche)}<i></i>${bild(I.konto)}</div><div class="rubriken">${bild(I.menue)}<span>POLITIK</span><span>WIRTSCHAFT</span><span>KULTUR</span></div></div>
       <button class="zeile" data-tun="auf">${bild(gelesen?I.haken:zeichen)}<span><b>${gelesen?'Du bist auf Stand':'Dein täglicher Ausblick'}</b><small>${gelesen?`Weiter geht es ${naechste(slot)}`:`Lesen oder anhören · ${dauer(lesezeit(m)).replace('Sekunden','Sek.')}`}</small></span>${bild(I.weiter)}</button>
-      <div aria-hidden="true">${grau}${grau}</div><p class="hint">Hier läuft der Feed der App unverändert weiter.<br>Prototyp, kein Angebot der „Presse“.</p>
+      <div aria-hidden="true">${grau}</div><p class="hint">Hier läuft der Feed der App unverändert weiter.<br>Prototyp, kein Angebot der „Presse“.</p>
       <button class="textknopf nurklein" data-tun="redaktion">Redaktionsansicht öffnen</button></main>`;
   }
   const ton=()=>'speechSynthesis' in window?`<button class="pille" data-tun="ton" aria-pressed="${spricht}">${bild(spricht?I.stopp:I.start)}${spricht?'Stopp':'Anhören'}</button>`:'';
   const wahl=()=>`<div class="wahl">${Object.entries(PROFIL).map(([k,v])=>`<button data-tun="angabe" data-wert="${k}" aria-pressed="${profil.includes(k)}">${v[2]}</button>`).join('')}</div>`;
   function absatz(m){
-    const e=medien[m.id], a=m.autor, name=a?.foto?`${gesicht(a)}${esc(a.name)}`:'';
-    return `<div class="absatz" data-id="${m.id}"><p>${fett(m.absatz)} ${!name?'':mitProfil(m)?`<button class="wer" data-tun="autor" data-id="${m.id}">${name}</button>`:`<span class="wer">${name}</span>`}</p>
+    const e=medien[m.id], a=m.autor, name=a?.foto?`<span>${m.freigabe?'Einordnung':'Artikel'} von <b>${esc(a.name)}</b></span>${gesicht(a)}`:'';
+    return `<div class="absatz" data-id="${m.id}"><p>${fett(m.absatz)}</p>${!name?'':mitProfil(m)?`<button class="wer" data-tun="autor" data-id="${m.id}">${name}</button>`:`<div class="wer">${name}</div>`}
       ${e?e.film?`<video src="${e.url}" controls playsinline preload="metadata"></video>`:`<audio src="${e.url}" controls preload="metadata"></audio>`:''}</div>`;
   }
   // KI schreibt vorerst. Der Name steht erst dafür ein, wenn der Autor zugestimmt hat.
@@ -132,9 +132,9 @@
   }
   function ausblick(){
     const m=liste(), gruss={morgen:'Guten Morgen',abend:'Guten Abend'}[slot]||'Hallo';
-    return `<header><span class="ich">${bild(zeichen)}Ausblick</span>${ton()}<button class="pille" data-tun="profil">Über dich</button><button class="round" data-tun="zu" aria-label="Ausblick schließen">${bild(I.zu)}</button></header>
+    return `<header><span class="badge">${bild(zeichen)}Ausblick</span>${ton()}<button class="pille" data-tun="profil">Über dich</button><button class="round" data-tun="zu" aria-label="Ausblick schließen">${bild(I.zu)}</button></header>
       <div class="text" tabindex="-1"><h1 tabindex="-1">${gruss}</h1>
-        ${!m.length?'<p>Heute gibt es wenig Wesentliches.</p>':`<p>${profil.length?treffer(m):'Das zählt heute. Sag mir, was auf dich zutrifft, dann wird es dein Ausblick.'}</p>${profil.length?'':wahl()}
+        ${!m.length?'<p>Heute gibt es wenig Wesentliches.</p>':`<p class="vorspann">${profil.length?treffer(m):'Das zählt heute. Sag mir, was auf dich zutrifft, dann wird es dein Ausblick.'}</p>${profil.length?'':wahl()}
         ${m.map(absatz).join('')}<p class="hint">${freigaben(m)}</p>
         <h2>Heute lesenswert für dich</h2><ul class="lesen">${m.map(lesenswert).join('')}</ul>`}
         <p>Damit bist du auf Stand. Der nächste Ausblick kommt ${naechste(slot)}.</p>

@@ -14,6 +14,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from html import unescape
+import base64
 import json
 from pathlib import Path
 import re
@@ -24,6 +25,7 @@ import httpx
 from . import kompass, quellentreue, titelcheck
 
 ROOT = Path(__file__).resolve().parent.parent
+SCHRIFTEN = {"Presse Serif": "source-serif-4-latin-opsz-normal", "Presse Sans": "dm-sans-latin-wght-normal"}
 MAX_MELDUNGEN = 3  # Absätze im Ausblick
 WOERTER_PRO_SEKUNDE = 3.2  # wie qualitaet.lesezeit_sekunden
 WIEN = ZoneInfo("Europe/Vienna")
@@ -222,13 +224,18 @@ def baue(quelle: Path = ROOT / "site" / "index.html",
                  a.link: titelcheck.ohne_abo_vermerk(a.title) for a in artikel
                  if kompass.presse_id(a.link) and "[premium]" in a.title.lower()}.items()]}
     ordner = Path(__file__).parent
+    # Die Schriften stecken in der Datei, damit sie überall gleich aussieht und nichts nachlädt.
+    schriften = "".join(
+        f'@font-face{{font-family:"{name}";font-weight:200 900;src:url(data:font/woff2;base64,'
+        f'{base64.b64encode((ordner / "schriften" / f"{datei}.woff2").read_bytes()).decode()}) format("woff2")}}'
+        for name, datei in SCHRIFTEN.items())
     payload = json.dumps(daten, ensure_ascii=False).replace("<", r"\u003c")
     ziel.parent.mkdir(parents=True, exist_ok=True)
     ziel.write_text(
         '<!doctype html><html lang="de-AT"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         '<meta name="robots" content="noindex"><meta name="color-scheme" content="light dark">'
-        f'<title>Auf Stand · Prototyp</title><style>{(ordner / "presse.css").read_text(encoding="utf-8")}</style>'
+        f'<title>Auf Stand · Prototyp</title><style>{schriften}{(ordner / "presse.css").read_text(encoding="utf-8")}</style>'
         '</head><body><div id="app"></div>'
         f'<script type="application/json" id="daten">{payload}</script>'
         f'<script>{(ordner / "presse.js").read_text(encoding="utf-8")}</script></body></html>',

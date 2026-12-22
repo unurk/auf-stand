@@ -84,7 +84,7 @@ def test_eine_datei_ohne_nachladen(tmp_path):
     assert daten["meldungen"][0]["titel"] == "</script><b>x" and daten["abgeglichen"].startswith("2026-12-21T21:00")
     assert 'content="noindex"' in seite and "kein Angebot der „Presse“" in seite
     # Nur die Porträts der „Presse“ kommen aus dem Netz.
-    assert not re.search(r'<(?:script|link)[^>]+(?:src|href)=|url\(|@import', seite)
+    assert not re.search(r'<(?:script|link)[^>]+(?:src|href)=|url\((?!data:font/woff2;)|@import', seite)
     assert not re.search(r'<img[^>]+src="(?!\$\{esc\((?:a\.foto|m\.autor\.foto)\)\}")', seite)
     assert daten["archiv"] == [{"titel": "</script><b>x", "link": boese.link}]
 
