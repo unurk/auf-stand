@@ -25,6 +25,8 @@ import httpx
 from . import kompass, quellentreue, titelcheck
 
 ROOT = Path(__file__).resolve().parent.parent
+# Weitere öffentliche Feeds für die Fragen. „Meinung“ fehlt: Ein Kommentar ist keine Auskunft.
+ARCHIV_RESSORTS = ["Kultur", "Bildung", "Panorama", "Spectrum", "Schaufenster", "Sport"]
 SCHRIFTEN = {"Presse Serif": "source-serif-4-latin-opsz-normal", "Presse Sans": "dm-sans-latin-wght-normal"}
 MAX_MELDUNGEN = 3  # Absätze im Ausblick
 WOERTER_PRO_SEKUNDE = 3.2  # wie qualitaet.lesezeit_sekunden
@@ -189,6 +191,32 @@ def lies_fuer_dich(pfad: Path, meldungen: list[dict]) -> None:
         m["fuer"] = {k: v for k, v in eintrag.get("texte", {}).items() if isinstance(v, str)}
 
 
+def ganze_saetze(text: str) -> str:
+    """Die Feeds schneiden manchen Vorspann mitten im Satz ab."""
+    text = text.strip()
+    if re.search(r"[.!?…][“\"]?$", text):
+        return text
+    ganz = re.match(r"(.*[^\d][.!?][“\"]?) (?=[A-ZÄÖÜ„])", text)
+    return ganz[1] if ganz else text + " …"
+
+
+def archiv(artikel: list, ohne: set[str] = frozenset()) -> list[dict]:
+    """Artikel, aus denen Fragen beantwortet werden: Schlagzeile und Vorspann im Wortlaut.
+
+    Nur Abo-Artikel, denn Agenturmeldungen sind frei zugänglich.
+    """
+    out = {}
+    for a in artikel:
+        key = kompass.presse_id(a.link)
+        if not key or key in ohne or not a.teaser or "[premium]" not in a.title.lower():
+            continue
+        if key not in out or out[key]["ressort"] == "Aktuell":
+            out[key] = {"titel": titelcheck.ohne_abo_vermerk(a.title), "text": ganze_saetze(a.teaser),
+                        "link": a.link, "zeit": _uhrzeit(a), "abo": True,
+                        "ressort": "Aktuell" if a.ressort == "Startseite" else a.ressort}
+    return list(out.values())
+
+
 def baue(quelle: Path = ROOT / "site" / "index.html",
          ziel: Path = ROOT / "out" / "presse-prototyp.html",
          artikel: list | None = None, jetzt: datetime | None = None, config: dict | None = None,
@@ -199,7 +227,11 @@ def baue(quelle: Path = ROOT / "site" / "index.html",
     live = artikel is None
     if live:
         from . import fetch
-        artikel = fetch.fetch_all(config or {}).articles
+        feeds = (config or {}).get("feeds", []) + [
+            {"name": n, "url": f"https://www.diepresse.com/rss/{n}"} for n in ARCHIV_RESSORTS]
+        # Die Startseite zuletzt: Bei doppelten Artikeln soll das Fachressort dabeistehen.
+        feeds.sort(key=lambda f: f["name"] == "Startseite")
+        artikel = fetch.fetch_all({"feeds": feeds, "max_articles_per_feed": 500}).articles
     data = json.loads(match[1])
     vorgemerkt = list(json.loads(fuer.read_text(encoding="utf-8"))) if fuer.exists() else []
     meldungen = auswahl(data, artikel, 3 * MAX_MELDUNGEN if live else MAX_MELDUNGEN, vorgemerkt)
@@ -219,10 +251,7 @@ def baue(quelle: Path = ROOT / "site" / "index.html",
     jetzt = (jetzt or datetime.now(WIEN)).astimezone(WIEN)
     daten = {"ausgabe": data["edition"], "abgeglichen": jetzt.isoformat(timespec="minutes"),
              "wps": WOERTER_PRO_SEKUNDE, "meldungen": meldungen,
-             # Lesetipps in den Antworten: nur Abo-Artikel, denn Agenturmeldungen sind frei zugänglich.
-             "archiv": [{"titel": t, "link": l} for l, t in {
-                 a.link: titelcheck.ohne_abo_vermerk(a.title) for a in artikel
-                 if kompass.presse_id(a.link) and "[premium]" in a.title.lower()}.items()]}
+             "archiv": archiv(artikel, {m["id"] for m in meldungen})}
     ordner = Path(__file__).parent
     # Die Schriften stecken in der Datei, damit sie überall gleich aussieht und nichts nachlädt.
     schriften = "".join(

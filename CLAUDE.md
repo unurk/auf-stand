@@ -57,7 +57,9 @@ copilot/
   prototyp.py    Presse-Prototyp (presse.js/.css): „Täglicher Ausblick“ als eine Zeile über dem Feed einer
                  Presse-App. Sie öffnet einen kurzen Fließtext zum Tag, je Geschichte ein Absatz: was passiert
                  ist und was es für die selbst gewählte Lebenslage heißt, Betroffenes zuerst. Darunter
-                 Lesetipps und Fragen; dazu Redaktionsansicht. Nur eigene Geschichten mit Autor und Porträt,
+                 Lesetipps und Fragen: Eine Suche ohne KI
+                 zitiert Artikel aus den öffentlichen Feeds im Wortlaut, ohne Treffer keine Antwort (Suchseite
+                 und Archiv der „Presse“ sind für Bots gesperrt). Dazu Redaktionsansicht. Nur eigene Geschichten mit Autor und Porträt,
                  keine Agenturmeldungen, kein Maskottchen. Aussehen wie die
                  „Presse“-App, ohne Logo und Hausschriften (freie Schriften in schriften/). Texte aus out/fuer-dich.json gelten als „noch nicht
                  freigegeben“, bis der Autor zustimmt; bei Hinweis oder geändertem Original steht dessen

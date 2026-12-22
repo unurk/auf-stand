@@ -20,27 +20,41 @@
     const k=Object.keys(fuer||{}).find(x=>PROFIL[x]&&profil.includes(x)&&fuer[x].trim());
     return k?{text:fuer[k],wegen:PROFIL[k][1]}:{text:(fuer?.alle||'').trim(),wegen:''};
   }
-  const GLOSSAR=[
-    [/OeNB|Nationalbank/i,'Was ist die OeNB?','Die Oesterreichische Nationalbank ist die Zentralbank Österreichs. Sie gehört zum Eurosystem und beobachtet Wirtschaft, Preise und Banken.'],
-    [/\bEZB\b|Zentralbank/i,'Was macht die EZB?','Die Europäische Zentralbank legt die Leitzinsen für den Euroraum fest und beaufsichtigt große Banken.'],
-    [/\bBIP\b|Bruttoinlandsprodukt/i,'Was ist das BIP?','Das Bruttoinlandsprodukt misst den Wert aller Waren und Dienstleistungen, die ein Land in einem Zeitraum erzeugt. Wächst es, wächst die Wirtschaft.'],
-    [/Inflation|Teuerung/i,'Was heißt Inflation?','Die Preise steigen insgesamt. Für denselben Betrag bekommst du dann weniger.'],
-    [/Leitzins/i,'Was ist der Leitzins?','Zu diesem Zins leihen und parken Banken Geld bei der Zentralbank. Er beeinflusst, was Kredite kosten und Erspartes bringt.'],
-    [/Nur Ja heißt Ja/i,'Was heißt „Nur Ja heißt Ja“?','Entscheidend ist die Zustimmung. Schweigen oder fehlende Gegenwehr gelten nicht als Ja.'],
-    [/PayLife/i,'Was ist PayLife?','PayLife ist die Kreditkartenmarke der BAWAG.'],
-    [/Strabag/i,'Was ist die Strabag?','Die Strabag ist ein großer österreichischer Baukonzern.'],
-    [/\bDSN\b|Staatsschutz/i,'Wer ist die DSN?','Die Direktion Staatsschutz und Nachrichtendienst ist der Verfassungsschutz Österreichs. Sie gehört zum Innenministerium.'],
-    [/VfGH|Verfassungsgerichtshof/i,'Was macht der VfGH?','Der Verfassungsgerichtshof prüft, ob Gesetze der Verfassung entsprechen, und kann sie aufheben.'],
-    [/\bFMA\b|Finanzmarktaufsicht/i,'Was macht die FMA?','Die Finanzmarktaufsicht kontrolliert in Österreich Banken, Versicherungen und Wertpapiermärkte.'],
-    [/U-Ausschuss|Untersuchungsausschuss/i,'Was ist ein U-Ausschuss?','Ein Untersuchungsausschuss des Nationalrats prüft, ob in der Verwaltung alles richtig lief. Er urteilt nicht wie ein Gericht.'],
-    [/Kollektivvertrag|KV-Verhandl/i,'Was ist ein Kollektivvertrag?','Gewerkschaft und Arbeitgeber legen darin für eine ganze Branche Mindestlöhne und Regeln fest.']];
-  const FRAGEWORT=new Set('welche welcher welches warum wieso weshalb wann gibt sagt heißt bedeutet passiert dazu mich mein meine dich'.split(' '));
-  // Suche in den heutigen Schlagzeilen. Findet sie nichts, sagt sie das.
-  function finde(text,archiv,ohne=[]){
-    const suche=woerter(text).filter(w=>!FUELL.has(w)&&!FRAGEWORT.has(w));
-    return archiv.filter(a=>!ohne.includes(a.link)).map(a=>[suche.filter(w=>woerter(a.titel).some(o=>o===w||w.length>4&&(o.startsWith(w)||w.startsWith(o)&&o.length>4))).length,a])
-      .filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(x=>x[1]);
+  // Suche im Archiv der „Presse“, ohne KI: Sie findet Artikel und zitiert sie, sie formuliert nichts.
+  const FRAGE=new Set(('was wer wie wo wann warum wieso weshalb welche welcher welches wem wen wessen wohin woher womit worum gibt gab geht ging gehen ist sind war waren wird werden '+
+    'wurde hat haben hatte habe kann können könnte muss müssen soll sollen sollte darf dürfen will wollen macht machen passiert passierte heißt bedeutet meint sagt schreibt schreiben kommt kommen steht '+
+    'stehen läuft weiter weitergeht entwickelt entwickeln verändert ändert der die das den dem des ein eine einen einem einer eines und oder aber auch nur noch schon sehr mehr mal denn doch etwas alles nichts viel viele '+
+    'ich du er sie es wir ihr mich mir mein meine meinen meiner dich dir dein deine uns unser unsere man sich nicht kein keine mit von vom zum zur zu für auf aus bei beim nach über unter gegen ohne durch um an am in im ins als ob dass wenn weil '+
+    'heute gestern morgen jetzt gerade aktuell aktuelle aktuellen neu neue neues neuen neueste letzte letzten jahr jahre jahren woche monat zeit bitte danke hallo presse artikel archiv thema infos information informationen '+
+    'erkläre erklär erklären zeig zeige sag wissen weißt da dazu davon damit dafür daran so sonst dann hier diese dieser dieses eigentlich genau los plant planen lang lange lesen kosten kostet lohnt funktioniert').split(' '));
+  // Alltagswort → so heißt es in der Zeitung.
+  const GLEICH={teuer:['inflation','teuerung','preise'],teurer:['inflation','teuerung','preise'],preise:['inflation','teuerung'],teuerung:['inflation'],inflation:['teuerung'],wohnung:['miete','immobilien'],wohnen:['miete','immobilien','wohnung'],
+    miete:['mietrecht','mieter'],strom:['energie'],zinsen:['leitzins','ezb'],oenb:['nationalbank'],nationalbank:['oenb'],rbi:['raiffeisen'],ki:['intelligenz','chatgpt'],job:['arbeitsmarkt','arbeitslose'],jobs:['arbeitsmarkt'],gehalt:['lohn','löhne','gehälter'],
+    pension:['pensionen','pensionisten'],aktien:['börse'],börse:['aktien'],uni:['universität','studium'],studium:['universität','studierende'],arzt:['ärzte','gesundheit'],auto:['autos','elektroauto'],klima:['klimaschutz','klimawandel']};
+  const stamm=w=>{const n=w.toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss');return n.length>6?n.replace(/(innen|ern|en|er|es|em|e|n|s)$/,''):n.length>4?n.replace(/(en|es|em|e|n|s)$/,''):n;};
+  // Kurze Wörter zählen nur als Kürzel (KI, EZB, FPÖ).
+  const begriffe=t=>(String(t).match(/[\wÄÖÜäöüß]+/g)||[]).filter(w=>w.length>3||/^[A-ZÄÖÜ]{2,3}$/.test(w)||/^(ki|rbi|ezb|fpö|övp|spö|eu|usa|uno|orf|uni|job)$/.test(w));
+  // „Leitzins“ passt zu „Zins“, „Steuer“ aber nicht zu „teuer“.
+  function passt(such,wort){return such===wort?1:such.length>3&&wort.startsWith(such)?.8:such.length>4&&wort.endsWith(such)&&wort.length>such.length+3?.6:0;}
+  function finde(frage,archiv,hoechstens=3){
+    archiv.forEach(a=>{a.w=a.w||[begriffe(a.titel).map(stamm),begriffe(a.text).map(stamm)];});
+    const erstes=String(frage).trim().split(/\s/)[0], roh=begriffe(frage).filter(w=>!FRAGE.has(w.toLowerCase()));
+    if(!roh.length)return [];
+    const treffer=roh.map(w=>{
+      const arten=[[stamm(w),1],...(GLEICH[w.toLowerCase()]||[]).map(x=>[stamm(x),.7])];
+      return archiv.map(a=>Math.max(...arten.map(([s,g])=>g*Math.max(...a.w[0].map(x=>1.5*passt(s,x)),...a.w[1].map(x=>passt(s,x)),0))));
+    });
+    // Seltene Wörter und Hauptwörter sagen mehr. Ein Wort, das nirgends vorkommt, zählt voll dagegen.
+    const gewicht=treffer.map((t,k)=>Math.log(1+archiv.length/(1+t.filter(Boolean).length))*(GLEICH[roh[k].toLowerCase()]||roh[k]!==erstes&&/^[A-ZÄÖÜ]/.test(roh[k])?2:1));
+    const summe=gewicht.reduce((x,y)=>x+y,0), neu=Math.max(...archiv.map(a=>Date.parse(a.zeit)||0));
+    return archiv.map((a,i)=>{
+      const deckt=gewicht.reduce((s,g,k)=>s+(treffer[k][i]?g:0),0)/summe, tage=(neu-(Date.parse(a.zeit)||0))/864e5;
+      return [deckt>=.5?gewicht.reduce((s,g,k)=>s+g*treffer[k][i],0)*(1+.35*Math.exp(-tage/20)):0,a];
+    }).filter(x=>x[0]).sort((x,y)=>y[0]-x[0]).slice(0,hoechstens).map(x=>x[1]);
   }
+  const THEMEN=[[/Inflation|Teuerung/,'zur Inflation'],[/Kredit/,'zu Krediten'],[/Raiffeisen|RBI/,'zu Raiffeisen'],[/Nationalbank|OeNB/,'zur Nationalbank'],[/Strabag/,'zur Strabag'],[/Miet/,'zu Mieten'],[/Aktie/,'zu Aktien'],[/Pension/,'zu Pensionen'],
+    [/Budget/,'zum Budget'],[/Zins/,'zu Zinsen'],[/Steuer/,'zu Steuern'],[/Immobilie/,'zu Immobilien'],[/Energie|Strom/,'zu Energie'],[/Schul/,'zu Schulen'],[/Trump/,'zu Trump'],[/Russland/,'zu Russland']];
+
   const sekunden=(texte,wps)=>Math.round(texte.join(' ').split(/\s+/).filter(Boolean).length/wps);
   const dauer=s=>s<50?`${Math.max(10,Math.round(s/10)*10)} Sekunden`:s<=70?'1 Minute':s<=100?'1½ Minuten':`${Math.round(s/60)} Minuten`;
   const naechste=slot=>({morgen:'heute um 11 Uhr',mittag:'heute um 16 Uhr',nachmittag:'heute um 20 Uhr'})[slot]||'morgen um 6 Uhr';
@@ -52,7 +66,7 @@
   const ohneStern=t=>String(t).replace(/\*\*/g,'');
   // Was dich direkt betrifft, steht vorn. Weg fällt dadurch nichts.
   const ordne=m=>[...m.filter(x=>x.wegen),...m.filter(x=>!x.wegen)];
-  if(typeof module!=='undefined'){module.exports={anfangssaetze,ohneStern,ordne,fremd,sekunden,dauer,naechste,grund,finde,GLOSSAR,PROFIL};return;}
+  if(typeof module!=='undefined'){module.exports={anfangssaetze,ohneStern,ordne,fremd,sekunden,dauer,naechste,grund,finde,THEMEN,PROFIL};return;}
 
   const app=document.getElementById('app'), quelle=document.getElementById('daten');
   const daten=JSON.parse(quelle.textContent);
@@ -139,27 +153,38 @@
         <h2>Heute lesenswert für dich</h2><ul class="lesen">${m.map(lesenswert).join('')}</ul>`}
         <p>Damit bist du auf Stand. Der nächste Ausblick kommt ${naechste(slot)}.</p>
         <div role="log">${gespraech.map(x=>`<div class="${x.du?'du':'app'}">${x.du?esc(x.text):x.text}</div>`).join('')}</div>
-        ${gespraech.length?'<p class="hint">Prototyp: Die Antworten kommen aus einem Glossar und heutigen „Presse“-Geschichten, noch ohne KI-Modell.</p>':''}</div>
+        ${gespraech.length?`<p class="hint">${umfang()}</p>`:''}</div>
       <footer><div class="ideen">${vorschlaege(m).map(f=>`<button data-tun="frage" data-frage="${esc(f)}">${esc(f)}</button>`).join('')}</div>
-        <form><input name="frage" maxlength="160" autocomplete="off" placeholder="Stell deine Fragen" aria-label="Stell deine Fragen"><button class="round" aria-label="Senden">${bild(I.senden)}</button></form></footer>`;
+        <form><input name="frage" maxlength="160" autocomplete="off" placeholder="Frag das „Presse“-Archiv" aria-label="Frag das „Presse“-Archiv"><button class="round" aria-label="Senden">${bild(I.senden)}</button></form></footer>`;
   }
+  const archiv=[...daten.meldungen.map(m=>({...m,autor:m.autor})),...(daten.archiv||[])];
+  const am=iso=>iso?new Date(iso).toLocaleDateString('de-AT',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Vienna'}):'';
+  // Nur Fragen vorschlagen, zu denen es außer der heutigen Geschichte etwas gibt.
   function vorschlaege(m){
-    const alles=m.map(x=>x.titel+' '+x.text).join(' ');
-    return GLOSSAR.filter(g=>g[0].test(alles)).map(g=>g[1]).filter(f=>!gespraech.some(x=>x.text===f)).slice(0,2);
+    const heute=m.map(x=>x.titel+' '+x.text).join(' ')+profil.map(k=>({miete:' Miete',anlegen:' Aktie',kredit:' Kredit'})[k]||'').join('');
+    return THEMEN.filter(t=>t[0].test(heute)).map(t=>`Was gibt es ${t[1]}?`)
+      .filter(f=>!gespraech.some(x=>x.text===f)&&finde(f,archiv).some(a=>!m.some(x=>x.link===a.link))).slice(0,3);
   }
-  function antwort(frage){
-    const m=liste(), g=GLOSSAR.find(x=>x[1]===frage)||GLOSSAR.find(x=>x[0].test(frage));
-    if(g)return esc(g[2]);
-    if(/für mich|betrifft|bedeutet das|wichtig/i.test(frage)&&m[0]?.wegen)return m.filter(x=>x.wegen).map(x=>`<p>${fett(grund(x.fuer,profil).text)}</p>`).join('');
-    const l=finde(frage,daten.archiv||[]);
-    return l.length?`Dazu passen heute diese Artikel:<ul>${l.map(a=>`<li><a ${extern(a.link)}>${esc(a.titel)}</a></li>`).join('')}</ul>`:'Das kann ich aus den heutigen Geschichten nicht beantworten.';
+  function umfang(){
+    return `Antworten im Wortlaut der „Presse“, ohne KI. Der Prototyp durchsucht ${archiv.length} eigene Artikel aus ihren öffentlichen Feeds.`;
+  }
+  const angaben=a=>[a.ressort,am(a.zeit),a.abo&&'Mit Abo'].filter(Boolean).join(' · ');
+  const beleg=a=>`<a class="beleg" ${extern(a.link)}><b>${esc(a.titel)}</b><span>${esc(a.text)}</span><small>${a.autor?.name?`Von ${esc(a.autor.name)} · `:''}${esc(angaben(a))}</small></a>`;
+  // Jede Antwort ist ein Artikel der „Presse“ im Wortlaut. Ohne Artikel gibt es keine Antwort.
+  function antwort(text){
+    const m=liste(), eigene=m.filter(x=>x.wegen);
+    if(/für mich|betrifft mich/i.test(text)&&eigene.length)return '<p>Diese Geschichten betreffen dich heute:</p>'+eigene.map(beleg).join('');
+    const [erste,...rest]=finde(text,archiv);
+    if(!erste)return `<p>Dazu finde ich keinen passenden Artikel der „Presse“.</p><a class="textknopf" ${extern('https://www.diepresse.com/suche')}>Selbst im ganzen Archiv suchen</a>`;
+    return `<p>Am besten passt dieser Artikel:</p>${beleg(erste)}${rest.length?`<p class="hint">Auch dazu</p><ul>${rest.map(a=>`<li><a ${extern(a.link)}>${esc(a.titel)}</a><small>${esc(angaben(a))}</small></li>`).join('')}</ul>`:''}`;
   }
   function frage(text){
     schweige();
     const a=antwort(text);
     gespraech.push({du:true,text},{text:a});zeichne();
     telefon.querySelector('.ausblick input').focus({preventScroll:true});
-    const t=telefon.querySelector('.text');t.scrollTo({top:t.scrollHeight,behavior:sanft()});
+    const t=telefon.querySelector('.text'), f=[...telefon.querySelectorAll('.du')].pop();
+    t.scrollTo({top:f.offsetTop-t.offsetTop-16,behavior:sanft()});
   }
 
   function zeichneBlatt(){

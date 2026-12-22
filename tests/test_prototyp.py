@@ -86,7 +86,7 @@ def test_eine_datei_ohne_nachladen(tmp_path):
     # Nur die Porträts der „Presse“ kommen aus dem Netz.
     assert not re.search(r'<(?:script|link)[^>]+(?:src|href)=|url\((?!data:font/woff2;)|@import', seite)
     assert not re.search(r'<img[^>]+src="(?!\$\{esc\((?:a\.foto|m\.autor\.foto)\)\}")', seite)
-    assert daten["archiv"] == [{"titel": "</script><b>x", "link": boese.link}]
+    assert daten["archiv"] == []  # Die Meldung des Tages steht schon oben, „Frei“ ist keine eigene Geschichte.
 
 
 def _artikelseite(autor, person, text="Eigener Text."):
@@ -205,17 +205,37 @@ assert.equal(selection(data,compute(data,prefs,memory()),true,memory())[0].id,'t
 """)
 
 
-def test_grund_behauptet_keine_betroffenheit_und_suche_erfindet_nichts():
+def test_grund_behauptet_keine_betroffenheit():
     _node("""
-const {grund,finde,GLOSSAR,PROFIL}=require('./presse.js');
+const {grund,PROFIL}=require('./presse.js');
 const fuer={miete:'Miete-Satz',alle:'Für alle',job:' '};
 assert.deepEqual(grund(fuer,['miete']),{text:'Miete-Satz',wegen:PROFIL.miete[1]});
 assert.deepEqual(grund(fuer,['job']),{text:'Für alle',wegen:''});
 assert.deepEqual(grund(fuer,[]),{text:'Für alle',wegen:''});
 assert.deepEqual(grund(undefined,['miete']),{text:'',wegen:''});
-const archiv=[{titel:'Raiffeisen verkauft Aktien',link:'a'},{titel:'Wetter in Tirol',link:'b'}];
-assert.deepEqual(finde('Was macht Raiffeisen?',archiv).map(x=>x.link),['a']);
-assert.deepEqual(finde('Was macht Raiffeisen?',archiv,['a']),[]);
-assert.deepEqual(finde('Wer gewinnt die Wahl?',archiv),[]);
-assert.ok(GLOSSAR.every(g=>g.length===3&&g[0].test(g[1])),'Jede Glossarfrage findet ihre Antwort');
 """)
+
+
+def test_fragen_finden_artikel_oder_nichts():
+    _node("""
+const {finde}=require('./presse.js');
+const a=(titel,text='',zeit='2026-12-20')=>({titel,text,zeit});
+const archiv=[a('OeNB-Prognose: Inflation bleibt hoch'),a('Mieten in Wien steigen'),a('Mieten in Graz steigen','','2026-01-20'),
+  a('Zwei heiße Aktien-Wetten auf Bitcoin'),a('Es bröselt beim Steuerweltmeister Belgien'),a('EZB lässt den Leitzins unverändert'),
+  a('Was die KI im Büro verändert'),a('Neue Pläne für das Burgtheater')];
+const t=(frage,...soll)=>assert.deepEqual(finde(frage,archiv).map(x=>x.titel),soll,frage);
+t('Wie geht es mit den Mieten weiter?','Mieten in Wien steigen','Mieten in Graz steigen'); // Neues zuerst
+t('Warum ist alles so teuer?','OeNB-Prognose: Inflation bleibt hoch'); // nicht: Steuer
+t('Was macht die Nationalbank?','OeNB-Prognose: Inflation bleibt hoch');
+t('was ist mit ki?','Was die KI im Büro verändert');
+t('wie wird das wetter'); // nicht: Wetten
+t('Wer gewinnt die WM?');t('Rezept für Apfelstrudel');t('hallo');t('');
+""")
+
+
+def test_archiv_nur_eigene_artikel_im_wortlaut():
+    eigen = artikel(5, "Eigene [premium]", "Ganzer Satz am 6. Jänner. Danach bricht der Text mitten im", "Startseite")
+    out = prototyp.archiv([eigen, artikel(6, "Agentur", "Frei."), artikel(7, "Heute [premium]", "Schon oben.")], {"7"})
+    assert [(a["titel"], a["text"], a["ressort"]) for a in out] == [("Eigene", "Ganzer Satz am 6. Jänner.", "Aktuell")]
+    assert prototyp.ganze_saetze("Ohne ganzen Satz und") == "Ohne ganzen Satz und …"
+    assert "Meinung" not in prototyp.ARCHIV_RESSORTS
