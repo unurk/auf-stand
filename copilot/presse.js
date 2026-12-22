@@ -29,6 +29,7 @@
     [/Nur Ja heißt Ja/i,'Was heißt „Nur Ja heißt Ja“?','Entscheidend ist die Zustimmung. Schweigen oder fehlende Gegenwehr gelten nicht als Ja.'],
     [/PayLife/i,'Was ist PayLife?','PayLife ist die Kreditkartenmarke der BAWAG.'],
     [/Strabag/i,'Was ist die Strabag?','Die Strabag ist ein großer österreichischer Baukonzern.'],
+    [/\bDSN\b|Staatsschutz/i,'Wer ist die DSN?','Die Direktion Staatsschutz und Nachrichtendienst ist der Verfassungsschutz Österreichs. Sie gehört zum Innenministerium.'],
     [/VfGH|Verfassungsgerichtshof/i,'Was macht der VfGH?','Der Verfassungsgerichtshof prüft, ob Gesetze der Verfassung entsprechen, und kann sie aufheben.'],
     [/\bFMA\b|Finanzmarktaufsicht/i,'Was macht die FMA?','Die Finanzmarktaufsicht kontrolliert in Österreich Banken, Versicherungen und Wertpapiermärkte.'],
     [/U-Ausschuss|Untersuchungsausschuss/i,'Was ist ein U-Ausschuss?','Ein Untersuchungsausschuss des Nationalrats prüft, ob in der Verwaltung alles richtig lief. Er urteilt nicht wie ein Gericht.'],
@@ -100,10 +101,17 @@
   const alle=()=>fassung.folge.map(id=>({...roh(id),...stand(id)}));
   const liste=()=>alle().filter(m=>!m.weg).map(m=>{const g=grund(m.fuer,profil);return {...m,grund:g.text,wegen:g.wegen};});
   const merker='auf-stand:prototyp:profil';
-  let profil=(()=>{try{return JSON.parse(localStorage.getItem(merker))||[];}catch{return [];}})(), gefragt=profil.length>0, blatt=null;
+  let profil=(()=>{try{return JSON.parse(localStorage.getItem(merker))||[];}catch{return [];}})(), blatt=null;
+  // Folgen markiert das Gesicht. Auswahl und Reihenfolge der Meldungen bleiben für alle gleich.
+  const folgtSpeicher='auf-stand:prototyp:folgt';
+  let folgt=(()=>{try{return JSON.parse(localStorage.getItem(folgtSpeicher))||[];}catch{return [];}})();
+  // Selbst aufgenommene Erklärungen, nur für die Vorführung: bleiben im offenen Fenster.
+  const medien={};
+  const mitProfil=m=>!!m.autor?.foto&&!(fassung.ohneProfil||[]).includes(m.autor.name);
+  const initialen=n=>n.split(/\s+/).map(w=>w[0]).slice(0,2).join('');
+  const gesicht=a=>`<span class="gesicht ${folgt.includes(a.name)?'folgt':''}" data-autor="${esc(a.name)}"><i aria-hidden="true">${esc(initialen(a.name))}</i><img src="${esc(a.foto)}" alt="" referrerpolicy="no-referrer" draggable="false"></span>`;
 
-  // seite: -1 Startseite, 0…n-1 Meldungen, n Ende
-  let seite=-1, offen=fassung.folge[0], gemerkt=new Set(), spricht=false, runde=null, fertig=false;
+  let offen=fassung.folge[0], gemerkt=new Set(), spricht=false, runde=null;
   app.dataset.ansicht='lesen';
   app.innerHTML='<div class="telefon" role="region" aria-label="Leseransicht"></div><section class="redaktion" aria-label="Redaktionsansicht"></section>';
   const telefon=app.children[0], redaktion=app.children[1];
@@ -115,62 +123,64 @@
   function foto(m){
     const b=m.bild||{};
     return `<div class="foto"><span class="wort" aria-hidden="true">${esc(m.ressort)}</span>${b.url?`<img src="${esc(b.url)}" alt="${esc(b.text)}" referrerpolicy="no-referrer" draggable="false">
-      <small>${/^symbolbild/i.test(b.text)?'Symbolbild · ':''}${esc(b.von)}</small>`:''}</div>`;
+      <small>${/^symbolbild/i.test(b.text)?'Symbolbild':'Foto'}: ${esc(b.von)}</small>`:''}</div>`;
   }
   // „Standl“, die Figur zu „Auf Stand“: ein Zeitungsblatt, das aufgestanden ist.
   const GESICHT={
     gut:'<g class="augen"><ellipse class="a" cx="25" cy="31" rx="3.4" ry="4.6"/><ellipse class="a" cx="41" cy="31" rx="3.4" ry="4.6"/></g><path class="m" d="M28 42q5 4.5 10 0"/>',
     ernst:'<g class="augen"><ellipse class="a" cx="25" cy="33" rx="3.4" ry="4.6"/><ellipse class="a" cx="41" cy="33" rx="3.4" ry="4.6"/></g>',
     denkt:'<g class="augen"><ellipse class="a" cx="28" cy="27" rx="3.4" ry="4.6"/><ellipse class="a" cx="44" cy="27" rx="3.4" ry="4.6"/></g><path class="m" d="M30 42h7"/>',
-    froh:'<path class="m" d="M20.5 32q4.5-6 9 0M36.5 32q4.5-6 9 0M26 40q7 8 14 0"/>',
-    schlaf:'<path class="m" d="M20.5 32q4.5 4 9 0M36.5 32q4.5 4 9 0M31 43h4"/>'}
+    froh:'<path class="m" d="M20.5 32q4.5-6 9 0M36.5 32q4.5-6 9 0M26 40q7 8 14 0"/>'}
   const standl=(laune='gut',klasse='')=>`<svg class="standl ${laune} ${klasse}" viewBox="0 0 66 74" aria-hidden="true">
     <path class="l" d="M26 56v14h-4M40 56v14h4"/><path class="l arm" d="${laune==='froh'?'M9 34L3 23M57 34l6-11':'M9 38q-5 3-5 9M57 38q5 3 5 9'}"/>
     <path class="k" d="M20 4h22l15 15v23a16 16 0 01-16 16H25A16 16 0 019 42V15A11 11 0 0120 4z"/><path class="o" d="M42 4v9a6 6 0 006 6h9z"/>${GESICHT[laune]}</svg>`;
   const laune=m=>ERNST.test(m.titel+' '+m.text)?'ernst':'gut';
-  const gruss=()=>{const h=new Date().getHours();return h<5||h>=18?'Guten Abend':h<11?'Guten Morgen':'Hallo';};
   function treffer(m){
     const n=m.filter(x=>x.wegen).length;
-    return !profil.length?'Was heute für dich zählt.':
-      n?`${n} von ${m.length} Meldungen ${n===1?'betrifft':'betreffen'} dich direkt.`:'Heute betrifft dich nichts direkt.';
+    return !profil.length?'Auf dich zuschneiden':
+      n?`${n} von ${m.length} ${n===1?'betrifft':'betreffen'} dich direkt`:'Heute betrifft dich nichts direkt';
   }
-  // Angezeigt werden Schlagzeile und Einordnung, der Vorspann erst auf Wunsch.
-  const lesezeit=m=>dauer(sekunden(m.map(x=>({...x,text:''})),daten.wps));
+  // Zu sehen ist je Meldung ein Satz. Alles Weitere öffnet sich erst auf Wunsch.
+  const lesezeit=m=>dauer(sekunden(m.map(x=>({titel:x.grund||x.titel,text:''})),daten.wps));
   const farbe=m=>'f'+(fassung.folge.indexOf(m.id)%5);
+  function reihe(m){
+    const a=m.autor, e=medien[m.id];
+    const kopf=!a?.foto?standl(laune(m)):mitProfil(m)?`<button data-tun="autor" data-id="${m.id}" aria-label="Profil von ${esc(a.name)}">${gesicht(a)}</button>`:gesicht(a);
+    const von=[a?.name&&(m.grund&&m.freigabe?'':'Artikel von ')+a.name,m.grund&&!m.freigabe&&(ausKi(m)?'KI‑Entwurf':'nicht freigegeben'),e&&'erklärt es selbst'];
+    return `<li data-id="${m.id}">${kopf}<button class="satz" data-tun="mehr" data-id="${m.id}">
+      ${m.wegen?`<span class="wegen">Für dich, ${esc(m.wegen)}</span>`:''}<strong>${esc(m.grund||m.titel)}</strong><small>${esc(von.filter(Boolean).join(' · '))}</small></button></li>`;
+  }
+  // Ein Modul in der bestehenden App: alles auf einen Blick. Den Feed darunter gibt es schon.
   function start(){
-    const m=liste(), erste=m[0];
+    const m=liste();
     const attrappe='<div class="attrappe"><div><span class="balken" style="width:30%"></span><span class="balken"></span><span class="balken" style="width:75%"></span></div><span class="balken bild"></span></div>';
     return `<div class="rolle">
       <div class="appkopf"><span class="balken" style="width:120px;height:22px"></span><span class="leise">Prototyp</span></div>
-      ${m.length?`<section class="modul ${farbe(erste)}"><button class="deckel" data-tun="gehe" data-nr="0">
-          <span class="buehne">${foto(erste)}</span>${standl(fertig?'schlaf':'gut')}
-          <strong>${fertig?'Du bist auf Stand.':gruss()}</strong>
-          <span class="erste">${fertig?`Standl schläft. Nächste Ausgabe ${naechste(slot)}.`:treffer(m)}</span>
-          <span class="los">${fertig?'Noch einmal ansehen':`Los, ${lesezeit(m)}`}</span></button>
-          ${'speechSynthesis' in window?`<button class="rund" data-tun="ton" aria-label="Anhören">${bild(I.ton)}</button>`:''}</section>`:
-        '<section class="modul f0"><p>Heute wenig Wesentliches.</p></section>'}
-      <div class="feed" aria-hidden="true">${attrappe.repeat(6)}</div>
-      <div class="fuss">${profil.length?'<button data-tun="profil">Deine Angaben ändern</button>':''}<p class="leise">Prototyp, kein Angebot der „Presse“. Die grauen Flächen stehen für die bestehende App.</p>
+      <section class="modul" aria-labelledby="modultitel"><header>${standl('gut')}<div><h1 id="modultitel">Auf Stand</h1>
+          <button class="zuschnitt" data-tun="profil">${m.length?treffer(m):'Auf dich zuschneiden'}</button></div>${m.length?ton():''}</header>
+        ${m.length?`<ol>${m.map(reihe).join('')}</ol>`:'<p>Heute wenig Wesentliches.</p>'}
+        <footer><span>${m.length?`${lesezeit(m)}, dann bist du auf Stand. `:''}Neu ${naechste(slot)}.</span>${quiz(m).length>1?'<button data-tun="spiel">Mitraten</button>':''}</footer></section>
+      <div aria-hidden="true">${attrappe.repeat(5)}</div>
+      <div class="fuss"><p class="leise">Prototyp, kein Angebot der „Presse“. Die grauen Flächen stehen für die bestehende App.</p>
         <button class="nurklein" data-tun="redaktion">Redaktionsansicht öffnen</button></div>
-    </div>`;
+    </div><p class="toast" role="status"></p>`;
   }
   function herkunft(m){
     return {original:'Wortlaut der „Presse“',ki:'Mit KI gekürzt, von der Redaktion freigegeben',eigen:'Von der Redaktion bearbeitet'}[m.herkunft];
   }
   const merkknopf=id=>`<button class="rund" data-tun="merken" data-id="${id}" aria-pressed="${gemerkt.has(id)}" aria-label="Für später merken">${bild(I.merken)}</button>`;
-  function karte(m,i,n){
-    const b=m.bild||{}, ki=[...Object.values(roh(m.id).fuer||{}),roh(m.id).ki.einordnung];
-    const quelle=[b.url&&`${/^symbolbild/i.test(b.text)?'Symbolbild':'Foto'}: ${b.von}`,m.herkunft!=='original'&&herkunft(m),m.grund&&(ki.includes(m.grund)?'Einordnung mit KI':'Einordnung von der Redaktion bearbeitet')];
-    return `<section class="karte ${farbe(m)}" data-seite="${i}" data-id="${m.id}" aria-label="Meldung ${i+1} von ${n}">
-      <div class="bildfeld">${foto(m)}<span class="plopp" aria-hidden="true">${bild(I.merken)}</span></div>
-      <article class="meldung">
-        ${standl(laune(m))}
-        ${m.grund?`<button class="wegen" data-tun="profil">${m.wegen?'Für dich, '+esc(m.wegen):'Gut zu wissen'}</button>`:''}
-        <h1 tabindex="-1">${esc(m.grund||m.titel)}</h1>
-        ${m.grund?`<p class="original">${esc(m.titel)}</p>`:''}
-        <div class="leiste"><a class="knopf" ${extern(m)}>${m.abo?'Mit Abo lesen':'Weiterlesen'}</a><button class="knopf" data-tun="fragen" data-id="${m.id}">Mehr dazu</button></div>
-        <p class="herkunft">${esc(quelle.filter(Boolean).join(' · '))}</p>
-      </article></section>`;
+  // Den Satz schreibt vorerst KI. Der Name steht erst dafür ein, wenn der Autor ihn freigegeben hat.
+  const ausKi=m=>[...Object.values(roh(m.id).fuer||{}),roh(m.id).ki?.einordnung].includes(m.grund);
+  const einordnung=m=>'Presse-Einordnung'+(m.freigabe?'':ausKi(m)?', KI‑Entwurf':', nicht freigegeben');
+  function autor(m){
+    const a=m.autor;
+    if(!a?.foto)return `<div class="verfasser">${standl(laune(m))}${m.grund?`<span><small>${einordnung(m)}</small></span>`:''}</div>`;
+    const innen=`${gesicht(a)}<span><b>${m.grund&&m.freigabe?'':'Artikel von '}${esc(a.name)}</b>${m.grund?`<small>${einordnung(m)}</small>`:''}</span>`;
+    return mitProfil(m)?`<button class="verfasser" data-tun="autor" data-id="${m.id}">${innen}</button>`:`<div class="verfasser">${innen}</div>`;
+  }
+  function buehne(m){
+    const e=medien[m.id];
+    return !e?foto(m):e.film?`<video src="${e.url}" controls playsinline preload="metadata"></video>`:`${foto(m)}<audio src="${e.url}" controls preload="metadata"></audio>`;
   }
   function ratespiel(m){
     const fragen=quiz(m);
@@ -181,18 +191,6 @@
       <p class="frage">${esc(f.vor)}<span class="luecke">${runde.wahl?esc(f.antwort):'<span class="nurvor">Lücke</span>'}</span>${esc(f.nach)}</p>
       <div class="optionen">${f.optionen.map(o=>`<button data-tun="raten" data-wahl="${esc(o)}" class="${runde.wahl?o===f.antwort?'richtig':o===runde.wahl?'falsch':'':''}" ${runde.wahl?'disabled':''}>${esc(o)}</button>`).join('')}</div>
       <p class="nurvor" role="status">${runde.wahl?runde.wahl===f.antwort?'Richtig':'Falsch, richtig ist '+esc(f.antwort):''}</p></div>`;
-  }
-  function gemerktes(m){
-    const wahl=m.filter(x=>gemerkt.has(x.id));
-    return wahl.length?`<h2>Gemerkt</h2><ul>${wahl.map(x=>`<li><a ${extern(x)}>${esc(x.titel)}${x.abo?'<small>Mit Abo</small>':''}</a></li>`).join('')}</ul>`:'';
-  }
-  function ende(m){
-    return `<section class="karte ende" data-seite="${m.length}" aria-label="Abschluss"><div class="rolle">
-      ${standl('froh')}
-      <h1 tabindex="-1">Du bist auf Stand.</h1><p class="leise">Nächste Ausgabe ${naechste(slot)}.</p>
-      <div id="quiz">${quiz(m).length>1?'<button class="knopf" data-tun="spiel">Kurz mitraten</button>':''}</div><div id="gemerkt">${gemerktes(m)}</div>
-      <button class="knopf voll" data-tun="fertig">Fertig</button>
-      <button class="knopf zumfeed" data-tun="feed">Weiter zum Feed</button></div></section>`;
   }
   const mehrDazu=m=>finde([...(m.tags||[]).slice(0,1),...namen(m)].join(' '),daten.archiv||[],liste().map(x=>x.link));
   function vorschlaege(m){
@@ -209,28 +207,47 @@
     return l.length?'Dazu passen heute diese Artikel:'+links(l):`Das kann ich aus den heutigen Schlagzeilen nicht beantworten. Vielleicht steht es im <a ${extern(m)}>ganzen Artikel</a>.`;
   }
   function zeichneBlatt(){
-    telefon.querySelector('.blatt')?.remove();
-    telefon.querySelectorAll('.strom,.kopf,.rolle').forEach(x=>{x.inert=!!blatt;});
+    const vorher=telefon.querySelector('.blatt'), schon=vorher?.dataset.art===blatt?.art;
+    vorher?.remove();
+    telefon.querySelector('.rolle').inert=!!blatt;
     if(!blatt)return;
     const d=document.createElement('div');
-    d.className='blatt '+blatt.art;d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+    d.className='blatt '+blatt.art+(schon?' offen':'');d.dataset.art=blatt.art;d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
     if(blatt.art==='profil'){
       d.setAttribute('aria-label','Was trifft auf dich zu?');
       d.innerHTML=`<div class="innen">${standl(profil.length?'froh':'gut')}<h1 tabindex="-1">Was trifft auf dich zu?</h1>
-        <p role="status">${profil.length?treffer(liste()):'Ich bin Standl. Ich sage dir, was die Nachrichten für dich heißen.'}</p>
+        <p role="status">${profil.length?treffer(liste())+'.':'Ich bin Standl. Ich sage dir, was die Nachrichten für dich heißen.'}</p>
         <div class="wahl">${Object.entries(PROFIL).map(([k,v])=>`<button data-tun="angabe" data-wert="${k}" aria-pressed="${profil.includes(k)}">${v[2]}</button>`).join('')}</div>
-        <div class="unten"><button class="knopf voll" data-tun="profilfertig">${profil.length?'Weiter':'Überspringen'}</button><p class="klein">Deine Angaben bleiben auf diesem Gerät.</p></div></div>`;
+        <div class="unten"><button class="knopf voll" data-tun="profilfertig">${profil.length?'Fertig':'Nicht jetzt'}</button><p class="klein">Deine Angaben bleiben auf diesem Gerät.</p></div></div>`;
+    }else if(blatt.art==='autor'){
+      const m=liste().find(x=>x.id===blatt.id), a=m.autor, an=folgt.includes(a.name);
+      d.setAttribute('aria-label','Profil von '+a.name);
+      d.innerHTML=`<button class="hinter" data-tun="blattzu" aria-label="Schließen"></button><div class="innen">
+        <button class="rund zu" data-tun="blattzu" aria-label="Schließen">${bild(I.zu)}</button>${gesicht(a)}
+        <h1 tabindex="-1">${esc(a.name)}</h1>${a.rolle?`<p class="leise">${esc(a.rolle)}</p>`:''}
+        <button class="knopf folgen" data-tun="folgen" data-autorname="${esc(a.name)}" aria-pressed="${an}">${an?'Du folgst':'Folgen'}</button>
+        ${a.text?`<p class="ueber">${esc(a.text)}</p>`:''}
+        ${a.geschichten?.length?`<h2>Zuletzt geschrieben</h2><ul>${a.geschichten.map(g=>`<li><a href="${esc(g.link)}" target="_blank" rel="noopener">${esc(g.titel)}</a></li>`).join('')}</ul>`:''}
+        <a class="alle" href="${esc(a.link)}" target="_blank" rel="noopener">Alle Geschichten</a></div>`;
+    }else if(blatt.art==='quiz'){
+      d.setAttribute('aria-label','Mitraten');
+      d.innerHTML=`<button class="hinter" data-tun="blattzu" aria-label="Schließen"></button><div class="innen"><button class="rund zu" data-tun="blattzu" aria-label="Schließen">${bild(I.zu)}</button>${ratespiel(liste())}</div>`;
     }else{
-      const m=liste().find(x=>x.id===blatt.id);
-      d.setAttribute('aria-label','Frag nach');
-      const ratlos=blatt.verlauf.at(-1)?.ratlos;
-      d.innerHTML=`<button class="hinter" data-tun="blattzu" aria-label="Schließen"></button><div class="innen"><div class="griff">${standl(ratlos?'denkt':laune(m))}<h1 tabindex="-1">Mehr dazu</h1>
-          ${merkknopf(m.id)}<button class="rund" data-tun="teilen" data-id="${m.id}" aria-label="Teilen">${bild(I.teilen)}</button><button class="rund" data-tun="blattzu" aria-label="Schließen">${bild(I.zu)}</button></div>
-        <div class="verlauf" role="log"><p>${esc(m.text)}</p>${m.zeit?`<p class="stand">Stand ${m.zeit.slice(0,10)===tag?'':tagkurz(m.zeit)+', '}${uhr(m.zeit)}${m.aktualisiert?', aktualisiert':''}</p>`:''}${blatt.verlauf.map(v=>`<div class="${v.du?'du':'app'}">${v.du?esc(v.text):v.text}</div>`).join('')}</div>
-        <div class="ideen">${vorschlaege(m).filter(f=>!blatt.verlauf.some(v=>v.text===f)).slice(0,2).map(f=>`<button data-tun="frage" data-frage="${esc(f)}">${esc(f)}</button>`).join('')}</div>
-        <form><input name="frage" maxlength="160" autocomplete="off" placeholder="Frag Standl" aria-label="Frag Standl"><button class="rund" aria-label="Senden">${bild(I.hoch)}</button></form>
-        <p class="klein">Prototyp: Standl antwortet aus einem Glossar und den heutigen Schlagzeilen, noch ohne KI-Modell.</p></div>`;
-      const v=d.querySelector('.verlauf');if(blatt.verlauf.length)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight;});
+      const m=liste().find(x=>x.id===blatt.id), nachgefragt=blatt.verlauf.length>0;
+      d.setAttribute('aria-label',m.titel);
+      d.innerHTML=`<button class="hinter" data-tun="blattzu" aria-label="Schließen"></button><div class="innen ${farbe(m)}">
+        <button class="rund zu" data-tun="blattzu" aria-label="Schließen">${bild(I.zu)}</button>
+        <div class="verlauf"><div class="griff">${merkknopf(m.id)}<button class="rund" data-tun="teilen" data-id="${m.id}" aria-label="Teilen">${bild(I.teilen)}</button></div><div class="bildfeld ${medien[m.id]?.film?'film':''}">${buehne(m)}</div>
+          ${autor(m)}
+          ${m.wegen?`<p class="wegen">Für dich, ${esc(m.wegen)}</p>`:''}<h1 tabindex="-1">${esc(m.grund||m.titel)}</h1>
+          ${m.grund?`<h2>${esc(m.titel)}</h2>`:''}<p>${esc(m.text)}</p>
+          <p class="stand">${[m.zeit&&`Stand ${m.zeit.slice(0,10)===tag?'':tagkurz(m.zeit)+', '}${uhr(m.zeit)}${m.aktualisiert?', aktualisiert':''}`,m.herkunft!=='original'&&herkunft(m)].filter(Boolean).join(' · ')}</p>
+          <a class="knopf voll" ${extern(m)}>${m.abo?'Mit Abo lesen':'Weiterlesen'}</a>
+          <div role="log">${blatt.verlauf.map(v=>`<div class="${v.du?'du':'app'}">${v.du?esc(v.text):standl(v.ratlos?'denkt':'gut')+`<div>${v.text}</div>`}</div>`).join('')}</div>
+          <div class="ideen">${vorschlaege(m).filter(f=>!blatt.verlauf.some(v=>v.text===f)).slice(0,2).map(f=>`<button data-tun="frage" data-frage="${esc(f)}">${esc(f)}</button>`).join('')}</div>
+          ${nachgefragt?'<p class="stand">Prototyp: Standl antwortet aus einem Glossar und heutigen „Presse“-Geschichten, noch ohne KI-Modell.</p>':''}</div>
+        <form><input name="frage" maxlength="160" autocomplete="off" placeholder="Frag Standl" aria-label="Frag Standl"><button class="rund" aria-label="Senden">${bild(I.hoch)}</button></form></div>`;
+      if(nachgefragt)requestAnimationFrame(()=>{const v=d.querySelector('.verlauf');v.scrollTop=v.scrollHeight;});
     }
     telefon.append(d);
   }
@@ -240,32 +257,16 @@
     blatt.verlauf.push({du:true,text},{text:a,ratlos:a.startsWith('Das kann ich')});zeichneBlatt();
     telefon.querySelector('.blatt input').focus({preventScroll:true});
   }
-  const strom=()=>telefon.querySelector('.strom');
-  function fortschritt(){
-    telefon.querySelectorAll('.teile i').forEach((x,k)=>x.classList.toggle('da',k<=seite));
-    telefon.querySelectorAll('.karte').forEach((x,k)=>x.classList.toggle('aktiv',k===seite));
-    telefon.querySelector('.kopf')?.classList.toggle('dunkel',seite>=liste().length);
-  }
-  function zeichne(fokus){
-    const m=liste();
-    seite=Math.min(seite,m.length);
-    if(seite<0||!m.length){seite=-1;telefon.innerHTML=start();zeichneBlatt();return;}
-    telefon.innerHTML=`<header class="kopf"><div class="teile" aria-hidden="true">${'<i></i>'.repeat(m.length)}</div>
-      <div class="zeile">${ton()}<button class="rund" data-tun="schliessen" aria-label="Schließen">${bild(I.zu)}</button></div></header>
-      <div class="strom">${m.map((x,i)=>karte(x,i,m.length)).join('')}${ende(m)}</div><p class="toast" role="status"></p>`;
-    const s=strom(), ziel=s.children[seite];
-    s.scrollTop=ziel.offsetTop;
-    fortschritt();
-    s.addEventListener('scroll',()=>{
-      const mitte=s.scrollTop+s.clientHeight/2, k=[...s.children].findLastIndex(x=>x.offsetTop<=mitte);
-      if(k===seite)return;
-      seite=k;
-      // Wer beim Vorlesen selbst weiterwischt, hört die Meldung, die er sieht.
-      if(spricht&&lautSeite!==seite){if(seite<liste().length)sprich();else{schweige();tonknopf();}}
-      fortschritt();
-    },{passive:true});
+  function zeichne(){
+    const oben=telefon.querySelector('.rolle')?.scrollTop||0;
+    telefon.innerHTML=start();
+    telefon.querySelector('.rolle').scrollTop=oben;
+    if(blatt?.id&&!liste().some(m=>m.id===blatt.id))blatt=null;
     zeichneBlatt();
-    if(fokus){ziel.querySelector('h1').focus({preventScroll:true});s.classList.add('neu');}
+  }
+  function zeigeBlatt(neu){
+    schweige();blatt=neu;zeichneBlatt();
+    (telefon.querySelector('.blatt h1')||telefon.querySelector('.blatt .innen button')).focus({preventScroll:true});
   }
   let toastUhr;
   function sage(text){
@@ -273,16 +274,11 @@
     t.textContent=text;t.classList.add('da');clearTimeout(toastUhr);toastUhr=setTimeout(()=>t.classList.remove('da'),1800);
   }
   const tippen=()=>{try{navigator.vibrate?.(12);}catch{}};
-  function merke(id,nurAn){
-    const an=nurAn||!gemerkt.has(id);
+  function merke(id){
+    const an=!gemerkt.has(id);
     an?gemerkt.add(id):gemerkt.delete(id);tippen();
     telefon.querySelector(`[data-tun=merken][data-id="${id}"]`)?.setAttribute('aria-pressed',an);
-    telefon.querySelector('#gemerkt').innerHTML=gemerktes(liste());
-    if(an){
-      const p=telefon.querySelector(`.karte[data-id="${id}"] .plopp`);
-      p.classList.remove('an');void p.offsetWidth;p.classList.add('an');
-    }
-    sage(an?'Gemerkt. Du findest es am Ende.':'Nicht mehr gemerkt.');
+    sage(an?'Gemerkt.':'Nicht mehr gemerkt.');
   }
   async function teile(id){
     const m={...roh(id),...stand(id)};
@@ -296,8 +292,8 @@
     return text.split(/(\s+)/).map(w=>fremd(w,original)?`<mark>${esc(w)}</mark>`:esc(w)).join('');
   }
   function eintrag(m,i,n){
-    const auf=m.id===offen, original=roh(m.id), basis=original.titel+' '+original.text, ki=original.ki, warn=ki.hinweise;
-    const status=m.weg?'Entfernt':{original:'Original',ki:'KI-Vorschlag übernommen',eigen:'Bearbeitet'}[m.herkunft]+(Object.values(m.fuer).some(t=>t.trim())?' · mit „Für dich“':'');
+    const auf=m.id===offen, original=roh(m.id), basis=original.titel+' '+original.text, ki=original.ki, warn=ki?.hinweise||[];
+    const status=m.weg?'Entfernt':{original:'Original',ki:'KI-Vorschlag übernommen',eigen:'Bearbeitet'}[m.herkunft]+(Object.values(m.fuer).some(t=>t.trim())?' · Einordnung '+(m.freigabe?'freigegeben':'offen'):'');
     return `<article class="eintrag ${m.weg?'weg':''}" data-id="${m.id}">
       <div class="titel"><button data-tun="oeffnen" aria-expanded="${auf}"><span>${esc(m.titel)}</span><small>${esc(status)}${warn.length&&m.herkunft==='original'&&!m.weg?` · Vorschlag mit ${warn.length===1?'einem Hinweis':warn.length+' Hinweisen'}`:''}</small></button>
         <button class="rund" data-tun="hoch" aria-label="Nach oben" ${i?'':'disabled'}>${bild(I.hoch)}</button>
@@ -306,15 +302,20 @@
       ${auf&&!m.weg?`<div class="vergleich">
         <div class="fassung ${m.herkunft==='original'?'aktiv':''}"><h2>Original der „Presse“</h2><h3>${esc(original.titel)}</h3><p>${esc(original.text)}</p>
           ${m.herkunft==='original'?'<p class="leise">Wird gezeigt</p>':'<button class="knopf rand" data-tun="original">Original verwenden</button>'}</div>
-        <div class="fassung ${m.herkunft==='ki'?'aktiv':''}"><h2>KI-Vorschlag, markiert ist, was im Original fehlt</h2><h3>${markiert(ki.titel,basis)}</h3><p>${markiert(ki.text,basis)}</p>
+        ${ki?`<div class="fassung ${m.herkunft==='ki'?'aktiv':''}"><h2>KI-Vorschlag, markiert ist, was im Original fehlt</h2><h3>${markiert(ki.titel,basis)}</h3><p>${markiert(ki.text,basis)}</p>
           ${warn.length?`<ul class="hinweise">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}
-          ${m.herkunft==='ki'?'<p class="leise">Wird gezeigt</p>':`<button class="knopf rand" data-tun="ki">${warn.length?'Trotz Hinweis freigeben':'Freigeben'}</button>`}</div></div>
+          ${m.herkunft==='ki'?'<p class="leise">Wird gezeigt</p>':`<button class="knopf rand" data-tun="ki">${warn.length?'Trotz Hinweis freigeben':'Freigeben'}</button>`}</div>`:''}</div>
       <label class="feld">Schlagzeile<textarea rows="2" data-feld="titel">${esc(m.titel)}</textarea></label>
       <label class="feld">Text<textarea rows="4" data-feld="text">${esc(m.text)}</textarea></label>
       <h2 class="teil">Für dich</h2><p class="leise">Jede Gruppe sieht nur ihren Satz, alle anderen den allgemeinen. Leere Felder erscheinen nicht.</p>
       ${Object.keys(m.fuer).filter(k=>k==='alle'||PROFIL[k]).map(k=>`<label class="feld">${k==='alle'?'Für alle':PROFIL[k][0].replace('Ich ','Wer ').replace(/^Wer (wohne|zahle|studiere|lege|kaufe|bin|habe)/,(_,v)=>'Wer '+({wohne:'wohnt',zahle:'zahlt',studiere:'studiert',lege:'legt',kaufe:'kauft',bin:'ist',habe:'hat'})[v])}<textarea rows="2" data-fuer="${k}">${esc(m.fuer[k])}</textarea></label>`).join('')}
+      ${Object.values(m.fuer).some(t=>t.trim())?`<p class="freigabe">${m.autor?.foto?`<img src="${esc(m.autor.foto)}" alt="" referrerpolicy="no-referrer">`:''}<button class="knopf ${m.freigabe?'rand':'voll'}" data-tun="freigabe">${m.freigabe?'Freigabe zurücknehmen':'Freigeben als Einordnung von '+esc(m.autor?.name||'der Redaktion')}</button></p>`:''}
       <div class="gruppen"><span class="leise">Gruppe ergänzen:</span>${Object.keys(PROFIL).filter(k=>!(k in m.fuer)).map(k=>`<button data-tun="gruppe" data-wert="${k}">${PROFIL[k][0].replace('Ich ','')}</button>`).join('')}</div>
-      ${ki.einordnung&&!m.fuer.alle?`<p class="vorschlag"><span class="leise">KI-Vorschlag für alle, bitte am Artikel prüfen: ${esc(ki.einordnung)}</span><br><button data-tun="einordnen">Vorschlag ins Feld übernehmen</button></p>`:''}`:''}
+      ${m.autor?.foto?`<h2 class="teil">${esc(m.autor.name)}</h2><p class="leise">Mit Profil: Das Porträt öffnet Biografie, letzte Geschichten und den Folgen-Knopf.</p>
+      <p><button class="knopf rand" data-tun="profilschalter" aria-pressed="${mitProfil(m)}">${mitProfil(m)?'Profil ausblenden':'Profil zeigen'}</button></p>
+      <label class="feld">Selbst erklärt: Hochkant-Video oder Sprachnachricht<input type="file" accept="video/*,audio/*" data-medien></label>
+      <p class="leise">${medien[m.id]?'Aufnahme liegt bei der Meldung. <button data-tun="medienweg">Entfernen</button>':'Nur zur Vorführung: Die Aufnahme bleibt in diesem Fenster und wird nicht gespeichert oder übertragen.'}</p>`:''}
+      ${ki?.einordnung&&!m.fuer.alle?`<p class="vorschlag"><span class="leise">KI-Vorschlag für alle, bitte am Artikel prüfen: ${esc(ki.einordnung)}</span><br><button data-tun="einordnen">Vorschlag ins Feld übernehmen</button></p>`:''}`:''}
     </article>`;
   }
   function kennzahl(){
@@ -325,119 +326,121 @@
     const a=alle();
     redaktion.innerHTML=`<header><h1>Redaktion</h1><button class="knopf rand nurklein" data-tun="lesen">Zur Leseransicht</button></header>
       <p class="kennzahl leise" id="kennzahl">${kennzahl()}</p>
-      <p style="margin-bottom:18px">Ohne Freigabe erscheinen Schlagzeile und Vorspann des Originals. KI-Kurztexte sind nur Vorschläge. Die Einordnung „Für dich“ ist immer als KI-Text gekennzeichnet und hier änderbar.</p>
+      <p style="margin-bottom:18px">Ohne Freigabe erscheinen Schlagzeile und Vorspann des Originals. KI-Kurztexte sind nur Vorschläge. Die Einordnung „Für dich“ gilt als KI-Entwurf, bis der Autor sie freigibt. Jede Änderung hebt die Freigabe auf.</p>
       ${a.map((m,i)=>eintrag(m,i,a.length)).join('')}
       <div class="eintrag" style="display:flex;flex-wrap:wrap;gap:10px;padding-top:18px"><button class="knopf voll" data-tun="datei">Diese Fassung als Datei speichern</button><button class="knopf" data-tun="neu">Zurücksetzen</button></div>`;
   }
-  function neu(){runde=null;blatt=null;zeichne();zeichneRedaktion();}
+  function neu(){runde=null;zeichne();zeichneRedaktion();}
 
-  let lauf=0, lautSeite=-1;
-  function tonknopf(){const b=telefon.querySelector('.kopf [data-tun=ton]');if(b)b.outerHTML=ton();}
-  function schweige(){lauf++;spricht=false;lautSeite=-1;window.speechSynthesis?.cancel();}
-  function sprich(){
-    const m=liste()[seite], nr=++lauf;
-    if(!m)return;
-    lautSeite=seite;
-    const u=new SpeechSynthesisUtterance([m.grund,m.titel].filter(Boolean).join('. '));
+  let lauf=0;
+  function tonknopf(){const b=telefon.querySelector('[data-tun=ton]');if(b)b.outerHTML=ton();}
+  function markiere(id){telefon.querySelectorAll('.modul li').forEach(x=>x.classList.toggle('liest',x.dataset.id===id));}
+  function schweige(){lauf++;window.speechSynthesis?.cancel();if(!spricht)return;spricht=false;tonknopf();markiere();}
+  // Liest die Sätze der Reihe nach vor und hört nach dem letzten auf.
+  function sprich(nr){
+    const m=liste()[nr], meiner=++lauf;
+    if(!m)return schweige();
+    markiere(m.id);
+    telefon.querySelector('.liest').scrollIntoView({block:'nearest'});
+    const u=new SpeechSynthesisUtterance([m.wegen&&'Für dich, '+m.wegen,m.grund||m.titel].filter(Boolean).join('. '));
     u.lang='de-AT';
     const stimme=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('de')).sort((a,b)=>(b.lang==='de-AT')-(a.lang==='de-AT'))[0];
     if(stimme)u.voice=stimme;
     // Ein abgebrochener Text meldet sich später noch einmal: nur der letzte Lauf zählt.
-    u.onend=()=>{if(nr===lauf)rolle(seite+1);};
-    u.onerror=()=>{if(nr!==lauf)return;schweige();tonknopf();sage('Auf diesem Gerät ist keine Vorlesestimme verfügbar.');};
+    u.onend=()=>{if(meiner===lauf)sprich(nr+1);};
+    u.onerror=()=>{if(meiner!==lauf)return;schweige();sage('Auf diesem Gerät ist keine Vorlesestimme verfügbar.');};
     speechSynthesis.cancel();speechSynthesis.speak(u);
   }
-  // Rollt weich, wie beim Wischen. Alles Weitere erledigt der scroll-Handler.
-  function rolle(nr){
-    const s=strom(), ziel=s?.children[Math.max(0,Math.min(nr,liste().length))];
-    ziel&&s.scrollTo({top:ziel.offsetTop,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
-  }
-  function oeffne(nr){schweige();runde=null;seite=nr;zeichne(true);}
 
   app.addEventListener('click',e=>{
     const b=e.target.closest('[data-tun]');
     if(!b)return;
     const tun=b.dataset.tun, id=b.closest('.eintrag')?.dataset.id;
-    if(tun==='gehe'){
-      if(gefragt)return oeffne(+b.dataset.nr);
-      blatt={art:'profil',dann:0};zeichneBlatt();return telefon.querySelector('.blatt h1').focus({preventScroll:true});
-    }
-    if(tun==='profil'){schweige();tonknopf();blatt={art:'profil',dann:seite};zeichneBlatt();return telefon.querySelector('.blatt h1').focus({preventScroll:true});}
+    if(tun==='profil')return zeigeBlatt({art:'profil'});
+    if(tun==='mehr')return zeigeBlatt({art:'mehr',id:b.dataset.id,verlauf:[]});
+    if(tun==='autor')return zeigeBlatt({art:'autor',id:b.dataset.id,zurueck:blatt});
+    if(tun==='spiel'){runde=null;return zeigeBlatt({art:'quiz'});}
     if(tun==='angabe'){
       const w=b.dataset.wert;profil=profil.includes(w)?profil.filter(x=>x!==w):[...profil,w];tippen();
       try{localStorage.setItem(merker,JSON.stringify(profil));}catch{}
       zeichneBlatt();return telefon.querySelector(`[data-wert=${w}]`).focus({preventScroll:true});
     }
-    if(tun==='profilfertig'){gefragt=true;const ziel=blatt.dann;blatt=null;zeichneRedaktion();if(ziel<0){seite=-1;return zeichne();}return oeffne(ziel);}
-    if(tun==='fragen'){schweige();tonknopf();blatt={art:'fragen',id:b.dataset.id,verlauf:[]};zeichneBlatt();return telefon.querySelector('.blatt h1').focus({preventScroll:true});}
+    if(tun==='profilfertig'){blatt=null;zeichne();return telefon.querySelector('.zuschnitt').focus({preventScroll:true});}
+    if(tun==='folgen'){
+      const n=b.dataset.autorname, an=!folgt.includes(n);
+      folgt=an?[...folgt,n]:folgt.filter(x=>x!==n);tippen();
+      try{localStorage.setItem(folgtSpeicher,JSON.stringify(folgt));}catch{}
+      telefon.querySelectorAll('[data-autor]').forEach(x=>x.classList.toggle('folgt',folgt.includes(x.dataset.autor)));
+      b.setAttribute('aria-pressed',an);b.textContent=an?'Du folgst':'Folgen';return;
+    }
     if(tun==='frage')return frage(b.dataset.frage);
-    if(tun==='blattzu'){const id=blatt.id;blatt=null;zeichneBlatt();return telefon.querySelector(`[data-tun=fragen][data-id="${id}"]`)?.focus({preventScroll:true});}
+    if(tun==='blattzu')return schliesse();
     if(tun==='teilen')return teile(b.dataset.id);
-    if(tun==='spiel'){runde=null;telefon.querySelector('#quiz').innerHTML=ratespiel(liste());return telefon.querySelector('#quiz button').focus({preventScroll:true});}
-    if(tun==='schliessen'||tun==='fertig'){fertig=tun==='fertig';schweige();seite=-1;zeichne();return telefon.querySelector('.deckel')?.focus({preventScroll:true});}
-    // „Auf Stand“ ersetzt den Feed nicht, es führt hinein.
-    if(tun==='feed'){schweige();fertig=true;seite=-1;zeichne();return telefon.querySelector('.feed').scrollIntoView();}
     if(tun==='merken')return merke(b.dataset.id);
     if(tun==='raten'){
-      const f=runde.fragen[runde.nr], r=runde, zeig=()=>{const q=telefon.querySelector('#quiz');if(q&&runde===r)q.innerHTML=ratespiel(liste());};
+      const f=runde.fragen[runde.nr], r=runde, zeig=()=>{if(blatt?.art==='quiz'&&runde===r)zeichneBlatt();};
       r.wahl=b.dataset.wahl;if(r.wahl===f.antwort)r.richtig++;tippen();zeig();
-      return setTimeout(()=>{r.nr++;r.wahl='';zeig();telefon.querySelector('#quiz button')?.focus({preventScroll:true});},1300);
+      return setTimeout(()=>{r.nr++;r.wahl='';zeig();telefon.querySelector('.optionen button')?.focus({preventScroll:true});},1300);
     }
     if(tun==='ton'){
-      if(spricht){schweige();return tonknopf();}
-      if(seite<0||seite>=liste().length)oeffne(0);
-      spricht=true;tonknopf();return sprich();
+      if(spricht)return schweige();
+      spricht=true;tonknopf();return sprich(0);
     }
-    if(tun==='redaktion'||tun==='lesen'){schweige();app.dataset.ansicht=tun;neu();return scrollTo(0,0);}
+    if(tun==='redaktion'||tun==='lesen'){schweige();app.dataset.ansicht=tun;blatt=null;neu();return scrollTo(0,0);}
     if(tun==='datei')return speichere();
     schweige();
-    const zeig=()=>{const i=liste().findIndex(m=>m.id===id);if(i>=0)seite=i;};
+    // Wer eine Meldung bearbeitet, sieht sie links geöffnet. Beim Ordnen zählt der Überblick.
+    const zeig=()=>{blatt={art:'mehr',id,verlauf:[]};};
+    blatt=null;
     if(tun==='oeffnen'){offen=offen===id?'':id;if(offen)zeig();}
     if(tun==='original'){aendere(id,{herkunft:'original',titel:roh(id).titel,text:roh(id).text});zeig();}
     if(tun==='ki'){aendere(id,{herkunft:'ki',titel:roh(id).ki.titel,text:roh(id).ki.text});zeig();}
-    if(tun==='einordnen'){aendere(id,{fuer:{...fassung.meldungen[id]?.fuer,alle:roh(id).ki.einordnung}});zeig();}
+    if(tun==='einordnen'){aendere(id,{freigabe:false,fuer:{...fassung.meldungen[id]?.fuer,alle:roh(id).ki.einordnung}});zeig();}
+    if(tun==='profilschalter'){const n=roh(id).autor.name, o=fassung.ohneProfil||[];fassung.ohneProfil=o.includes(n)?o.filter(x=>x!==n):[...o,n];sichern();zeig();}
+    if(tun==='medienweg'){URL.revokeObjectURL(medien[id].url);delete medien[id];zeig();}
+    if(tun==='freigabe'){aendere(id,{freigabe:!stand(id).freigabe});zeig();}
     if(tun==='gruppe'){aendere(id,{fuer:{...fassung.meldungen[id]?.fuer,[b.dataset.wert]:''}});neu();return redaktion.querySelector(`[data-id="${id}"] [data-fuer=${b.dataset.wert}]`).focus();}
     if(tun==='weg'){aendere(id,{weg:!stand(id).weg});if(stand(id).weg&&offen===id)offen='';}
     if(tun==='hoch'||tun==='runter'){
       const f=fassung.folge,i=f.indexOf(id),j=i+(tun==='hoch'?-1:1);
-      [f[i],f[j]]=[f[j],f[i]];sichern();zeig();
+      [f[i],f[j]]=[f[j],f[i]];sichern();
     }
-    if(tun==='neu'){if(!confirm('Alle Änderungen verwerfen?'))return;fassung=structuredClone(anfang());sichern();seite=-1;}
+    if(tun==='neu'){if(!confirm('Alle Änderungen verwerfen?'))return;fassung=structuredClone(anfang());sichern();}
     neu();
     if(id)redaktion.querySelector(`[data-id="${id}"] [data-tun="${tun}"]:not(:disabled)`)?.focus();
   });
+  function schliesse(){
+    const {art,id,zurueck}=blatt;
+    if(zurueck)return zeigeBlatt(zurueck);
+    blatt=null;zeichne();
+    telefon.querySelector(id?`[data-tun=${art}][data-id="${id}"]`:art==='quiz'?'[data-tun=spiel]':'.zuschnitt')?.focus({preventScroll:true});
+  }
   telefon.addEventListener('submit',e=>{e.preventDefault();const t=e.target.frage.value.trim();if(t)frage(t);});
+  redaktion.addEventListener('change',e=>{
+    if(!('medien' in e.target.dataset)||!e.target.files[0])return;
+    const id=e.target.closest('.eintrag').dataset.id, datei=e.target.files[0];
+    if(medien[id])URL.revokeObjectURL(medien[id].url);
+    medien[id]={url:URL.createObjectURL(datei),film:datei.type.startsWith('video/')};
+    blatt={art:'mehr',id,verlauf:[]};neu();
+  });
   redaktion.addEventListener('input',e=>{
     const {feld,fuer}=e.target.dataset, id=e.target.closest('.eintrag')?.dataset.id;
     if(!feld&&!fuer)return;
     schweige();
-    aendere(id,fuer?{fuer:{...fassung.meldungen[id]?.fuer,[fuer]:e.target.value}}:{[feld]:e.target.value,herkunft:'eigen'});
-    const i=liste().findIndex(m=>m.id===id);if(i>=0)seite=i;
-    zeichne();
+    aendere(id,fuer?{freigabe:false,fuer:{...fassung.meldungen[id]?.fuer,[fuer]:e.target.value}}:{[feld]:e.target.value,herkunft:'eigen'});
+    blatt={art:'mehr',id,verlauf:[]};zeichne();
     // Nur die Teile um das Eingabefeld tauschen, sonst gingen Cursor und nächster Klick verloren.
     const alt=e.target.closest('.eintrag'), frisch=document.createElement('div'), a=alle(), k=a.findIndex(m=>m.id===id);
     frisch.innerHTML=eintrag(a[k],k,a.length);
     for(const teil of ['.titel>button','.vergleich'])alt.querySelector(teil).replaceWith(frisch.querySelector(teil));
+    const f=alt.querySelector('.freigabe'), g=frisch.querySelector('.freigabe');
+    if(f&&g)f.replaceWith(g);else if(f)f.remove();else if(g)alt.querySelector('.gruppen').before(g);
     redaktion.querySelector('#kennzahl').innerHTML=kennzahl();
   });
 
   // Ohne Netz oder Foto bleibt die Schriftfassung stehen.
-  telefon.addEventListener('error',e=>{if(e.target.tagName==='IMG'){e.target.nextElementSibling?.remove();e.target.remove();}},true);
-  let letzter=0;
-  telefon.addEventListener('pointerup',e=>{
-    if(blatt)return;
-    const k=e.target.closest('.karte[data-id]');
-    if(!k||e.target.closest('a,button')){letzter=0;return;}
-    if(e.timeStamp-letzter<320){getSelection()?.removeAllRanges();merke(k.dataset.id,true);letzter=0;}else letzter=e.timeStamp;
-  });
-  telefon.addEventListener('pointercancel',()=>{letzter=0;});
-  addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&blatt){gefragt=true;blatt=null;return zeichneBlatt();}
-    if(blatt||e.target.closest?.('textarea,.redaktion')||seite<0||app.dataset.ansicht!=='lesen')return;
-    const schritt={ArrowDown:1,ArrowRight:1,PageDown:1,ArrowUp:-1,ArrowLeft:-1,PageUp:-1}[e.key];
-    if(schritt){e.preventDefault();rolle(seite+schritt);}
-    if(e.key==='Escape'){schweige();seite=-1;zeichne();}
-  });
+  telefon.addEventListener('error',e=>{if(e.target.tagName==='IMG'){if(e.target.closest('.foto'))e.target.nextElementSibling?.remove();e.target.remove();}},true);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&blatt)schliesse();});
   addEventListener('pagehide',schweige);
 
   function speichere(){
@@ -450,4 +453,6 @@
     setTimeout(()=>URL.revokeObjectURL(url),5000);
   }
   neu();
+  // Die Artikelfotos vorab holen, damit sie beim Antippen da sind.
+  for(const m of daten.meldungen)if(m.bild?.url)Object.assign(new Image(),{referrerPolicy:'no-referrer',src:m.bild.url});
 })();

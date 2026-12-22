@@ -77,16 +77,51 @@ def _index(tmp_path, rows):
 
 
 def test_eine_datei_ohne_nachladen(tmp_path):
-    boese = artikel(1, "</script><b>x", "Vorspann.")
-    seite = prototyp.baue(_index(tmp_path, [BAWAG]), tmp_path / "out" / "p.html", [boese], JETZT).read_text(encoding="utf-8")
+    boese = artikel(1, "</script><b>x [premium]", "Vorspann.")
+    seite = prototyp.baue(_index(tmp_path, [BAWAG]), tmp_path / "out" / "p.html", [boese, artikel(3, "Frei", "Agentur.")], JETZT,
+                          fuer=tmp_path / "fehlt.json").read_text(encoding="utf-8")
     daten = json.loads(re.search(r'id="daten">(.*?)</script>', seite, re.S)[1])
     assert daten["meldungen"][0]["titel"] == "</script><b>x" and daten["abgeglichen"].startswith("2026-12-21T21:00")
     assert 'content="noindex"' in seite and "kein Angebot der „Presse“" in seite
     # Nur die Fotos der „Presse“ kommen aus dem Netz, und nur, wenn eine Meldung eines hat.
     assert not re.search(r'<(?:script|link)[^>]+(?:src|href)=|url\(|@import', seite)
-    assert not re.search(r'<img[^>]+src="(?!\$\{esc\(b\.url\)\}")', seite)
+    assert not re.search(r'<img[^>]+src="(?!\$\{esc\((?:b\.url|a\.foto|m\.autor\.foto)\)\}")', seite)
     assert not daten["meldungen"][0].get("bild")
     assert daten["archiv"] == [{"titel": "</script><b>x", "link": boese.link}]
+
+
+def _artikelseite(autor, person, text="Eigener Text."):
+    ld = json.dumps([{"@type": "NewsArticle", "author": autor}])
+    return (f'<script type="application/ld+json">{ld}</script><p>{text}</p>'
+            f"<author-follow-button :author='{json.dumps(person)}'></author-follow-button>")
+
+
+def test_nur_eigene_geschichten_mit_autor_und_foto():
+    anna = {"name": "Anna Muster", "slug": "anna-muster", "image": "https://assets.diepresse.com/a.jpg",
+            "ressort": "Economist", "description": "Schreibt über Geld. Lebt am 6. Jänner auf. Dritter Satz."}
+    ld = [{"@type": "Person", "name": "Anna Muster"}]
+    assert prototyp.autor_aus(_artikelseite(ld, anna)) == {
+        "name": "Anna Muster", "foto": anna["image"], "link": "https://www.diepresse.com/von/anna-muster",
+        "rolle": "Economist", "text": "Schreibt über Geld. Lebt am 6. Jänner auf."}
+    # Agentur: kein Name im Artikel, oder ein Kürzel am Ende. Ein Autor vom Seitenrand zählt nicht.
+    assert prototyp.autor_aus(_artikelseite({"@type": "NewsMediaOrganization", "name": "Die Presse"}, anna)) == {}
+    for kuerzel in ("(APA)", "(APA/dpa)", "(red./Reuters)"):
+        assert prototyp.autor_aus(_artikelseite(ld, anna, f"Text. {kuerzel}")) == {}
+    assert prototyp.autor_aus(_artikelseite([{"@type": "Person", "name": "Wer Anders"}], anna)) == {}
+    assert prototyp.autor_aus(_artikelseite(ld, {**anna, "image": "https://example.org/a.jpg"})) == {}
+
+
+def test_letzte_geschichten_von_der_profilseite():
+    seite = ('<h3 data-article-title><a href="/12/spar-chef" class="x">Spar: „So viele <span>Diebe</span> &amp; Co“</a></h3>'
+             '<a href="/13/werbung">Kein Artikel</a>')
+    assert prototyp.geschichten_aus(seite) == [
+        {"titel": "Spar: „So viele Diebe & Co“", "link": "https://www.diepresse.com/12/spar-chef"}]
+
+
+def test_vorgemerkte_geschichten_zuerst_und_ohne_ki_vorschlag():
+    feed = [artikel(1, "A", "Vorspann."), artikel(5, "Eigene Geschichte", "Vorspann.")]
+    out = prototyp.auswahl({"edition": f"{TAG}-abend", "rows": [BAWAG]}, feed, vorgemerkt=["5", "99"])
+    assert [(m["id"], bool(m["ki"])) for m in out] == [("5", False), ("1", True)]
 
 
 def test_wichtig_fuer_dich_nur_solange_das_original_gleich_ist(tmp_path):

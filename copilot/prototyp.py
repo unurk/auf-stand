@@ -1,7 +1,7 @@
 """Presse-Prototyp: „Auf Stand“ als Modul einer Nachrichten-App, eine Datei zum Vorführen.
 
 `python -m copilot.main prototyp` nimmt die Auswahl der zuletzt veröffentlichten
-Ausgabe, holt dazu Schlagzeile und Vorspann frisch aus den öffentlichen Feeds und
+Ausgabe, davon nur eigene Geschichten mit Autor und Porträt, holt dazu Schlagzeile und Vorspann frisch aus den öffentlichen Feeds und
 schreibt out/presse-prototyp.html. Kein Modellaufruf, kein Deploy.
 
 Leser sehen zunächst nur den Wortlaut der Redaktion. Der KI-Kurztext ist ein
@@ -54,6 +54,10 @@ def hinweise(row: dict, artikel, geaendert: bool) -> list[str]:
     return out
 
 
+# Kürzel am Ende von Agenturmeldungen: „(APA/dpa)“, „(Reuters)“, „(red./APA)“.
+_AGENTUR_RE = re.compile(r"\((?:[\w.]+/)*(?:APA|Reuters|AFP|dpa|AP|Bloomberg)(?:/[\w.]+)*\)")
+
+
 def bild_aus(seite: str) -> dict:
     """Vorschaubild eines Artikels samt Nachweis aus den Angaben für Suchmaschinen."""
     for block in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', seite, re.S):
@@ -74,27 +78,77 @@ def bild_aus(seite: str) -> dict:
     return {}
 
 
-def hole_bilder(meldungen: list[dict]) -> None:
-    """Merkt sich nur die Adresse. Das Foto selbst bleibt auf dem Server der „Presse“."""
+def autor_aus(seite: str) -> dict:
+    """Wer die Geschichte geschrieben hat, mit Porträt. Leer heißt: keine eigene Geschichte.
+
+    Agenturmeldungen nennen nur „Die Presse“ als Urheber und tragen am Ende ein Kürzel.
+    """
+    if _AGENTUR_RE.search(re.sub(r"<(script|style|figure)\b.*?</\1>|<[^>]+>", " ", seite, flags=re.S)):
+        return {}
+    namen = []
+    for block in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', seite, re.S):
+        try:
+            daten = json.loads(block)
+        except ValueError:
+            continue
+        for eintrag in daten if isinstance(daten, list) else [daten]:
+            wer = eintrag.get("author") if isinstance(eintrag, dict) else None
+            namen += [w["name"] for w in (wer if isinstance(wer, list) else [wer])
+                      if isinstance(w, dict) and w.get("@type") == "Person" and w.get("name")]
+    namen = list(dict.fromkeys(namen))
+    for roh in re.findall(r""":author='([^']*)'""", seite):
+        try:
+            person = json.loads(unescape(roh))
+        except ValueError:
+            continue
+        # Auf der Seite stehen auch Autoren anderer Artikel: Nur wer im Artikel genannt ist, zählt.
+        if person.get("name") in namen and str(person.get("image")).startswith("https://assets.diepresse.com/"):
+            saetze = re.split(r"(?<=[a-zäöüß“)][.!?]) (?=[A-ZÄÖÜ])", (person.get("description") or "").strip())
+            return {"name": " und ".join(namen), "foto": person["image"],
+                    "link": f"https://www.diepresse.com/von/{person.get('slug', '')}",
+                    "rolle": person.get("ressort") or "", "text": " ".join(saetze[:2])}
+    return {}
+
+
+def geschichten_aus(seite: str) -> list[dict]:
+    """Die letzten Geschichten von der Profilseite eines Autors: Titel und Link."""
+    return [{"titel": re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", titel))).strip(),
+             "link": "https://www.diepresse.com" + pfad}
+            for pfad, titel in re.findall(r'data-article-title[^>]*>\s*<a href="(/\d+/[^"]+)"[^>]*>(.*?)</a>', seite, re.S)]
+
+
+def hole_angaben(meldungen: list[dict]) -> None:
+    """Foto und Autor je Artikel. Gemerkt wird nur die Adresse, die Bilder bleiben bei der „Presse“."""
     from .fetch import USER_AGENT
 
-    def hole(m):
+    def lade(url):
         try:
-            antwort = httpx.get(m["link"], headers={"User-Agent": USER_AGENT}, timeout=15, follow_redirects=True)
-            return bild_aus(antwort.text) if antwort.status_code == 200 else {}
+            antwort = httpx.get(url, headers={"User-Agent": USER_AGENT}, timeout=15, follow_redirects=True)
+            return antwort.text if antwort.status_code == 200 else ""
         except httpx.HTTPError:
-            return {}
+            return ""
+
+    def hole(m):
+        seite = lade(m["link"])
+        autor = autor_aus(seite)
+        if autor:
+            autor["geschichten"] = [g for g in geschichten_aus(lade(autor["link"]))
+                                    if kompass.presse_id(g["link"]) != m["id"]][:3]
+        return bild_aus(seite), autor
     with ThreadPoolExecutor(MAX_MELDUNGEN) as pool:
-        for m, bild in zip(meldungen, pool.map(hole, meldungen)):
-            m["bild"] = bild
+        for m, (bild, autor) in zip(meldungen, pool.map(hole, meldungen)):
+            m["bild"], m["autor"] = bild, autor
 
 
 def _uhrzeit(artikel) -> str:
     return artikel.published.astimezone(WIEN).isoformat(timespec="minutes") if artikel.published else ""
 
 
-def auswahl(data: dict, artikel: list) -> list[dict]:
+def auswahl(data: dict, artikel: list, hoechstens: int = MAX_MELDUNGEN, vorgemerkt: list[str] = ()) -> list[dict]:
     """Höchstens fünf Meldungen des Tages, die wichtigste jeder Ausgabe zuerst.
+
+    `vorgemerkt` sind Artikel, für die es Sätze „Für dich“ gibt: Sie kommen zuerst, in ihrer
+    Reihenfolge, und auch dann, wenn die öffentliche Ausgabe sie nicht hatte (dann ohne KI-Vorschlag).
 
     Ohne Original im Feed keine Meldung: Dann ließe sich der Stand nicht prüfen.
     """
@@ -109,8 +163,12 @@ def auswahl(data: dict, artikel: list) -> list[dict]:
             if r["date"] == tag and r.get("fact") and r.get("edition") and not r.get("source")
             and r["id"] in originale]
     rows.sort(key=lambda r: (r.get("position", 9), -_SLOTS.get(r["edition"][11:], 0)))
+    rows += [{"id": i, "link": originale[i].link} for i in vorgemerkt
+             if i in originale and i not in {r["id"] for r in rows}]
+    rang = {i: n for n, i in enumerate(vorgemerkt)}
+    rows.sort(key=lambda r: rang.get(r["id"], len(rang)))
     out = []
-    for r in rows[:MAX_MELDUNGEN]:
+    for r in rows[:hoechstens]:
         a = originale[r["id"]]
         stand = kompass._digest(a.title[:160] + (a.teaser or "")[:160])
         geaendert = bool(r.get("rev")) and r["rev"] != stand
@@ -121,7 +179,7 @@ def auswahl(data: dict, artikel: list) -> list[dict]:
             "titel": titelcheck.ohne_abo_vermerk(a.title), "text": a.teaser, "tags": r.get("tags") or [],
             "ki": {"titel": r["title"], "text": kompass._RESSORT_ENDE_RE.sub("", r["fact"]),
                    "einordnung": kompass._RESSORT_ENDE_RE.sub("", r.get("why", "")),
-                   "hinweise": hinweise(r, a, geaendert)},
+                   "hinweise": hinweise(r, a, geaendert)} if r.get("fact") else None,
         })
     return out
 
@@ -153,19 +211,28 @@ def baue(quelle: Path = ROOT / "site" / "index.html",
         from . import fetch
         artikel = fetch.fetch_all(config or {}).articles
     data = json.loads(match[1])
-    meldungen = auswahl(data, artikel)
+    vorgemerkt = list(json.loads(fuer.read_text(encoding="utf-8"))) if fuer.exists() else []
+    meldungen = auswahl(data, artikel, 3 * MAX_MELDUNGEN if live else MAX_MELDUNGEN, vorgemerkt)
     if not meldungen:
         raise ValueError("Keine Meldung der Ausgabe steht noch in den Presse-Feeds. "
                          "Den Prototyp am Tag der Ausgabe bauen.")
     lies_fuer_dich(fuer, meldungen)
     if live:
-        hole_bilder(meldungen)
+        hole_angaben(meldungen)
+        # Nur eigene Geschichten der „Presse“, keine Agenturmeldungen, und jede mit Gesicht.
+        for m in meldungen:
+            if not m["autor"]:
+                print(f"Keine eigene Geschichte mit Autor und Foto, nicht aufgenommen: {m['titel']}")
+        meldungen = [m for m in meldungen if m["autor"]][:MAX_MELDUNGEN]
+        if not meldungen:
+            raise ValueError("Keine Meldung mit Autor und Foto gefunden.")
     jetzt = (jetzt or datetime.now(WIEN)).astimezone(WIEN)
     daten = {"ausgabe": data["edition"], "abgeglichen": jetzt.isoformat(timespec="minutes"),
              "wps": WOERTER_PRO_SEKUNDE, "meldungen": meldungen,
-             # Für „Frag nach“: heutige Schlagzeilen mit Link, sonst nichts.
+             # Lesetipps von Standl: nur Abo-Artikel, denn Agenturmeldungen sind frei zugänglich.
              "archiv": [{"titel": t, "link": l} for l, t in {
-                 a.link: titelcheck.ohne_abo_vermerk(a.title) for a in artikel if kompass.presse_id(a.link)}.items()]}
+                 a.link: titelcheck.ohne_abo_vermerk(a.title) for a in artikel
+                 if kompass.presse_id(a.link) and "[premium]" in a.title.lower()}.items()]}
     ordner = Path(__file__).parent
     payload = json.dumps(daten, ensure_ascii=False).replace("<", r"\u003c")
     ziel.parent.mkdir(parents=True, exist_ok=True)
