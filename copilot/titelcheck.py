@@ -138,6 +138,12 @@ def _gleicher_stamm(a: str, b: str) -> bool:
     return n >= 4 and a[:n] == b[:n]
 
 
+# „Bis zu 240.000“ belegt keine feste Zahl von 240.000 (Kelag, 24.12.).
+_OBERGRENZE_RE = re.compile(
+    r"\b(?:bis\s+zu|höchstens|maximal)\s+" + _ZAHL_RE.pattern, re.IGNORECASE
+)
+
+
 def h1_ungedeckt(kopf: str, punkte: list[str]) -> str:
     """Grund, warum die H1 von den Punkten (Titel + Text) nicht gedeckt ist — '' wenn gedeckt."""
     punkte = [_ohne_links(p) for p in punkte]
@@ -151,6 +157,13 @@ def h1_ungedeckt(kopf: str, punkte: list[str]) -> str:
         teile.append(f"Wörter nicht in den Punkten ({', '.join(fremd)})")
     if fremde_zahlen:
         teile.append(f"Zahl(en) nicht in den Punkten ({', '.join(sorted(fremde_zahlen))})")
+    # Nur eingreifen, wenn jeder Beleg für denselben Wert eine Obergrenze ist.
+    # Eine zweite, exakt belegte Zahl darf auch in der H1 exakt stehen.
+    fest_im_kopf = zahlen(_OBERGRENZE_RE.sub(" ", kopf), False)
+    ohne_grenze = zahlen(_OBERGRENZE_RE.sub(" ", "\n".join(punkte)))
+    verloren = (fest_im_kopf & gedeckt) - ohne_grenze
+    if verloren:
+        teile.append(f"Obergrenze als feste Zahl ({', '.join(sorted(verloren))})")
     return "; ".join(teile)
 
 
