@@ -2027,6 +2027,18 @@ def _prune_old_karten(archiv_dir: Path, days: int = 14) -> None:
             png.unlink()
 
 
+def _wochen_script(config: dict) -> str:
+    from .engagement import wochen_config
+
+    settings = wochen_config(config)
+    if not settings:
+        return ""
+    base, ns, info = settings
+    js = Path(__file__).with_name("wochen.js").read_text(encoding="utf-8")
+    return (f'<script data-hit="{base}/hit/{ns}/wal_" data-info="{_html.escape(info)}">'
+            f'{js}</script>')
+
+
 def _build_presse_site() -> Path:
     """Baut die deutsche Presse-Edition (site/)."""
     state: dict = {}
@@ -2079,6 +2091,7 @@ def _build_presse_site() -> Path:
 
     editions.sort(key=lambda e: e[0], reverse=True)
 
+    wochen = _wochen_script(config)
     for (d, _rank, edition), path in editions:
         raw = path.read_text(encoding="utf-8")
         content = _extract_body(raw, d.isoformat(), edition, "de")
@@ -2088,7 +2101,7 @@ def _build_presse_site() -> Path:
         branded = _render_page(
             _label(d, edition, "de"), content, "archiv", root="../"
         )
-        path.write_text(branded, encoding="utf-8")
+        path.write_text(branded.replace("</body>", wochen + "</body>"), encoding="utf-8")
 
     build_archiv_index(editions)
 
@@ -2125,7 +2138,8 @@ def _build_presse_site() -> Path:
     index_html = auswahl.einbauen(startseite.ausstatten(index_html), presse_titel)
     data = kompass.paket(editions, auswahl.katalog(presse_titel), state.get("signale", {}))
     data["rows"].extend(international.shortlist(state.get("international", []), latest_d))
-    index.write_text(kompass.einbauen(index_html, data), encoding="utf-8")
+    page = kompass.einbauen(index_html, data)
+    index.write_text(page.replace("</body>", wochen + "</body>"), encoding="utf-8")
 
     # Podcast-Feed: bringt die Audio-Ausgabe nach CarPlay, Spotify und Co.
     config_site_url = config.get("site_url", "https://unurk.github.io/auf-stand/")

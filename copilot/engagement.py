@@ -28,6 +28,7 @@ from pathlib import Path
 SLOTS = [("morgen", "06"), ("mittag", "11"), ("nachmittag", "16"), ("abend", "20")]
 _SLOT_NAMEN = {e for e, _ in SLOTS}
 BERICHT_PFAD = Path(__file__).resolve().parent.parent / "berichte" / "engagement.md"
+WOCHENINFO_DATEI = Path(__file__).resolve().parent.parent / "site" / "datenschutz.html"
 MAX_WOCHEN = 12
 _WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
@@ -61,6 +62,8 @@ def lies_zaehler(base: str, ns: str, key: str, http_get=None, pause=time.sleep) 
         if r.status_code == 429 and versuch == 0:  # Rate-Limit (30 Anfragen / 10 s)
             pause(10)
             continue
+        if key.startswith("wal_") and r.status_code == 400:
+            return None
         if r.status_code in (400, 404):  # Schlüssel existiert nicht = nie geöffnet
             return 0
         if r.status_code != 200:
@@ -136,6 +139,12 @@ def auswerten(state: dict, tage: list[date], web: dict | None) -> dict:
     # Wer öffnet, hat eine Ausgabe bekommen — auch wenn stats fehlen (Cache-Verlust).
     geliefert = ausgaben_im_zeitraum(state, tage) | offen
     mit_fb = tg_fb | web_fb
+    # Seit #49 sendet die Startseite keine Öffnungen je Ausgabe mehr.
+    # Ein konfigurierter Zähler liefert für diese Lücke trotzdem Nullen.
+    ohne_webmessung = {
+        (tag, slot) for tag, slot in geliefert
+        if tag > "2026-12-12" or (tag == "2026-12-12" and slot in ("nachmittag", "abend"))
+    }
 
     slots = []
     for edition, uhr in SLOTS:
@@ -156,7 +165,7 @@ def auswerten(state: dict, tage: list[date], web: dict | None) -> dict:
             elif k in offen:
                 quelle = ("W" if k in web_offen else "") + ("T" if k in tg_offen else "")
                 zeile.append("✓" + quelle + ("💬" if k in mit_fb else ""))
-            elif k in web_unbekannt:
+            elif k in web_unbekannt or k in ohne_webmessung:
                 zeile.append("?")
             else:
                 zeile.append("–")
@@ -165,6 +174,7 @@ def auswerten(state: dict, tage: list[date], web: dict | None) -> dict:
         "tage": tage, "slots": slots, "matrix": matrix,
         "geliefert": len(geliefert), "offen": len(offen), "feedback": len(mit_fb),
         "feedback_taps": tg_fb_taps + web_fb_taps,
+        "messluecke": bool(ohne_webmessung),
         "web_aktiv": web_aktiv, "web_fehler": len(web_unbekannt),
     }
 
@@ -176,27 +186,43 @@ def _quote(teil: int, ganz: int) -> str:
 def bericht_markdown(a: dict) -> str:
     tage = a["tage"]
     von, bis = tage[0], tage[-1]
-    zeilen = [
-        f"## Woche {von:%d.%m.}–{bis:%d.%m.%Y}",
-        "",
-        f"**Geöffnet:** {a['offen']} von {a['geliefert']} Ausgaben "
-        f"({_quote(a['offen'], a['geliefert'])}) · "
-        f"**Feedback-Rate:** {_quote(a['feedback'], a['offen'])} "
-        f"({a['feedback']} von {a['offen']} geöffneten Ausgaben, {a['feedback_taps']} Taps)",
-        "",
-        "| Ausgabe | geliefert | geöffnet | Quote | davon Web | davon Telegram | mit Feedback | Feedback-Rate |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
-    ]
-    for s in a["slots"]:
-        zeilen.append(
-            f"| {s['uhr']} Uhr | {s['geliefert']} | {s['offen']} | {_quote(s['offen'], s['geliefert'])} "
-            f"| {s['web'] if a['web_aktiv'] else '–'} | {s['telegram']} | {s['feedback']} "
-            f"| {_quote(s['feedback'], s['offen'])} |"
-        )
+    zeilen = [f"## Woche {von:%d.%m.}–{bis:%d.%m.%Y}", ""]
+    if a["messluecke"] or a["web_fehler"]:
+        zeilen += [
+            f"**Öffnungsquote unbekannt** · {a['geliefert']} Ausgaben geliefert, "
+            f"für {a['offen']} liegt ein Öffnungssignal vor.",
+            "",
+            "| Ausgabe | geliefert | mit Signal | davon Web | davon Telegram | mit Feedback |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+        for s in a["slots"]:
+            zeilen.append(
+                f"| {s['uhr']} Uhr | {s['geliefert']} | {s['offen']} "
+                f"| {s['web'] if a['web_aktiv'] else '–'} | {s['telegram']} | {s['feedback']} |"
+            )
+    else:
+        zeilen += [
+            f"**Geöffnet:** {a['offen']} von {a['geliefert']} Ausgaben "
+            f"({_quote(a['offen'], a['geliefert'])}) · "
+            f"**Feedback-Rate:** {_quote(a['feedback'], a['offen'])} "
+            f"({a['feedback']} von {a['offen']} geöffneten Ausgaben, {a['feedback_taps']} Taps)",
+            "",
+            "| Ausgabe | geliefert | geöffnet | Quote | davon Web | davon Telegram | mit Feedback | Feedback-Rate |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        for s in a["slots"]:
+            zeilen.append(
+                f"| {s['uhr']} Uhr | {s['geliefert']} | {s['offen']} | {_quote(s['offen'], s['geliefert'])} "
+                f"| {s['web'] if a['web_aktiv'] else '–'} | {s['telegram']} | {s['feedback']} "
+                f"| {_quote(s['feedback'], s['offen'])} |"
+            )
     zeilen += ["", "| Tag | 06 | 11 | 16 | 20 |", "|---|:-:|:-:|:-:|:-:|"]
     for d, felder in a["matrix"]:
         zeilen.append(f"| {_WOCHENTAGE[d.weekday()]} {d:%d.%m.} | " + " | ".join(felder) + " |")
-    hinweise = ["✓ geöffnet (W = Web, T = Telegram) · 💬 mit Feedback · – nicht geöffnet · · nicht ausgeliefert"]
+    hinweise = ["✓ geöffnet (W = Web, T = Telegram) · 💬 mit Feedback · – kein Signal · · nicht ausgeliefert"]
+    if a["messluecke"]:
+        hinweise.append("Seit 12.12.2026 um 16 Uhr zählt die Startseite keine Öffnungen je Ausgabe. "
+                        "? = Webnutzung unbekannt. Die Tabelle zeigt nur erfasste Signale.")
     if not a["web_aktiv"]:
         hinweise.append("Web-Zähler nicht konfiguriert (config.yaml → engagement) — nur Telegram gezählt.")
     elif a["web_fehler"]:
@@ -209,7 +235,10 @@ def bericht_markdown(a: dict) -> str:
 _KOPF = (
     "# Engagement — Öffnungen und Feedback je Ausgabe\n\n"
     "Wöchentlich automatisch erzeugt (GitHub Action, Samstag) aus Telegram-Taps und "
-    "dem cookie-freien Web-Zähler. Siehe `copilot/engagement.py`.\n"
+    "dem cookie-freien Web-Zähler. Siehe `copilot/engagement.py`.\n\n"
+    "**Messlücke ab 12.12.2026, 16 Uhr** · Die Startseite erfasst seither keine "
+    "einzelnen Öffnungen. Auch bereits ausgewiesene Öffnungsquoten sind "
+    "für betroffene Wochen nicht aussagekräftig.\n"
 )
 
 
@@ -230,14 +259,61 @@ def schreibe_bericht(abschnitt: str, woche_id: str, pfad: Path = BERICHT_PFAD,
     return pfad
 
 
+def wochen_config(config):
+    """Erst nach Prüfung der Datenschutzhinweise für den bestehenden Anbieter aktivieren."""
+    zc = zaehler_config(config)
+    info = (config.get("engagement") or {}).get("wocheninfo", "")
+    if not zc or zc[0] != "https://abacus.jasoncameron.dev":
+        return None
+    if info != "https://unurk.github.io/auf-stand/datenschutz.html":
+        return None
+    # Die Seite muss im Pages-Build liegen. Inhalt und Freigabe manuell prüfen.
+    try:
+        if WOCHENINFO_DATEI.is_symlink() or not WOCHENINFO_DATEI.is_file():
+            return None
+        if not WOCHENINFO_DATEI.read_text(encoding="utf-8").strip():
+            return None
+    except (OSError, UnicodeError):
+        return None
+    return (*zc, info)
+
+
+def wochenbericht(config, heute, http_get=None, pause=time.sleep):
+    settings = wochen_config(config)
+    if not settings:
+        return ""
+    base, ns, _ = settings
+    montag = heute - timedelta(days=heute.weekday() + 7)
+
+    def wert(tag, art):
+        pause(0.4)
+        return lies_zaehler(base, ns, f"wal_{tag}_{art}", http_get, pause)
+
+    neu, wieder, aktiv = (wert(montag, art) for art in ("neu", "rueckkehr", "aktiv"))
+    vorher = wert(montag - timedelta(days=7), "neu")
+    wal = "unbekannt"
+    quote = "unbekannt"
+    if None not in (neu, wieder, aktiv) and neu + wieder + aktiv > 0:
+        wal = str(neu + wieder + aktiv)
+        if vorher and wieder <= vorher:
+            quote = f"{_quote(wieder, vorher)} ({wieder} von {vorher})"
+    return (f"\n**Wochenstatistik mit Einwilligung** · {montag} bis {montag + timedelta(days=6)} "
+            f"(Wien) · WAL {wal} · Rückkehr der erstmals Aktiven der Vorwoche {quote}\n"
+            "Gezählt werden Browser mit mindestens zwei verschiedenen Ausgaben. "
+            "Freiwillige Stichprobe, keine Hochrechnung. "
+            "Die Rückkehrquote ist eine Schätzung. Fehlende Erstmeldungen der Vorwoche "
+            "können sie erhöhen, fehlende Rückkehrmeldungen können sie senken.\n")
+
+
 def cmd_engagement(config: dict, state: dict, dry_run: bool = False, heute: date | None = None,
                    http_get=None, pause=time.sleep, pfad: Path = BERICHT_PFAD) -> int:
-    heute = heute or datetime.now().date()
+    from zoneinfo import ZoneInfo
+    heute = heute or datetime.now(ZoneInfo("Europe/Vienna")).date()
     tage = zeitraum(heute)
     geliefert = ausgaben_im_zeitraum(state, tage)
     web = web_signale(geliefert, config, http_get, pause)
     auswertung = auswerten(state, tage, web)
-    abschnitt = bericht_markdown(auswertung)
+    abschnitt = bericht_markdown(auswertung) + wochenbericht(config, heute, http_get, pause)
     print(abschnitt)
     if dry_run:
         print("Dry-Run: Auswertung nicht gespeichert.")
