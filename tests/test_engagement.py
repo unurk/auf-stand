@@ -304,6 +304,16 @@ def test_wochenbericht_nur_mit_freigabe(wocheninfo):
     assert "WAL unbekannt" in bericht()
 
 
+def test_wochenbericht_erklaert_verzerrung_durch_fehlende_meldungen(wocheninfo):
+    # Von fünf Erstaktiven fehlt eine Meldung. Beide Rückkehrmeldungen kommen an.
+    werte = {"wal_2026-11-02_neu": (200, 4), "wal_2026-11-09_neu": (200, 0),
+             "wal_2026-11-09_rueckkehr": (200, 2), "wal_2026-11-09_aktiv": (200, 0)}
+    bericht = engagement.wochenbericht(WOCHEN, HEUTE, _fake_get(werte), lambda _: None)
+    assert "50 % (2 von 4)" in bericht
+    assert "Rückkehrquote ist eine Schätzung" in bericht
+    assert "erhöhen" in bericht and "senken" in bericht
+
+
 def test_wochen_opt_in_mobil(tmp_path, wocheninfo):
     import shutil
     import subprocess

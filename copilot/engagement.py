@@ -300,7 +300,9 @@ def wochenbericht(config, heute, http_get=None, pause=time.sleep):
     return (f"\n**Wochenstatistik mit Einwilligung** · {montag} bis {montag + timedelta(days=6)} "
             f"(Wien) · WAL {wal} · Rückkehr der erstmals Aktiven der Vorwoche {quote}\n"
             "Gezählt werden Browser mit mindestens zwei verschiedenen Ausgaben. "
-            "Freiwillige Stichprobe, keine Hochrechnung.\n")
+            "Freiwillige Stichprobe, keine Hochrechnung. "
+            "Die Rückkehrquote ist eine Schätzung. Fehlende Erstmeldungen der Vorwoche "
+            "können sie erhöhen, fehlende Rückkehrmeldungen können sie senken.\n")
 
 
 def cmd_engagement(config: dict, state: dict, dry_run: bool = False, heute: date | None = None,
