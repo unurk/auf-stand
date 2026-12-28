@@ -94,7 +94,7 @@ def _bereinige_modell_output(lagebild: str, lang: str = "de", config: dict | Non
         print(f"Qualitäts-Gate: {platzhalter} „Gilt ab“ ohne Datum → Beschlossen.")
     lagebild, rg_entfernt = qualitaet.entferne_reifegrad_bei_ereignissen(lagebild)
     if rg_entfernt:
-        print(f"Qualitäts-Gate: {rg_entfernt} Reifegrad-Zeile(n) bei Ereignis-Meldungen entfernt.")
+        print(f"Qualitäts-Gate: {rg_entfernt} unpassende Reifegrad-Zeile(n) entfernt.")
     lagebild, n = qualitaet.neutralisiere_anrede(lagebild)
     if n:
         print(f"Qualitäts-Gate: {n} weibliche Rollenbezeichnung(en) für den Leser ersetzt.")
