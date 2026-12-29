@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import re
 
+from . import zeittreue
+
 # Formulierungen, die eine Tracker-Zeile als inhaltsleer ausweisen. Bewusst eng
 # gefasst: nur Wendungen, die das Fehlen einer Änderung explizit benennen.
 _LEER_PATTERNS = [
@@ -234,6 +236,8 @@ def reifegrad_passt(wert: str, punkt_text: str, kopf: str = "") -> bool:
       (🏛/⚖️) im Kopf zählt als zusätzliches Regelungs-Signal.
     """
     if not _REIFEGRAD_GUELTIG_RE.search(wert or ""):
+        return False
+    if zeittreue.nur_als_ende_genannt(wert, punkt_text):
         return False
     ereignis = len(_EREIGNIS_RE.findall(punkt_text))
     regelung = len(_REGELUNG_RE.findall(punkt_text)) + (

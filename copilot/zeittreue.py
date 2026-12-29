@@ -38,6 +38,42 @@ _RELATIV_RE = re.compile(
 )
 
 
+# Nur vollständige Daten vergleichen, damit gleiche Tage in verschiedenen
+# Jahren und unklare Jahreswechsel keine gültigen Startangaben verdrängen.
+_FRIST_RE = re.compile(
+    r"\b(ab|seit|bis(?:\s+zum)?)\s+(\d{1,2})\.\s*"
+    r"(?:(\d{1,2})\.\s*|(" + "|".join(_MONAT_NR) + r")\s+)(\d{4})\b",
+    re.IGNORECASE,
+)
+
+
+def nur_als_ende_genannt(wert: str, text: str) -> bool:
+    """„Gilt ab 10.7.2027“ widerspricht „bis zum 10. Juli 2027“ im selben Punkt."""
+    if not re.match(r"^\s*gilt\s+ab\b", wert, re.IGNORECASE):
+        return False
+
+    def datum(m: re.Match) -> date | None:
+        monat = int(m[3]) if m[3] else _MONAT_NR[m[4].lower()]
+        try:
+            return date(int(m[5]), monat, int(m[2]))
+        except ValueError:
+            return None
+
+    badge = _FRIST_RE.search(wert)
+    if not badge or badge[1].lower() != "ab":
+        return False
+    start = datum(badge)
+    if not start:
+        return False
+    ende = False
+    for m in _FRIST_RE.finditer(text):
+        if datum(m) == start:
+            if not m[1].lower().startswith("bis"):
+                return False
+            ende = True
+    return ende
+
+
 def _jahr(tag: int, monat: int, jahr: str | None, heute: date) -> date | None:
     try:
         if jahr:
