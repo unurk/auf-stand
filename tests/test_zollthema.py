@@ -25,3 +25,15 @@ def test_zoll_ist_nicht_immer_us_handelspolitik():
     _, html = themen.karte(topic["name"], "Zoll", [{"summary": gericht.title}],
                            [vars(feuerwerk), vars(handel)])
     assert "Feuerwerkskörper" not in html and "Trump-Posts" not in html and handel.link in html
+
+
+def test_einzelner_kupferzoll_bleibt_im_us_dossier():
+    artikel = dict(title="Trump verhängt neuen Zoll", date="2026-12-31",
+                   link="https://www.diepresse.com/41587832/trump-verhaengt-neuen-zoll")
+    assert state._thementreffer("zoll", artikel["title"])
+    assert state._thementreffer("Zoll", "USA erheben 15 Prozent Zoll auf Kupfer")
+    assert not state._thementreffer("Zoll", "Der Zoll beschlagnahmt Feuerwerk aus den USA")
+    assert not state._thementreffer("Zoll", "China verhängt neuen Zoll auf Kupfer")
+    datum, html = themen.karte("US-Zölle", "Zoll", [], [artikel])
+    assert datum == artikel["date"]
+    assert artikel["title"] in html and artikel["link"] in html
