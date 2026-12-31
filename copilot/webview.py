@@ -15,7 +15,7 @@ from . import podcast as _podcast
 from . import startseite, auswahl, kompass, international
 from . import qualitaet as _qualitaet
 from . import render as _render
-from .prepare_archive import remove_epaper
+from .prepare_archive import remove_epaper, remove_streak
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SITE_DIR = BASE_DIR / "site"
@@ -1329,7 +1329,7 @@ def _enhance_content(content: str, datum: str = "", edition: str = "", lang: str
             content,
         )
     # Historische E-Paper-Absätze entfernen.
-    content = remove_epaper(content)
+    content = remove_streak(remove_epaper(content))
     content = re.sub(r'\s*<p>[^<]*📰.*?</p>', '', content, flags=re.DOTALL)
     # Done-Box: Emoji und ungültige <em>-Tags bereinigen.
     content = re.sub(
@@ -2099,13 +2099,6 @@ def _build_presse_site() -> Path:
     if (archiv_dir / latest_mp3).exists():
         latest_content = _insert_after_header(
             latest_content, _audio_player(f"archiv/{latest_mp3}")
-        )
-    from . import state as state_mod
-    streak, misst_lesen = state_mod.streak(state)
-    if streak >= 2:
-        label = "Tage in Folge informiert" if misst_lesen else "Tage in Folge geliefert"
-        latest_content = _insert_after_header(
-            latest_content, f'<div class="streak">🔥 {streak} {label}</div>\n'
         )
     timeline = _timeline_panel(latest_edition, "de")
     if timeline:

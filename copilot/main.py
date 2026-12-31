@@ -358,16 +358,6 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
         i18n.t(lang, "geprueft_fmt").format(n=len(selection), p=punkte_im_text),
         lang,
     )
-    # Streak in die Abschlusszeile. Sobald es Lese-Signale gibt, zählt Gelesenes
-    # statt Zugestelltes — ein Streak, den unser eigener Cron erzeugt, misst uns,
-    # nicht die Leserin.
-    heute = f"{datetime.now():%Y-%m-%d}"
-    streak, misst_lesen = state.streak(current_state)
-    if not misst_lesen and not any(
-        s.get("date") == heute for s in current_state.get("stats", [])
-    ):
-        streak += 1  # current_streak zählt heute erst nach record_stats (läuft später)
-    lagebild = render.insert_streak(lagebild, streak, lang)
     if lang == "en":
         lagebild += epaper.epaper_section(epaper.get_epaper_url(config), lang)
     versand = render.mit_quellen(lagebild) if lang == "de" else lagebild
@@ -490,7 +480,6 @@ def _ruhe_ausgabe(
     Hintergrund-Dienst als einzigem lebt. Kostet 3 Sekunden Lesezeit,
     braucht keinen API-Call.
     """
-    heute = datetime.now()
     label = edition_config.get("label", edition)
     body = (
         i18n.t(lang, "ruhe_body_fmt").format(n=geprueft)
@@ -511,12 +500,6 @@ def _ruhe_ausgabe(
         print("Dry-Run: Ruhe-Ausgabe nicht zugestellt.")
         return 0
 
-    streak, misst_lesen = state.streak(current_state)
-    if not misst_lesen and not any(
-        s.get("date") == f"{heute:%Y-%m-%d}" for s in current_state.get("stats", [])
-    ):
-        streak += 1
-    md = render.insert_streak(md, streak, lang)
     md_path, html_path = render.write_output(md, edition, lang)
     print(f"Ruhe-Ausgabe erzeugt:\n  {md_path}\n  {html_path}")
 
