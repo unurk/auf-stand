@@ -237,6 +237,12 @@ def reifegrad_passt(wert: str, punkt_text: str, kopf: str = "") -> bool:
     """
     if not _REIFEGRAD_GUELTIG_RE.search(wert or ""):
         return False
+    if re.search(r"\bEntwurf\b", wert, re.I) and re.search(
+        r"\b(?:kein(?:en)? (?:Gesetzes)?entwurf|ohne (?:einen )?(?:Gesetzes)?entwurf|"
+        r"(?:Gesetzesänderung|Novelle|Entwurf) ist (?:noch )?nicht in Arbeit)\b",
+        punkt_text, re.I,
+    ):
+        return False
     if zeittreue.nur_als_ende_genannt(wert, punkt_text):
         return False
     ereignis = len(_EREIGNIS_RE.findall(punkt_text))
