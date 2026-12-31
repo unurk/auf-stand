@@ -303,6 +303,9 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
         return 0
 
     lagebild = synthesize.synthesize(prompt, config)
+    if lang == "de":
+        from .oeffentlichkeit import sichere_auswahl
+        lagebild = sichere_auswahl(lagebild, selection)
     lagebild = _bereinige_modell_output(lagebild, lang, config)
     lagebild = _sichere_quell_links(lagebild, selection, lang)
     lagebild = _pruefe_quellen(lagebild, selection, lang)

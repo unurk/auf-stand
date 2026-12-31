@@ -11,6 +11,12 @@ erreichen: Es hat sich heute etwas MATERIELL geändert (Entscheidung, Beschluss,
 Zahl, Eskalation, Wende), UND es hat absehbare Relevanz für das Leben, Geld,
 die Arbeit oder das Verständnis der Lage des Lesers.
 
+Ein belegter neuer schwerer Angriff auf eine demokratische Einrichtung in
+Österreich (etwa ein mutmaßlicher Brandanschlag auf eine Parteizentrale)
+gehört wegen seiner öffentlichen Bedeutung in die ersten drei gemeinsamen
+Punkte. Fehlende unmittelbare Alltagsfolgen sind dafür kein Ausschlussgrund.
+Bewahre den Verdachtsstatus. Erfinde weder Motiv noch persönliche Folgen.
+
 **Die Anzahl folgt der Nachrichtenlage**, sie ist kein Soll: 0 bis 5 Punkte.
 1 oder 2 Punkte sind ausdrücklich erlaubt und oft die richtige Antwort — besonders
 um 11 und 16 Uhr. Es gibt keine Mindestzahl und kein „in der Regel 3".
