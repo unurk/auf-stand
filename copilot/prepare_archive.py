@@ -8,8 +8,16 @@ def remove_epaper(html):
     return re.sub(r'<p>📰 <strong>Die Presse — E-Paper</strong>[^<]*<a [^>]+>[^<]*</a>(?:</p>)?', '', html)
 
 
+def remove_streak(html):
+    """Die öffentliche Ausgabe kennt die Leseserie des Besuchers nicht."""
+    return re.sub(
+        r"(Du bist informiert|You(?:'|&#x27;)re informed) — (?:\d+\. Tag in Folge|day \d+ in a row)",
+        r"\1", html,
+    )
+
+
 def neutral(html):
-    html = remove_epaper(html)
+    html = remove_streak(remove_epaper(html))
     html = html.replace(' · Die Presse · auf-stand</title>', ' · auf-stand</title>')
     html = html.replace('class="wordmark-text">Die Presse</div>', 'class="wordmark-text">auf-stand</div>')
     html = html.replace('    <div class="copilot-pill">auf-stand</div>\n', '')
@@ -33,5 +41,6 @@ if __name__ == "__main__":
     clean(Path("site/archiv"))
     for path in Path("site/nyt").rglob("*.html"):
         html = path.read_text(encoding="utf-8")
-        if '<span>Presse</span>' in html:
-            path.write_text(html.replace('<span>Presse</span>', '<span>auf-stand</span>'), encoding="utf-8")
+        updated = remove_streak(html).replace('<span>Presse</span>', '<span>auf-stand</span>')
+        if updated != html:
+            path.write_text(updated, encoding="utf-8")
