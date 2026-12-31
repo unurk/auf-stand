@@ -55,10 +55,34 @@ def _kuerze_zeile(zeile: str, max_woerter: int = MAX_TRACKER_WOERTER) -> str:
     return gekappt.rstrip(" ,;–—") + " …"
 
 
+def _belegtes_delta(zeile: str, articles: list, topics: list) -> str:
+    """Nur der Satz selbst und ein passender RSS-Beleg zählen, nicht das Label."""
+    from .state import _thementreffer
+    from .synthesize import topic_keyword, topic_name
+
+    zeile = re.sub(r"\s*\[[^\]]*\]\([^)]*\)", "", zeile).strip()
+    label, _, satz = zeile.replace("*", "").lstrip("-• ").partition(":")
+    for topic in topics:
+        kw = topic_keyword(topic)
+        if not kw or not label or not satz.strip():
+            continue
+        if not (_thementreffer(kw, label) or label.casefold() in topic_name(topic).casefold()):
+            continue
+        if not _thementreffer(kw, satz):
+            continue
+        kandidaten = [a for a in articles if re.fullmatch(r"https?://[^\s()<>]+", a.link or "")
+                      and _thementreffer(kw, f"{a.title} {a.teaser or ''}")]
+        quelle = passendster_artikel("", satz, kandidaten)
+        if quelle:
+            return f"{zeile} [→ Artikel]({quelle.link})"
+    return ""
+
+
 def trim_tracker_section(
     markdown: str,
     heading: str = "Deine Themen",
     max_zeilen: int = MAX_TRACKER_ZEILEN,
+    *, articles=None, topics=None,
 ) -> tuple[str, dict]:
     """Räumt den Themen-Abschnitt auf. Liefert (markdown, report).
 
@@ -87,7 +111,7 @@ def trim_tracker_section(
         zeile = raw.rstrip()
         if not zeile.strip():
             continue
-        if not zeile.lstrip().startswith(("-", "*", "•")):
+        if articles is None and not zeile.lstrip().startswith(("-", "*", "•")):
             behalten.append(zeile)  # Fließtext im Abschnitt unangetastet lassen
             continue
         if ist_leeres_delta(zeile):
@@ -99,6 +123,11 @@ def trim_tracker_section(
         neu = _kuerze_zeile(zeile)
         if neu != zeile:
             gekappt += 1
+        if articles is not None:
+            neu = _belegtes_delta(neu, articles, topics or [])
+            if not neu:
+                entfernt += 1
+                continue
         behalten.append(neu)
 
     hat_deltas = any(l.lstrip().startswith(("-", "*", "•")) for l in behalten)

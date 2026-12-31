@@ -112,6 +112,11 @@ def _thementreffer(kw: str, text: str) -> bool:
     # Lange Schlagwörter weiterhin auch in Zusammensetzungen finden.
     import re
 
+    if kw.casefold() == "zoll":
+        # US-Handelspolitik, nicht der österreichische Zoll als Behörde.
+        return bool(re.search(r"\b(?:US|USA|Washington|Trump|amerikanisch\w*)\b", text, re.I)
+                    and re.search(r"(?:zölle|zoll(?:runde|politik|streit|abkommen|satz|tarif|drohung|mauer)|"
+                                  r"(?:einfuhr|straf|sonder|import|schutz|US-)zoll\b)", text, re.I))
     if len(kw) <= 3:
         return bool(re.search(rf"(?<!\w){re.escape(kw)}(?!\w)", text, re.IGNORECASE))
     return kw.casefold() in text.casefold()
@@ -153,7 +158,7 @@ def update_dossier(state: dict, lagebild_md: str, topics: list, datum: str) -> N
             kw = topic_keyword(topic)
             # Gegen die Originalzeile matchen — das Schlagwort kann im (später
             # entfernten) Label-Präfix „**Miet:**" stehen, nicht im Satzkörper.
-            if kw and _thementreffer(kw, line):
+            if kw and _thementreffer(kw, clean if kw.casefold() == "zoll" else line):
                 name = topic_name(topic)
                 entries = dossier.setdefault(name, [])
                 entries.append({"date": datum, "summary": clean})
@@ -391,7 +396,7 @@ def save_topic_articles(state: dict, topics: list, articles: list) -> None:
         if not kw:
             continue
         matched = sorted(
-            [a for a in articles if _thementreffer(kw, a.title) or _thementreffer(kw, a.teaser or "")],
+            [a for a in articles if _thementreffer(kw, f"{a.title} {a.teaser or ''}")],
             key=lambda a: a.published or datetime.min.replace(tzinfo=timezone.utc),
             reverse=True,
         )
