@@ -308,7 +308,8 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     # nichts geändert") raus, Abschnitt auf 3 Zeilen kappen. Der Prompt verbietet
     # das zwar, hielt es im Archiv aber nachweislich nicht ein.
     lagebild, tracker_report = qualitaet.trim_tracker_section(
-        lagebild, heading=i18n.t(lang, "tracker_heading")
+        lagebild, heading=i18n.t(lang, "tracker_heading"),
+        articles=selection if lang == "de" else None, topics=all_topics,
     )
     if tracker_report["entfernt"] or tracker_report["gekappt"]:
         print(
