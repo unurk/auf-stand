@@ -211,6 +211,11 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
     lines = markdown.splitlines()
     korrekturen: list[str] = []
     punkt1_titel, punkt1_absicht = None, False
+    punkt1_offen = False
+    for i, line in enumerate(lines):
+        lines[i] = re.sub(r"\bzu den (\w*debatte)\b", r"zur \1", line, flags=re.I)
+        if line != lines[i]:
+            korrekturen.append("Dativ Singular bei Debatte berichtigt")
     for n, (s, e) in enumerate(_punkte(lines)):
         block = "\n".join(lines[s + 1:e])
         quelle = _quelle(block, articles)
@@ -234,6 +239,18 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
                     f"„{titel}“ → „{neu}“"
                 )
                 titel = neu
+        neuigkeit = re.search(r"\*\*Was ist neu:\*\*\s*(.+)", block)
+        offen = bool(neuigkeit and re.search(
+            r"\b(?:kann sich vorstellen|zeigt sich offen für|erwägt)\b", neuigkeit[1], re.I
+        ) and not re.search(r"\bwill\b", neuigkeit[1], re.I))
+        if offen and re.search(r"\bwill\b", titel):
+            kandidat = ohne_abo_vermerk(quelle.title) if quelle else ""
+            if "erwägt" in kandidat and zahlen(kandidat, False) <= erlaubt:
+                titel = kandidat
+            else:
+                titel = re.sub(r"\bwill\b", "könnte", titel, count=1)
+            lines[s] = praefix + titel
+            korrekturen.append(f"Punkt {n + 1}: Überlegung statt fester Absicht")
         absicht = ist_absicht(block)
         if absicht and titel_als_vollzug(titel):
             # Die Quell-Schlagzeile ist redaktionell geprüft: bei echten Treffern
@@ -249,6 +266,7 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
                 f"Punkt {n + 1}: Absicht im Text, Titel klingt vollzogen — „{titel}“ → „{neu}“")
             titel = neu
         if punkt1_titel is None:
+            punkt1_offen = offen
             punkt1_titel, punkt1_absicht = titel, absicht
     h1 = next((i for i, l in enumerate(lines) if l.startswith("# ")), None)
     if h1 is not None and punkt1_titel:
@@ -256,6 +274,8 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
         kopf = lines[h1][len(prefix):]
         punkte = ["\n".join([_titel_teile(lines[s])[1]] + lines[s + 1:e]) for s, e in _punkte(lines)]
         grund = h1_ungedeckt(kopf, punkte)
+        if punkt1_offen and re.search(r"\bwill\b", kopf):
+            grund = "Überlegung als fester Wille dargestellt"
         if not grund and punkt1_absicht and titel_als_vollzug(kopf):
             grund = "Absicht in Punkt 1 als vollzogen dargestellt"
         if grund and kopf.strip() != punkt1_titel.strip():
