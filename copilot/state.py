@@ -116,6 +116,7 @@ def _thementreffer(kw: str, text: str) -> bool:
         # US-Handelspolitik, nicht der österreichische Zoll als Behörde.
         return bool(re.search(r"\b(?:US|USA|Washington|Trump|amerikanisch\w*)\b", text, re.I)
                     and re.search(r"(?:zölle|zoll(?:runde|politik|streit|abkommen|satz|tarif|drohung|mauer)|"
+                                  r"\b(?:neu(?:er|en|em)|prozent)\s+zoll\b|"
                                   r"(?:einfuhr|straf|sonder|import|schutz|US-)zoll\b)", text, re.I))
     if len(kw) <= 3:
         return bool(re.search(rf"(?<!\w){re.escape(kw)}(?!\w)", text, re.IGNORECASE))
