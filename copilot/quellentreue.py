@@ -17,6 +17,7 @@ Alles deterministisch und ohne Netz. Nur für die deutsche Ausgabe.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 
 from . import qualitaet
@@ -134,6 +135,32 @@ def _ersetze_teile(block: list[str], teaser: str) -> list[str]:
     return neu
 
 
+def quellenstand(artikel) -> str:
+    """Gleicher öffentlicher Inhalt trotz neuer URL-Endung oder Leerzeichen."""
+    text = (artikel.teaser or "").strip() or artikel.title
+    return hashlib.sha256(" ".join(text.casefold().split()).encode()).hexdigest()
+
+
+def veroeffentlicht(markdown: str, articles: list) -> set[str]:
+    lines = markdown.splitlines()
+    return {quellenstand(quelle) for s, e in _punkte(lines)
+            if (quelle := _quelle("\n".join(lines[s:e]), articles))}
+
+
+def _beleg_fehlt(zeile: str, material: str) -> bool:
+    if not zeile.startswith(("**Warum es zählt:**", "**Was kommt:**")):
+        return False
+    for m in re.finditer(
+        r"\b(?:Arbeitgeber[n]? aus Drittstaaten|Arbeitnehmer[n]? aus Drittstaaten|"
+        r"\w*(?:beschäftigungsschutz|arbeitserlaubnis|beschäftigungsbewilligung)|"
+        r"(?:greift|gilt|entfällt|erlischt) (?:automatisch|wieder))\b",
+        _ohne_links(zeile), re.I,
+    ):
+        if m[0].casefold() not in material.casefold():
+            return True
+    return False
+
+
 def pruefe_quellen(markdown: str, articles: list) -> tuple[str, list[str]]:
     """Vergleicht jeden Punkt mit seiner Quelle. → (Markdown, Korrekturen fürs Log)"""
     lines = markdown.splitlines()
@@ -150,6 +177,14 @@ def pruefe_quellen(markdown: str, articles: list) -> tuple[str, list[str]]:
             continue
         praefix, titel = _titel_teile(lines[s])
         original = ohne_abo_vermerk(artikel.title)
+        material = f"{original} {artikel.teaser or ''}"
+        for j, zeile in enumerate(block):
+            if _beleg_fehlt(zeile, material):
+                # Einen angehängten Quellenlink behalten.
+                quelle = qualitaet._QUELLE_SCHWANZ_RE.search(zeile)
+                block[j] = lines[s + 1 + j] = quelle[1].strip() if quelle else ""
+                log.append(f"Punkt {n}: unbelegte Gruppe oder Rechtsfolge entfernt")
+        text = "\n".join(block)
         if ist_fremde_quelle(titel, text, artikel):
             ersatz = qualitaet.passendster_artikel(titel, text, articles)
             if ersatz is not None and ersatz.link != artikel.link:

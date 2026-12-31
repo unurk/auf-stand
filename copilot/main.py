@@ -236,6 +236,9 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     # Morgen-Ausgabe: grosszuegig (auch ueber Nacht Gesehenes kann rein, solange im
     # Zeitfenster). Abend-Ausgabe: strikt nur Neues seit der letzten Ausgabe.
     selection = articles if edition == "morgen" else new_articles
+    if lang == "de" and edition == "morgen":
+        letzte = set(current_state.get("letzte_punktquellen", []))
+        selection = [a for a in selection if quellentreue.quellenstand(a) not in letzte]
     if not selection:
         # Stille wird zugestellt, nicht verschwiegen: Sonst ist „ruhiger Nachrichtentag"
         # von „Dienst kaputt" nicht unterscheidbar — und Vertrauen in die
@@ -453,6 +456,7 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     if not keep_seen:
         points = len(re.findall(r"^## [0-9]", lagebild, re.MULTILINE))
         if lang == "de":
+            current_state["letzte_punktquellen"] = sorted(quellentreue.veroeffentlicht(lagebild, selection))
             international.refresh(current_state)
         state.save_topic_articles(current_state, all_topics, result.articles)
         state.mark_seen(articles, current_state, edition)
@@ -523,6 +527,7 @@ def _ruhe_ausgabe(
     telegram.send_telegram(md, config.get("telegram_chat_ids", []))
     if not keep_seen:
         if lang == "de":
+            current_state["letzte_punktquellen"] = []
             international.refresh(current_state)
         state.record_stats(
             current_state, edition, 0, len(md.split()), 0,
