@@ -54,6 +54,7 @@ def sichere_auswahl(md, articles):
                 lines[s] = re.sub(r"^## (\d)", lambda m: f"## {int(m[1]) + 1}", lines[s])
             pos = punkte[0][1]
             lines[pos:pos] = [f"## 2️⃣ 🏛️ {titel}", f"**Was ist neu:** {fakt}",
+                              "**Warum es zählt:** Es geht um die Sicherheit politischer Arbeit in Österreich.",
                               f"[→ Artikel]({a.link})", ""]
             return "\n".join(lines) + ("\n" if md.endswith("\n") else "")
     return md
