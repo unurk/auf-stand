@@ -268,3 +268,20 @@ def test_mobil(tmp_path, visited):
                              f"--user-data-dir={tmp_path / 'profile'}", "--window-size=390,844",
                              "--dump-dom", path.as_uri()], capture_output=True, text=True, timeout=30)
     assert 'data-test="passed"' in result.stdout, result.stdout.partition('<body')[2][:300]
+
+
+def test_startseitenkarten_folgen_archivkorrekturen():
+    """Auch ältere personalisierbare Karten dürfen keine zurückgezogenen Aussagen enthalten."""
+    import re
+
+    site = ASSETS.parent / "site"
+    html = (site / "index.html").read_text(encoding="utf-8")
+    data = json.loads(re.search(r'id="briefing-data">(.+?)</script>', html, re.S)[1])
+    for row in data["rows"]:
+        edition = row.get("edition")
+        if not edition or not row["id"].isdigit():
+            continue  # ergänzende RSS-Titel ohne eigenen Archivpunkt
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}-[a-z]+", edition)
+        archiv = (site / "archiv" / f"{edition}.html").read_text(encoding="utf-8")
+        punkte = [p for p in kompass._stories(archiv) if p["id"] == row["id"]]
+        assert any(all(row.get(k) == v for k, v in p.items()) for p in punkte), (edition, row["id"])
