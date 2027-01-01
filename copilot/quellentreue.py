@@ -150,6 +150,10 @@ def veroeffentlicht(markdown: str, articles: list) -> set[str]:
 def _beleg_fehlt(zeile: str, material: str) -> bool:
     if not zeile.startswith(("**Warum es zählt:**", "**Was kommt:**")):
         return False
+    # Konkrete Betriebsfolgen brauchen mehr als nur denselben Firmennamen.
+    for signal in (r"\bumgestell\w*", r"\bstagnier\w*", r"\bstillgeleg\w*", r"\bentlass\w*"):
+        if re.search(signal, _ohne_links(zeile), re.I) and not re.search(signal, material, re.I):
+            return True
     for m in re.finditer(
         r"\b(?:Arbeitgeber[n]? aus Drittstaaten|Arbeitnehmer[n]? aus Drittstaaten|"
         r"\w*(?:beschäftigungsschutz|arbeitserlaubnis|beschäftigungsbewilligung)|"
@@ -178,6 +182,34 @@ def pruefe_quellen(markdown: str, articles: list) -> tuple[str, list[str]]:
         praefix, titel = _titel_teile(lines[s])
         original = ohne_abo_vermerk(artikel.title)
         material = f"{original} {artikel.teaser or ''}"
+        teaser = (artikel.teaser or "").strip()
+        vorbehalt = re.search(
+            r"\b(?:Freigaben?|Genehmigungen?)\b[^.!?]*(?:erwartet|ausstehend|stehen noch aus)",
+            teaser, re.I,
+        )
+        mietbezug = qualitaet.unbelegter_mietbezug(f"{titel} {text}", material)
+        uebernahme = vorbehalt and re.search(r"übernimmt|Übernahme", f"{titel} {material}", re.I)
+        if (mietbezug or uebernahme) and original and not ist_fremde_quelle(titel, text, artikel):
+            # Titel und Teaser gehören zusammen. Die Bedingung bleibt im Fakt,
+            # auch wenn das Lesebudget später den Ausblick streicht.
+            from .budget import erster_satz
+
+            teaser = " ".join(teaser.split())
+            fakt = erster_satz(teaser or original, 2)
+            if uebernahme and vorbehalt[0] not in fakt:
+                fakt = teaser
+            lines[s] = praefix + original
+            ueberholt.append(titel)
+            neu = [f"**Was ist neu:** {fakt}"]
+            if mietbezug:
+                neu.append("**Warum es zählt:** Aus der Kurzmeldung lassen sich keine "
+                           "konkreten Änderungen für einzelne Mietverträge ableiten.")
+            elif uebernahme:
+                neu.append("**Warum es zählt:** Die Übernahme hängt noch von den Freigaben ab.")
+            neu.extend([f"[→ Artikel]({artikel.link})", ""])
+            lines[s + 1:e] = neu
+            log.append(f"Punkt {n}: auf die belegten Angaben der Quelle zurückgeführt")
+            continue
         for j, zeile in enumerate(block):
             if _beleg_fehlt(zeile, material):
                 # Einen angehängten Quellenlink behalten.
