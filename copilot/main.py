@@ -148,6 +148,29 @@ def _sichere_quell_links(lagebild: str, articles: list, lang: str) -> str:
     return lagebild
 
 
+def _nur_mit_quelle(md: str, articles: list) -> str:
+    """Nach dem Link-Reparaturversuch nur Punkte mit einer Quelle im Material behalten."""
+    lines = md.splitlines()
+    punkte = titelcheck._punkte(lines)
+    links = {a.link for a in articles if a.link and a.link.startswith(("https://", "http://"))}
+    entfernt = []
+    for s, e in reversed(punkte):
+        if not any(url in links for url in qualitaet._PFEIL_LINK_RE.findall("\n".join(lines[s + 1:e]))):
+            entfernt.append(s)
+            del lines[s:e]
+    if not entfernt:
+        return md
+    if len(entfernt) == len(punkte):
+        return ""
+    for n, (s, _) in enumerate(titelcheck._punkte(lines), 1):
+        lines[s] = re.sub(r"^## \d", f"## {n}", lines[s])
+        if n == 1 and punkte[0][0] in entfernt:
+            for i, line in enumerate(lines[:s]):
+                if line.startswith("# "):
+                    lines[i] = "# " + titelcheck._titel_teile(lines[s])[1]
+    return qualitaet.synchronisiere_heute_wichtig("\n".join(lines))[0]
+
+
 def _pruefe_quellen(lagebild: str, articles: list, lang: str) -> str:
     """Punkte gegen Schlagzeile und Teaser ihrer Quelle prüfen (nur deutsche Ausgabe)."""
     if lang != "de":
@@ -177,6 +200,23 @@ def _pruefe_titel(lagebild: str, articles: list, heute=None) -> str:
     if korrekturen:
         lagebild, _ = qualitaet.synchronisiere_heute_wichtig(lagebild)
     return lagebild
+
+
+def _merke_punktquellen(speicher: dict, tag: str, quellen: set[str]) -> None:
+    """Alle veröffentlichten Teaser eines Tages, auch nach einem ruhigen Abend."""
+    if speicher.get("punktquellen_datum") == tag:
+        quellen = quellen.union(speicher.get("letzte_punktquellen", []))
+    speicher["punktquellen_datum"] = tag
+    speicher["letzte_punktquellen"] = sorted(quellen)
+
+
+def _morgenmaterial(artikel: list, speicher: dict, tag: str) -> list:
+    gestern = (datetime.fromisoformat(tag) - timedelta(days=1)).date().isoformat()
+    # Beim ersten Lauf nach der Umstellung ist nur die vorige Ausgabe bekannt.
+    if speicher.get("punktquellen_datum", gestern) != gestern:
+        return artikel
+    letzte = set(speicher.get("letzte_punktquellen", []))
+    return [a for a in artikel if quellentreue.quellenstand(a) not in letzte]
 
 
 def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> int:
@@ -237,8 +277,7 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     # Zeitfenster). Abend-Ausgabe: strikt nur Neues seit der letzten Ausgabe.
     selection = articles if edition == "morgen" else new_articles
     if lang == "de" and edition == "morgen":
-        letzte = set(current_state.get("letzte_punktquellen", []))
-        selection = [a for a in selection if quellentreue.quellenstand(a) not in letzte]
+        selection = _morgenmaterial(selection, current_state, today)
     if not selection:
         # Stille wird zugestellt, nicht verschwiegen: Sonst ist „ruhiger Nachrichtentag"
         # von „Dienst kaputt" nicht unterscheidbar — und Vertrauen in die
@@ -308,6 +347,13 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
         lagebild = sichere_auswahl(lagebild, selection)
     lagebild = _bereinige_modell_output(lagebild, lang, config)
     lagebild = _sichere_quell_links(lagebild, selection, lang)
+    if lang == "de":
+        lagebild = _nur_mit_quelle(lagebild, selection)
+        if not lagebild:
+            return _ruhe_ausgabe(
+                edition, edition_config, config, current_state, len(selection),
+                next_edition, dry_run=dry_run, keep_seen=keep_seen, lang=lang,
+            )
     lagebild = _pruefe_quellen(lagebild, selection, lang)
     lagebild = _pruefe_titel(lagebild, selection)
     # Qualitäts-Gate VOR der Lesezeit-Rechnung: leere Themen-Deltas („hat sich
@@ -450,7 +496,7 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     if not keep_seen:
         points = len(re.findall(r"^## [0-9]", lagebild, re.MULTILINE))
         if lang == "de":
-            current_state["letzte_punktquellen"] = sorted(quellentreue.veroeffentlicht(lagebild, selection))
+            _merke_punktquellen(current_state, today, quellentreue.veroeffentlicht(lagebild, selection))
             international.refresh(current_state)
         state.save_topic_articles(current_state, all_topics, result.articles)
         state.mark_seen(articles, current_state, edition)
@@ -514,7 +560,7 @@ def _ruhe_ausgabe(
     telegram.send_telegram(md, config.get("telegram_chat_ids", []))
     if not keep_seen:
         if lang == "de":
-            current_state["letzte_punktquellen"] = []
+            _merke_punktquellen(current_state, f"{datetime.now():%Y-%m-%d}", set())
             international.refresh(current_state)
         state.record_stats(
             current_state, edition, 0, len(md.split()), 0,

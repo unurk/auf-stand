@@ -37,3 +37,13 @@ def test_einzelner_kupferzoll_bleibt_im_us_dossier():
     datum, html = themen.karte("US-Zölle", "Zoll", [], [artikel])
     assert datum == artikel["date"]
     assert artikel["title"] in html and artikel["link"] in html
+
+
+def test_us_zoelle_genitiv_und_zoll_auf_waren():
+    for titel in ("Trumps Zölle treffen Österreichs Exporte", "Trumps neue Zölle",
+                  "US-Präsident verhängt Zoll auf Kupfer", "Trump kündigt Zoll auf Kupfer an",
+                  "Trump droht mit Zöllen", "US-Zoll auf Stahl steigt"):
+        assert state._thementreffer("Zoll", titel), titel
+    for titel in ("China verhängt Zoll auf Stahl", "US-Zoll beschlagnahmt Feuerwerk",
+                  "Trumps Posts vor Gericht", "US-Zoll kontrolliert Pakete"):
+        assert not state._thementreffer("Zoll", titel), titel
