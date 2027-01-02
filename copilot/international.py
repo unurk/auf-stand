@@ -16,6 +16,9 @@ FEEDS = {
     "ORF": "https://rss.orf.at/news.xml",
     "ORF Wien": "https://rss.orf.at/wien.xml",
     "tagesschau": "https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml",
+    "BBC": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "NPR": "https://feeds.npr.org/1001/rss.xml",
+    "CBC": "https://www.cbc.ca/webfeed/rss/rss-world",
     "Import AI": "https://importai.substack.com/feed",
     "Interconnects": "https://www.interconnects.ai/feed",
     "One Useful Thing": "https://www.oneusefulthing.org/feed",
@@ -32,7 +35,8 @@ def _url(source, value):
     try:
         p = urlsplit(value.strip())
         host = {"ORF": "orf.at", "ORF Wien": "wien.orf.at"}.get(source, urlsplit(FEEDS[source]).netloc)
-        if p.scheme != "https" or p.netloc != host:
+        hosts = {"BBC": {"www.bbc.com", "www.bbc.co.uk"}, "NPR": {"www.npr.org"}}
+        if p.scheme != "https" or p.netloc not in hosts.get(source, {host}):
             return ""
         if source == "Reuters":
             if not re.fullmatch(r"/rss/articles/[A-Za-z0-9_-]+", p.path):
@@ -44,7 +48,7 @@ def _url(source, value):
         return ""
 
 
-def _row(source, link, title, day, today, summary=""):
+def _row(source, link, title, day, today, summary="", credit=""):
     link = _url(source, link)
     title = " ".join(title.split())[:260]
     lifetime = 14 if source in WEEKLY else 7
@@ -54,8 +58,12 @@ def _row(source, link, title, day, today, summary=""):
     key = hashlib.sha256((source+":"+identity).encode()).hexdigest()[:20]
     row = dict(id="int-"+key, title=title, link=link, date=day.isoformat(),
                 source=source, edition="", earlier=[])
+    wire = re.search(r"\b(APA|dpa|Reuters|AFP|AP|Associated Press|Canadian Press)\b",
+                     f"{credit} {title} {summary}")
+    if wire:
+        row["wire"] = "AP" if wire[1] == "Associated Press" else wire[1]
     # Only use a complete, short sentence supplied by the broadcaster.
-    if source in {"ORF", "ORF Wien", "tagesschau"} and isinstance(summary, str):
+    if source in {"ORF", "ORF Wien", "tagesschau", "BBC", "NPR", "CBC"} and isinstance(summary, str):
         clean = " ".join(re.sub(r"<[^>]*>", " ", html.unescape(summary[:2000])).split())
         sentence = re.split(r"(?<=[.!?]) (?=[A-ZÄÖÜ])", clean, 1)[0]
         if (35 <= len(sentence) <= 220 and sentence.endswith((".", "!", "?"))
@@ -91,7 +99,9 @@ def parse_feed(source, raw, today):
             continue
         title = html.unescape(item.findtext(prefix + "title") or "").removesuffix(" - Reuters")
         row = _row(source, item.findtext(prefix + "link") or "", title, day, today,
-                   item.findtext(prefix + "description") or "")
+                   item.findtext(prefix + "description") or "",
+                   (item.findtext("author") or "") + " " +
+                   (item.findtext("{http://purl.org/dc/elements/1.1/}creator") or ""))
         if row:
             articles.append(row)
     return articles
@@ -120,7 +130,7 @@ def shortlist(rows, today):
     for a in rows:
         try:
             row = _row(a["source"], a["link"], a["title"], date.fromisoformat(a["date"]), today,
-                       a.get("fact", ""))
+                       a.get("fact", ""), a.get("wire", ""))
         except (KeyError, TypeError, ValueError, AttributeError):
             continue
         if row:

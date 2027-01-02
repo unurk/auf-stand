@@ -34,6 +34,14 @@ def _artikel(articles):
 
 
 def karte(name, kw, entries, articles, question=""):
+    if kw.casefold() == "miet":
+        # Die unbelegte Altmeldung steht noch im Verlauf älterer Ausgaben.
+        entries = [e for e in entries if "bei Vermietungen, die deine Rechte und Pflichten als Mieter"
+                   not in (e.get("summary") or "")]
+    if kw.casefold() == "zoll":
+        from .state import _thementreffer
+        entries = [e for e in entries if _thementreffer(kw, e.get("summary") or "")]
+        articles = [a for a in articles if _thementreffer(kw, a.get("title") or "")]
     # Bei mehreren Ausgaben am selben Tag ist der letzte Eintrag der jüngste.
     history = sorted(
         [(_datum(e.get("date")), e["summary"]) for e in reversed(entries) if e.get("summary")],

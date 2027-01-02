@@ -101,3 +101,18 @@ def test_news_rdf_and_public_broadcasters():
     assert news._url("ORF Wien", "https://wien.orf.at/stories/123/")
     assert not news._url("ORF Wien", "https://orf.at/stories/123/")
     assert not news._url("tagesschau", "https://example.org/artikel")
+
+
+def test_nachrichtenredaktionen():
+    day = date(2026, 12, 15)
+    for source, host in [("BBC", "www.bbc.com"), ("NPR", "www.npr.org"), ("CBC", "www.cbc.ca")]:
+        xml = f"""<rss><channel><item>
+          <title>Parliament debates reform</title><author>The Associated Press</author>
+          <description>New data show that many districts still face delays.</description>
+          <pubDate>Tue, 15 Dec 2026 03:00:00 GMT</pubDate>
+          <link>https://{host}/news/reform?tracking=no</link>
+        </item></channel></rss>""".encode()
+        row, = news.shortlist(news.parse_feed(source, xml, day), day)
+        assert row["link"] == f"https://{host}/news/reform"
+        assert row["wire"] == "AP" and row["fact"].startswith("New data")
+        assert not news.parse_feed(source, xml.replace(host.encode(), b"unrelated.org"), day)

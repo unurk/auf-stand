@@ -63,7 +63,22 @@ in `.env` bzw. als GitHub-Secret).
 
 Nur öffentliche RSS-Teaser nutzen, Paywalls respektieren. Die Presse liefert
 derzeit die Grundlage der deutschen Synthese. Die Startseite ergänzt Meldungen
-unter anderem von ORF und tagesschau. Weitere Quellen siehe `copilot/international.py`.
+aus den [öffentlichen RSS-Feeds](copilot/international.py). Die ersten drei
+redaktionellen Meldungen stehen vor den persönlichen Empfehlungen.
+Die Quellenwahl gilt für Empfehlungen. Die Redaktion einer Region hat
+keinen garantierten Platz.
+
+| Region | Redaktionelle Quellen für die Auswahl |
+| --- | --- |
+| Österreich | [Die Presse](config.yaml), [ORF](https://rss.orf.at/news.xml) einschließlich ORF Wien |
+| Übriges Europa | [tagesschau](https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml), [BBC](https://feeds.bbci.co.uk/news/world/rss.xml) |
+| Nordamerika | [NPR](https://feeds.npr.org/1001/rss.xml), [CBC](https://www.cbc.ca/webfeed/rss/rss-world) |
+
+Die Liste beschreibt konfigurierte Quellen. Die Zahl verfügbarer Titel
+steht in der App unter „Quellen“. Erkennbare Agenturübernahmen sind keine
+zusätzliche Perspektive. Unter „Weitere Quelle“ kann ein weiterer
+verlinkter Teaser mit konkretem Befund stehen. Der Textabgleich ist eine
+Heuristik und kann Übernahmen ohne Quellenvermerk übersehen.
 
 ## Telegram-Rückkanal
 

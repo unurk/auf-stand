@@ -74,3 +74,29 @@ vm.runInNewContext(fs.readFileSync('site/sw.js','utf8'),{
  assert.equal((await load({...req,mode:'navigate',url:scope+'archiv/missing.html'})),'fallback');
  assert.equal(await load({...req,cache:'no-store'}),undefined);
 })().catch(err=>{console.error(err);process.exitCode=1;});
+// #61: Headlines are fixed even when source choice, votes and topic filters disagree.
+const {context}=require('../copilot/kompass.js');
+const story=(id,title,source,more={})=>({id,title,source,date:day,earlier:[],link:'https://example.org/'+id,edition:'',...more});
+const issue={edition:day+'-morgen',rows:['Mietreform spaltet Parlament','Neue Bahnlinie in Graz','Klimabericht erschienen']
+  .map((title,position)=>story('t'+position,title,undefined,{edition:day+'-morgen',position}))};
+const choose=(rows,text='',exclude='',state={})=>{
+  const m={read:{},radar:[],votes:{},...state}, d={...issue,rows:[...issue.rows,...rows]};
+  return selection(d,compute(d,{text,exclude},m),true,m);
+};
+const regions=['ORF','BBC','NPR'].map((source,i)=>story(source,['Verkehr','Kultur','Forschung'][i],source));
+for(const items of [choose(regions),choose(regions,'Forschung','Mietreform',{disabled:['Die Presse']}),
+    choose(regions,'Kultur','Bahnlinie',{votes:{t2:{keys:[],up:false}},mode:'free'})]){
+  assert.deepEqual(items.slice(0,3).map(r=>r.id),['t0','t1','t2']);
+  assert(items.length<=5);
+}
+for(const r of regions)assert(choose(regions,r.title).some(t=>t.id===r.id));
+assert(!choose([story('long','Nachricht','BBC',{fact:'lang '.repeat(250)})]).some(r=>r.id==='long'));
+const wire=story('a','Mietreform spaltet Parlament','ORF',{wire:'APA',fact:'Laut Studie ist die Reform der Mieten weiterhin umstritten.'});
+const repeat={...wire,id:'b',source:'tagesschau',title:'Debatte im Parlament über Mietreform',link:wire.link+'2'};
+const evidence=story('c','Parlament prüft Mietreform','tagesschau',{fact:'Eine Studie der Universität belegt höhere Kosten für kleine Haushalte.'});
+const rumor={...evidence, fact:'Unbestätigt ist die angebliche Studie über hohe Kosten.'};
+assert(sameEvent(wire,repeat));
+assert(sameEvent(wire,{...repeat,fact:'Andere Kurzfassung derselben Agenturmeldung.'}));
+assert.equal(context(issue.rows[0],{rows:[{...wire,fact:evidence.fact},evidence]}),undefined);
+assert.equal(context(issue.rows[0],{rows:[wire,repeat,rumor]}),undefined);
+assert.equal(context(issue.rows[0],{rows:[wire,repeat,rumor,evidence]}),evidence);

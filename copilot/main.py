@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 from . import budget as budget_mod
 from . import (
-    deliver, epaper, i18n, karte, leserprofil, profil, qualitaet, render, slot, state, synthesize, titelcheck,
+    deliver, epaper, i18n, karte, leserprofil, profil, qualitaet, quellentreue, render, slot, state, synthesize, titelcheck,
     telegram, tts, vorausschau, webpush, kompass, international,
 )
 from .fetch import fetch_all, filter_recent
@@ -94,7 +94,7 @@ def _bereinige_modell_output(lagebild: str, lang: str = "de", config: dict | Non
         print(f"Qualitäts-Gate: {platzhalter} „Gilt ab“ ohne Datum → Beschlossen.")
     lagebild, rg_entfernt = qualitaet.entferne_reifegrad_bei_ereignissen(lagebild)
     if rg_entfernt:
-        print(f"Qualitäts-Gate: {rg_entfernt} Reifegrad-Zeile(n) bei Ereignis-Meldungen entfernt.")
+        print(f"Qualitäts-Gate: {rg_entfernt} unpassende Reifegrad-Zeile(n) entfernt.")
     lagebild, n = qualitaet.neutralisiere_anrede(lagebild)
     if n:
         print(f"Qualitäts-Gate: {n} weibliche Rollenbezeichnung(en) für den Leser ersetzt.")
@@ -148,6 +148,41 @@ def _sichere_quell_links(lagebild: str, articles: list, lang: str) -> str:
     return lagebild
 
 
+def _nur_mit_quelle(md: str, articles: list) -> str:
+    """Nach dem Link-Reparaturversuch nur Punkte mit einer Quelle im Material behalten."""
+    lines = md.splitlines()
+    punkte = titelcheck._punkte(lines)
+    links = {a.link for a in articles if a.link and a.link.startswith(("https://", "http://"))}
+    entfernt = []
+    for s, e in reversed(punkte):
+        if not any(url in links for url in qualitaet._PFEIL_LINK_RE.findall("\n".join(lines[s + 1:e]))):
+            entfernt.append(s)
+            del lines[s:e]
+    if not entfernt:
+        return md
+    if len(entfernt) == len(punkte):
+        return ""
+    for n, (s, _) in enumerate(titelcheck._punkte(lines), 1):
+        lines[s] = re.sub(r"^## \d", f"## {n}", lines[s])
+        if n == 1 and punkte[0][0] in entfernt:
+            for i, line in enumerate(lines[:s]):
+                if line.startswith("# "):
+                    lines[i] = "# " + titelcheck._titel_teile(lines[s])[1]
+    return qualitaet.synchronisiere_heute_wichtig("\n".join(lines))[0]
+
+
+def _pruefe_quellen(lagebild: str, articles: list, lang: str) -> str:
+    """Punkte gegen Schlagzeile und Teaser ihrer Quelle prüfen (nur deutsche Ausgabe)."""
+    if lang != "de":
+        return lagebild
+    lagebild, korrekturen = quellentreue.pruefe_quellen(lagebild, articles)
+    for k in korrekturen:
+        print(f"Qualitäts-Gate (Quellentreue): {k}")
+    if korrekturen:
+        lagebild, _ = qualitaet.synchronisiere_heute_wichtig(lagebild)
+    return lagebild
+
+
 def _pruefe_titel(lagebild: str, articles: list, heute=None) -> str:
     """Titel-Faktencheck (Zahlen, Absicht, Schlagzeile) und Zeittreue (Wochentage).
 
@@ -165,6 +200,23 @@ def _pruefe_titel(lagebild: str, articles: list, heute=None) -> str:
     if korrekturen:
         lagebild, _ = qualitaet.synchronisiere_heute_wichtig(lagebild)
     return lagebild
+
+
+def _merke_punktquellen(speicher: dict, tag: str, quellen: set[str]) -> None:
+    """Alle veröffentlichten Teaser eines Tages, auch nach einem ruhigen Abend."""
+    if speicher.get("punktquellen_datum") == tag:
+        quellen = quellen.union(speicher.get("letzte_punktquellen", []))
+    speicher["punktquellen_datum"] = tag
+    speicher["letzte_punktquellen"] = sorted(quellen)
+
+
+def _morgenmaterial(artikel: list, speicher: dict, tag: str) -> list:
+    gestern = (datetime.fromisoformat(tag) - timedelta(days=1)).date().isoformat()
+    # Beim ersten Lauf nach der Umstellung ist nur die vorige Ausgabe bekannt.
+    if speicher.get("punktquellen_datum", gestern) != gestern:
+        return artikel
+    letzte = set(speicher.get("letzte_punktquellen", []))
+    return [a for a in artikel if quellentreue.quellenstand(a) not in letzte]
 
 
 def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> int:
@@ -224,6 +276,8 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     # Morgen-Ausgabe: grosszuegig (auch ueber Nacht Gesehenes kann rein, solange im
     # Zeitfenster). Abend-Ausgabe: strikt nur Neues seit der letzten Ausgabe.
     selection = articles if edition == "morgen" else new_articles
+    if lang == "de" and edition == "morgen":
+        selection = _morgenmaterial(selection, current_state, today)
     if not selection:
         # Stille wird zugestellt, nicht verschwiegen: Sonst ist „ruhiger Nachrichtentag"
         # von „Dienst kaputt" nicht unterscheidbar — und Vertrauen in die
@@ -288,14 +342,26 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
         return 0
 
     lagebild = synthesize.synthesize(prompt, config)
+    if lang == "de":
+        from .oeffentlichkeit import sichere_auswahl
+        lagebild = sichere_auswahl(lagebild, selection)
     lagebild = _bereinige_modell_output(lagebild, lang, config)
     lagebild = _sichere_quell_links(lagebild, selection, lang)
+    if lang == "de":
+        lagebild = _nur_mit_quelle(lagebild, selection)
+        if not lagebild:
+            return _ruhe_ausgabe(
+                edition, edition_config, config, current_state, len(selection),
+                next_edition, dry_run=dry_run, keep_seen=keep_seen, lang=lang,
+            )
+    lagebild = _pruefe_quellen(lagebild, selection, lang)
     lagebild = _pruefe_titel(lagebild, selection)
     # Qualitäts-Gate VOR der Lesezeit-Rechnung: leere Themen-Deltas („hat sich
     # nichts geändert") raus, Abschnitt auf 3 Zeilen kappen. Der Prompt verbietet
     # das zwar, hielt es im Archiv aber nachweislich nicht ein.
     lagebild, tracker_report = qualitaet.trim_tracker_section(
-        lagebild, heading=i18n.t(lang, "tracker_heading")
+        lagebild, heading=i18n.t(lang, "tracker_heading"),
+        articles=selection if lang == "de" else None, topics=all_topics,
     )
     if tracker_report["entfernt"] or tracker_report["gekappt"]:
         print(
@@ -345,16 +411,6 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
         i18n.t(lang, "geprueft_fmt").format(n=len(selection), p=punkte_im_text),
         lang,
     )
-    # Streak in die Abschlusszeile. Sobald es Lese-Signale gibt, zählt Gelesenes
-    # statt Zugestelltes — ein Streak, den unser eigener Cron erzeugt, misst uns,
-    # nicht die Leserin.
-    heute = f"{datetime.now():%Y-%m-%d}"
-    streak, misst_lesen = state.streak(current_state)
-    if not misst_lesen and not any(
-        s.get("date") == heute for s in current_state.get("stats", [])
-    ):
-        streak += 1  # current_streak zählt heute erst nach record_stats (läuft später)
-    lagebild = render.insert_streak(lagebild, streak, lang)
     if lang == "en":
         lagebild += epaper.epaper_section(epaper.get_epaper_url(config), lang)
     versand = render.mit_quellen(lagebild) if lang == "de" else lagebild
@@ -440,6 +496,7 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
     if not keep_seen:
         points = len(re.findall(r"^## [0-9]", lagebild, re.MULTILINE))
         if lang == "de":
+            _merke_punktquellen(current_state, today, quellentreue.veroeffentlicht(lagebild, selection))
             international.refresh(current_state)
         state.save_topic_articles(current_state, all_topics, result.articles)
         state.mark_seen(articles, current_state, edition)
@@ -477,7 +534,6 @@ def _ruhe_ausgabe(
     Hintergrund-Dienst als einzigem lebt. Kostet 3 Sekunden Lesezeit,
     braucht keinen API-Call.
     """
-    heute = datetime.now()
     label = edition_config.get("label", edition)
     body = (
         i18n.t(lang, "ruhe_body_fmt").format(n=geprueft)
@@ -498,18 +554,13 @@ def _ruhe_ausgabe(
         print("Dry-Run: Ruhe-Ausgabe nicht zugestellt.")
         return 0
 
-    streak, misst_lesen = state.streak(current_state)
-    if not misst_lesen and not any(
-        s.get("date") == f"{heute:%Y-%m-%d}" for s in current_state.get("stats", [])
-    ):
-        streak += 1
-    md = render.insert_streak(md, streak, lang)
     md_path, html_path = render.write_output(md, edition, lang)
     print(f"Ruhe-Ausgabe erzeugt:\n  {md_path}\n  {html_path}")
 
     telegram.send_telegram(md, config.get("telegram_chat_ids", []))
     if not keep_seen:
         if lang == "de":
+            _merke_punktquellen(current_state, f"{datetime.now():%Y-%m-%d}", set())
             international.refresh(current_state)
         state.record_stats(
             current_state, edition, 0, len(md.split()), 0,
@@ -573,6 +624,7 @@ def cmd_catchup(config: dict, dry_run: bool) -> int:
     lagebild = synthesize.synthesize(prompt, config)
     lagebild = _bereinige_modell_output(lagebild, lang, config)
     lagebild = _sichere_quell_links(lagebild, articles, lang)
+    lagebild = _pruefe_quellen(lagebild, articles, lang)
     lagebild = _pruefe_titel(lagebild, articles)
     md_path, html_path = render.write_output(lagebild, "catchup", lang)
     print(f"Catch-up erzeugt:\n  {md_path}\n  {html_path}")
@@ -583,7 +635,7 @@ def main() -> int:
     load_dotenv(BASE_DIR / ".env")
     parser = argparse.ArgumentParser(description="auf-stand — Lagebild-Generator")
     parser.add_argument("command", nargs="?", default="auto",
-                        choices=["auto", "slot", "morgen", "mittag", "nachmittag", "abend", "catchup", "feeds", "woche", "rueckkanal", "site", "karte", "vapid-keys", "engagement", "pages-check", "pruefen"])
+                        choices=["auto", "slot", "morgen", "mittag", "nachmittag", "abend", "catchup", "feeds", "woche", "rueckkanal", "site", "karte", "vapid-keys", "engagement", "pages-check", "pruefen", "prototyp"])
     parser.add_argument(
         "--config", default="config.yaml",
         help="Config-Datei (z. B. config.nyt.yaml für die englische NYT-Edition)",
@@ -641,6 +693,10 @@ def main() -> int:
         if args.command == "site":
             from . import webview
             webview.build_site(config)
+            return 0
+        if args.command == "prototyp":
+            from . import prototyp
+            print(f"Presse-Prototyp: {prototyp.baue(config=config)}")
             return 0
         if args.command == "pruefen":
             from . import pruefung

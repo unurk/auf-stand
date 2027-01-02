@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from copilot import pruefung, slot
+from copilot import pruefung, slot, titelcheck
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = {"editions": {"morgen": {"time": "06:00"}}, "lesezeit_budget_sekunden": 90}
@@ -146,3 +146,34 @@ def test_issue_41_ende_zu_ende(tmp_path):
     befunde = pruefung.pruefe(tag, "morgen", CONFIG, archiv=tmp_path,
                               commit_zeit=_um(tag, 6, 2), jetzt=um_0117)
     assert tag == date(2026, 12, 1) and befunde == []
+
+
+def test_kelag_obergrenze_in_der_schlagzeile():
+    seite = (ROOT / "site/archiv/2026-12-24-morgen.html").read_text(encoding="utf-8")
+    ausgabe = pruefung.lies_ausgabe(seite)
+    assert ausgabe["h1"] == ausgabe["punkte"][0]["titel"] == (
+        "Cyberangriff auf Kelag: Daten von bis zu 240.000 Kunden betroffen"
+    )
+    korrekt = pruefung.als_markdown(ausgabe)
+    ausgabe["h1"] = "Cyberangriff auf Kelag: 240.000 Kundendaten abgegriffen"
+    vorher = pruefung.als_markdown(ausgabe)
+    nachher, befunde = titelcheck.pruefe_titel(vorher, [])
+    assert nachher == korrekt
+    assert any("Obergrenze" in b for b in befunde)
+    assert titelcheck.pruefe_titel(korrekt, []) == (korrekt, [])
+
+
+def test_obergrenze_ist_an_den_wert_gebunden():
+    punkte = ["Bis zu 240.000 Kunden betroffen", "121 Konten betroffen"]
+    assert "Obergrenze" in titelcheck.h1_ungedeckt("240000 Kunden betroffen", punkte)
+    assert not titelcheck.h1_ungedeckt("Bis zu 240000 Kunden betroffen", punkte)
+    assert not titelcheck.h1_ungedeckt("121 Konten betroffen", punkte)
+    punkte.append("240000 Konten betroffen")
+    assert not titelcheck.h1_ungedeckt("240.000 Konten betroffen", punkte)
+
+
+def test_morgenarchiv_vor_und_nach_kelag():
+    for tag, minute in [(23, 1), (24, 2)]:
+        datum = date(2026, 12, tag)
+        assert pruefung.pruefe(datum, "morgen", CONFIG, archiv=ROOT / "site/archiv",
+                               commit_zeit=_um(datum, 6, minute)) == []

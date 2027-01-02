@@ -14,16 +14,21 @@ const profiles=[
   ['all',''],['free',''],['free','Wien'],['subs',''],['all','KI-Forschung, Energie'],
   ['all','Familienleistungen, Inflation'],['all','ÖBB, Fahrplanwechsel']
 ];
+let common;
 for(const [mode,text] of profiles){
   const memory={mode,subscriptions:['Die Presse'],votes:{},read:{},radar:[]};
   const rows=compute(data,{text,exclude:''},memory);
   const items=selection(data,rows,true,memory);
+  const top=items.filter(r=>r.top).map(r=>r.id);
+  common??=top;
+  if(common.join()!==top.join() || items.slice(0,top.length).some(r=>!r.top))
+    throw Error('Shared overview changed for '+mode);
   if(items.length){
     const read={...memory,read:{[items[0].id]:items[0].rev||'read'}};
     const next=selection(data,compute(data,{text,exclude:''},read),false,read);
     if(next.some(r=>!r.changed && sameEvent(items[0],r)))throw Error('Read story resurfaced for '+mode);
   }
-  if(items.length>5 || items.some((r,i)=>!enabled(r,memory)||r.days<0||r.days>2||
+  if(items.length>5 || items.some((r,i)=>(!r.top && !enabled(r,memory))||r.days<0||r.days>2||
      items.slice(0,i).some(other=>sameEvent(r,other))))throw Error('Invalid selection for '+mode);
   console.log(mode,items.length,'stories,',items.filter(r=>r.fact).length,'with context');
   if(!text && items.length<5 && rows.filter(r=>r.days<=2).length>=5)

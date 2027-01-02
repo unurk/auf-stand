@@ -28,9 +28,11 @@ _ZAHLWOERTER = {
     "acht": "8", "neun": "9", "zehn": "10", "elf": "11", "zwölf": "12", "zwanzig": "20",
     "dreißig": "30", "vierzig": "40", "fünfzig": "50", "hundert": "100", "tausend": "1000",
 }
-_EINHEIT = (r"(?:\s*(?:Mio\.?|Millionen|Mrd\.?|Milliarden|Tsd\.?|Tausend|Euro|EUR|€|"
-            r"Dollar|\$|Prozent|%|Stellen|Jobs|Mal))*")
-_VORSATZ = r"(?:(?:rund|fast|über|knapp|bis zu|mehr als|weitere|zusätzlich)\s+)?"
+# Ganze Wörter: 10.12.2026 blieb von „um 0,25 Prozentpunkte an“ ein „um punkte an“.
+_EINHEIT = (r"(?:\s*(?:(?:Mio|Millionen|Mrd|Milliarden|Tsd|Tausend|Euro|EUR|Dollar|Prozentpunkte?|"
+            r"Basispunkte?|Prozent|Stellen|Jobs|Mal)(?![A-Za-zÄÖÜäöüß])\.?|[€$%]))*")
+_VORSATZ = (r"(?:(?:um|auf)\s+)?"
+            r"(?:(?:rund|fast|über|knapp|bis zu|mehr als|weitere|zusätzlich)\s+)?")
 
 
 def zahlen(text: str, zahlwoerter: bool = True) -> set[str]:
@@ -74,6 +76,11 @@ def _quelle(block: str, articles: list):
     return None
 
 
+def ohne_abo_vermerk(titel: str) -> str:
+    """„… warnen vor Schließungen [premium]“ — der Vermerk aus dem Feed ist kein Titel."""
+    return re.sub(r"\s*\[premium\]", "", titel or "", flags=re.IGNORECASE).strip()
+
+
 def _titel_teile(zeile: str) -> tuple[str, str]:
     """„## 1️⃣ 📱 Titel" → („## 1️⃣ 📱 ", „Titel")."""
     m = re.match(r"^## \d️?⃣?\s*[^\wÄÖÜäöüß„\"'(«»]*", zeile)
@@ -82,6 +89,13 @@ def _titel_teile(zeile: str) -> tuple[str, str]:
 
 def streiche_zahlen(titel: str, erlaubt: set[str]) -> str:
     """Streicht ungedeckte Zahlen samt Vorsatz/Einheit und räumt Satzzeichen auf."""
+    # Tageszahl und Monat sind eine Einheit. Kein „zum . Jänner“ hinterlassen.
+    datum = re.compile(
+        r"\b(?:(?:zum|am|ab|vom|bis zum|seit|vor dem|nach dem)\s+)?"
+        r"(\d{1,2})\.\s*(?:Jänner|Januar|Feber|Februar|März|April|Mai|Juni|Juli|"
+        r"August|September|Oktober|November|Dezember)\b(?:\s+(\d{4})\b)?", re.I)
+    titel = datum.sub(lambda m: m[0] if zahlen(m[0], False) <= erlaubt else "", titel)
+
     def ersetze(m: re.Match) -> str:
         return m.group(0) if zahlen(m.group("z"), False) <= erlaubt else ""
     # „12-Milliarden-Schuldenberg" → „Milliarden-Schuldenberg"
@@ -91,7 +105,9 @@ def streiche_zahlen(titel: str, erlaubt: set[str]) -> str:
                  ersetze, neu)
     # Stand die Zahl am Ende („Frist kostet 18.632 Euro"), bliebe ein Verb
     # ohne Objekt stehen — dann das nachgestellte kleingeschriebene Wort mit weg.
-    if re.search(rf"{_VORSATZ}\d+(?:[.,]\d+)*{_EINHEIT}\s*$", titel) and neu.strip() != titel.strip():
+    # Nach „um“/„auf“ trägt das Verb allein („Aktie fällt um 20 Prozent“).
+    am_ende = re.search(rf"{_VORSATZ}\d+(?:[.,]\d+)*{_EINHEIT}\s*$", titel)
+    if am_ende and not re.match(r"(?:um|auf)\s", am_ende.group(0)) and neu.strip() != titel.strip():
         neu = re.sub(r"\s+[a-zäöüß]+\s*$", "", neu.rstrip())
     neu = re.sub(r"\s+([,;:—–-])", r"\1", neu)
     neu = re.sub(r"([,;:])(?=\S)", r"\1 ", neu)
@@ -129,6 +145,12 @@ def _gleicher_stamm(a: str, b: str) -> bool:
     return n >= 4 and a[:n] == b[:n]
 
 
+# „Bis zu 240.000“ belegt keine feste Zahl von 240.000 (Kelag, 24.12.).
+_OBERGRENZE_RE = re.compile(
+    r"\b(?:bis\s+zu|höchstens|maximal)\s+" + _ZAHL_RE.pattern, re.IGNORECASE
+)
+
+
 def h1_ungedeckt(kopf: str, punkte: list[str]) -> str:
     """Grund, warum die H1 von den Punkten (Titel + Text) nicht gedeckt ist — '' wenn gedeckt."""
     punkte = [_ohne_links(p) for p in punkte]
@@ -142,6 +164,13 @@ def h1_ungedeckt(kopf: str, punkte: list[str]) -> str:
         teile.append(f"Wörter nicht in den Punkten ({', '.join(fremd)})")
     if fremde_zahlen:
         teile.append(f"Zahl(en) nicht in den Punkten ({', '.join(sorted(fremde_zahlen))})")
+    # Nur eingreifen, wenn jeder Beleg für denselben Wert eine Obergrenze ist.
+    # Eine zweite, exakt belegte Zahl darf auch in der H1 exakt stehen.
+    fest_im_kopf = zahlen(_OBERGRENZE_RE.sub(" ", kopf), False)
+    ohne_grenze = zahlen(_OBERGRENZE_RE.sub(" ", "\n".join(punkte)))
+    verloren = (fest_im_kopf & gedeckt) - ohne_grenze
+    if verloren:
+        teile.append(f"Obergrenze als feste Zahl ({', '.join(sorted(verloren))})")
     return "; ".join(teile)
 
 
@@ -189,14 +218,23 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
     lines = markdown.splitlines()
     korrekturen: list[str] = []
     punkt1_titel, punkt1_absicht = None, False
+    punkt1_offen = False
+    for i, line in enumerate(lines):
+        lines[i] = re.sub(r"\bzu den (\w*debatte)\b", r"zur \1", line, flags=re.I)
+        if line != lines[i]:
+            korrekturen.append("Dativ Singular bei Debatte berichtigt")
     for n, (s, e) in enumerate(_punkte(lines)):
         block = "\n".join(lines[s + 1:e])
         quelle = _quelle(block, articles)
         erlaubt = zahlen(_ohne_links(block))
         praefix, titel = _titel_teile(lines[s])
+        if ohne_abo_vermerk(titel) != titel.strip():
+            titel = ohne_abo_vermerk(titel)
+            lines[s] = praefix + titel
+            korrekturen.append(f"Punkt {n + 1}: Abo-Vermerk aus dem Titel entfernt")
         ungedeckt = zahlen(titel, False) - erlaubt
         if ungedeckt:
-            kandidat = quelle.title.strip() if quelle else ""
+            kandidat = ohne_abo_vermerk(quelle.title) if quelle else ""
             if kandidat and zahlen(kandidat, False) <= erlaubt:
                 neu = kandidat
             else:
@@ -208,12 +246,24 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
                     f"„{titel}“ → „{neu}“"
                 )
                 titel = neu
+        neuigkeit = re.search(r"\*\*Was ist neu:\*\*\s*(.+)", block)
+        offen = bool(neuigkeit and re.search(
+            r"\b(?:kann sich vorstellen|zeigt sich offen für|erwägt)\b", neuigkeit[1], re.I
+        ) and not re.search(r"\bwill\b", neuigkeit[1], re.I))
+        if offen and re.search(r"\bwill\b", titel):
+            kandidat = ohne_abo_vermerk(quelle.title) if quelle else ""
+            if "erwägt" in kandidat and zahlen(kandidat, False) <= erlaubt:
+                titel = kandidat
+            else:
+                titel = re.sub(r"\bwill\b", "könnte", titel, count=1)
+            lines[s] = praefix + titel
+            korrekturen.append(f"Punkt {n + 1}: Überlegung statt fester Absicht")
         absicht = ist_absicht(block)
         if absicht and titel_als_vollzug(titel):
             # Die Quell-Schlagzeile ist redaktionell geprüft: bei echten Treffern
             # korrekt formuliert („Hattmannsdorfer für Auslaufen …"), bei einem
             # Fehlalarm harmlos. „Geplant: " nur, wenn keine Quelle da ist.
-            kandidat = quelle.title.strip() if quelle else ""
+            kandidat = ohne_abo_vermerk(quelle.title) if quelle else ""
             if kandidat and zahlen(kandidat, False) <= erlaubt:
                 neu = kandidat
             else:
@@ -223,6 +273,7 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
                 f"Punkt {n + 1}: Absicht im Text, Titel klingt vollzogen — „{titel}“ → „{neu}“")
             titel = neu
         if punkt1_titel is None:
+            punkt1_offen = offen
             punkt1_titel, punkt1_absicht = titel, absicht
     h1 = next((i for i, l in enumerate(lines) if l.startswith("# ")), None)
     if h1 is not None and punkt1_titel:
@@ -230,6 +281,8 @@ def pruefe_titel(markdown: str, articles: list) -> tuple[str, list[str]]:
         kopf = lines[h1][len(prefix):]
         punkte = ["\n".join([_titel_teile(lines[s])[1]] + lines[s + 1:e]) for s, e in _punkte(lines)]
         grund = h1_ungedeckt(kopf, punkte)
+        if punkt1_offen and re.search(r"\bwill\b", kopf):
+            grund = "Überlegung als fester Wille dargestellt"
         if not grund and punkt1_absicht and titel_als_vollzug(kopf):
             grund = "Absicht in Punkt 1 als vollzogen dargestellt"
         if grund and kopf.strip() != punkt1_titel.strip():

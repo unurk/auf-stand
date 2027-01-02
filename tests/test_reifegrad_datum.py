@@ -121,3 +121,35 @@ def test_prompt_nennt_platzhalter_nur_im_verbot(datei, platzhalter):
         zeilen = [z for z in text.splitlines() if p in z]
         assert len(zeilen) == 1, (p, zeilen)
         assert "nie" in zeilen[0].lower() or "never" in zeilen[0].lower()
+
+
+def test_handelspause_ende_ist_kein_beginn():
+    md = """## 1️⃣ Handelspause mit China gilt bis Juli 2027
+**Was ist neu:** China bestätigte die Verlängerung der Pause im Handelsstreit mit den USA bis zum 10. Juli 2027.
+**Reifegrad:** Gilt ab 10.7.2027
+"""
+    out = main._bereinige_modell_output(md, "de")
+    assert "Gilt ab" not in out
+    assert "bis zum 10. Juli 2027" in out
+
+
+@pytest.mark.parametrize("text, passt", [
+    ("Pause bis 10.07.2027.", False),
+    ("Pause bis zum 10. Juli 2028.", True),
+    ("Pause bis zum 10. Juli 2027. Neue Regel ab 10.07.2027.", True),
+    ("Ab 10. Juli 2027 gilt die Regel bis 11.07.2027.", True),
+    ("Pause bis zum 10. Juli.", True),
+])
+def test_gilt_ab_fristen(text, passt):
+    assert qualitaet.reifegrad_passt("Gilt ab 10.7.2027", text) is passt
+
+
+def test_archiv_handelspause_und_echter_beginn():
+    archiv = Path(__file__).resolve().parent.parent / "site/archiv"
+    seite = (archiv / "2026-12-25-morgen.html").read_text(encoding="utf-8")
+    assert "bis zum 10. Juli 2027" in seite and "Gilt ab 10.7.2027" not in seite
+    falsch = '<p class="reifegrad"><span class="rg rg-gilt">Gilt ab 10.7.2027</span></p>'
+    html = "<h2>Handelspause</h2><p>Verlängert bis zum 10. Juli 2027.</p>" + falsch
+    assert "Gilt ab" not in webview._enhance_neu(html, "de")
+    alt = (archiv / "2026-11-27-morgen.html").read_text(encoding="utf-8")
+    assert "Gilt ab 1.12" in webview._extract_body(alt, "2026-11-27", "morgen", "de")

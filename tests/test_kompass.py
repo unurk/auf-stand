@@ -63,6 +63,48 @@ def test_start_ohne_externen_zaehler():
     assert "serviceWorker.register" in page
 
 
+def test_entwurf_aus_archiv():
+    html = ('<h2>Novelle</h2><p><strong>Was ist neu:</strong> Neuer Vorschlag.</p>'
+            '<p class="reifegrad"><span class="rg rg-entwurf">Entwurf</span></p>'
+            f'<a class="source-link" href="{LINK}">Lesen</a>')
+    assert next(kompass._stories(html))["draft"]
+    assert not next(kompass._stories(html.replace("rg-entwurf", "rg-beschlossen")))["draft"]
+
+
+def test_folgen_ohne_profil_mit_profil_und_bei_knappem_budget():
+    if not shutil.which("node"):
+        pytest.skip("Node fehlt")
+    subprocess.run(["node", "-e", """
+const assert=require('node:assert/strict');
+const {compute,withImpact}=require('./kompass.js');
+const edition='2026-12-21-morgen';
+const story={id:'1',date:'2026-12-21',edition,position:0,earlier:[],title:'Mietrecht',
+  fact:'Die Regeln ändern sich.',why:'Die Grenze gilt ab Mai. (Wirtschaft)',
+  group:'Mieter',effect:'Bestandsmieten bleiben gleich.'};
+function view(text='',exclude='',row=story){
+  const prefs={text,exclude};
+  const rows=compute({edition,rows:[row]},prefs,{read:{},votes:{},radar:[]});
+  return withImpact(rows,prefs)[0];
+}
+assert.equal(view().answer,'Die Grenze gilt ab Mai.');
+assert.equal(view('Ich wohne zur Miete').answer,'Für Mieter · Bestandsmieten bleiben gleich.');
+assert.equal(view('Ich bin kein Mieter').answer,view().answer);
+assert.equal(view('Miete','Mieter').answer,view().answer);
+assert.match(view('Miete','',{...story,draft:true}).answer,/noch nicht/);
+assert.equal(view('','',{...story,why:'',effect:''}).answer,'');
+const long=view('','',{...story,fact:'Wort '.repeat(246)});
+assert.equal(long.inline,false);
+assert.equal(long.answer,view().answer);
+assert.equal(long.top,true);
+// 21.12.2026, Nachmittag: Die Bedingung gehört zum sichtbaren Fakt.
+const fact='Die Raiffeisen Bank International darf nun über in Russland festgehaltene Aktien im Wert von über drei Milliarden Euro verfügen. '+
+  'Voraussetzung ist, dass sie einen Käufer für die Anteile am Baukonzern Strabag findet. (Wirtschaft)';
+const rbi=view('','',{...story,title:'Raiffeisen',fact,why:'Die Rückführung entlastet die Bilanz.'});
+assert.equal(rbi.inline,true);
+assert.equal(rbi.lead||rbi.fact,fact);
+"""], cwd=ASSETS, check=True)
+
+
 def test_relevanz():
     if not shutil.which("node"):
         pytest.skip("Node fehlt")
@@ -100,7 +142,9 @@ def test_mobil(tmp_path, visited):
         pytest.skip("Chrome fehlt")
     data = {"edition":"2026-12-12-mittag", "rows":[
         dict(id="123", edition="2026-12-12-mittag", title="Mieten in Wien",
-             link=LINK, premium=True, date="2026-12-12", fact="Mieten steigen.", earlier=[], position=0),
+             link=LINK, premium=True, date="2026-12-12", fact="Mieten steigen. " + "Ein weiterer Satz mit Hintergrund. " * 5
+             + "Voraussetzung ist die Zustimmung des Gemeinderats.", earlier=[], position=0,
+             why="Neuverträge werden teurer.", group="Mieter", effect="Altverträge bleiben gleich."),
         dict(id="int-1", edition="", title="Electricity bills", source="Reuters",
              link="https://news.google.com/rss/articles/ABC", date="2026-12-12", earlier=[])
     ]}
@@ -125,7 +169,10 @@ def test_mobil(tmp_path, visited):
     check(find('.logo').firstChild.textContent==='auf-stand');
     check(find('article .insight a').textContent.includes('Weiterlesen bei der Presse'));
     check(find('article .tag').innerText==='Original mit Abo');
-    check(find('article > p').innerText==='Mieten steigen.');
+    check(find('article > p').innerText.endsWith('Voraussetzung ist die Zustimmung des Gemeinderats.'));
+    check(find('article > .impact h3').textContent==='Was heißt das für mich?');
+    check(find('article > .impact p').innerText==='Neuverträge werden teurer.');
+    check(!find('article details').open && !find('article .insight').textContent.includes('Neuverträge'));
     check(find('main').scrollWidth<=find('main').clientWidth);
     find('[data-act=pin]').click();
     nav('saved');
@@ -151,6 +198,8 @@ def test_mobil(tmp_path, visited):
     nav('heute');
     check(!find('.cover .intro'));
     check(find('h1').textContent.includes('A <B>') && !find('h1 b'));
+    check(find('article > .impact p').innerText==='Für Mieter · Altverträge bleiben gleich.');
+    check(find('article .insight').textContent.includes('Neuverträge werden teurer.'));
     find('[data-act=watch]').click();
     nav('radar');
     find('textarea').value='Wie entwickeln sich Mieten in Wien?';
@@ -219,3 +268,20 @@ def test_mobil(tmp_path, visited):
                              f"--user-data-dir={tmp_path / 'profile'}", "--window-size=390,844",
                              "--dump-dom", path.as_uri()], capture_output=True, text=True, timeout=30)
     assert 'data-test="passed"' in result.stdout, result.stdout.partition('<body')[2][:300]
+
+
+def test_startseitenkarten_folgen_archivkorrekturen():
+    """Auch ältere personalisierbare Karten dürfen keine zurückgezogenen Aussagen enthalten."""
+    import re
+
+    site = ASSETS.parent / "site"
+    html = (site / "index.html").read_text(encoding="utf-8")
+    data = json.loads(re.search(r'id="briefing-data">(.+?)</script>', html, re.S)[1])
+    for row in data["rows"]:
+        edition = row.get("edition")
+        if not edition or not row["id"].isdigit():
+            continue  # ergänzende RSS-Titel ohne eigenen Archivpunkt
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}-[a-z]+", edition)
+        archiv = (site / "archiv" / f"{edition}.html").read_text(encoding="utf-8")
+        punkte = [p for p in kompass._stories(archiv) if p["id"] == row["id"]]
+        assert any(all(row.get(k) == v for k, v in p.items()) for p in punkte), (edition, row["id"])

@@ -18,6 +18,34 @@ def edition():
     return {"edition": "2026-12-12-morgen", "rows": rows}
 
 
+def test_tokenizer_api_issue_64():
+    class Legacy:
+        @staticmethod
+        def from_file(path):
+            return Legacy()
+
+        def get_vocab_size(self):
+            return 4000
+
+    class Config:
+        @staticmethod
+        def from_file(path):
+            return Config()
+
+        def compile(self):
+            return Legacy()
+
+    # Both language models in Pocket TTS immediately ask the loader for the size.
+    for api in (Legacy, Config):
+        original = api.from_file
+        with voice._tokenizer_loader(api):
+            assert api.from_file("tokenizer.json").get_vocab_size() == 4000
+        assert api.from_file is original
+    with pytest.raises(ValueError), voice._tokenizer_loader(Config):
+        raise ValueError("model failed")
+    assert isinstance(Config.from_file("tokenizer.json"), Config)
+
+
 def test_german_figures():
     assert voice.spoken("Bis 2029.", "de") == "Bis zweitausendneunundzwanzig."
     assert voice.spoken("0,94 und 1.600", "de") == "null Komma neun vier und eintausendsechshundert"
