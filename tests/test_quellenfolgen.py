@@ -46,3 +46,32 @@ def test_vermietungen_sind_kein_beleg_fuer_mieterrechte():
         {"summary": "Regeln bei Vermietungen, die deine Rechte und Pflichten als Mieter ändern."}
     ], [])
     assert "Pflichten" not in html
+
+
+def test_steuerlast_ist_kein_anstieg_der_ertraege():
+    out = korrektur("Immobilienerträge werden steuerlich teurer",
+                    "Zudem fallen bestimmte Immobilienerträge ab heute höher aus.",
+                    "Dein Netto steigt.", "Was sich bei Immobilien und Homeoffice ändert",
+                    "Telearbeit wird weniger attraktiv. Bestimmte Immobilienerträge werden höher besteuert.")
+    assert "höher besteuert" in out and "höher aus" not in out and "Netto" not in out
+
+
+def test_wartephase_bleibt_auch_nach_kuerzung():
+    from copilot.budget import erster_satz
+
+    out = korrektur("Österreich öffnet Glücksspielmarkt",
+                    "Anbieter können ab sofort Lizenzen beantragen.",
+                    "Staatliche Einnahmen von bis zu 850 Millionen Euro.",
+                    "850 Millionen Euro als Ziel – Österreich öffnet Glücksspielmarkt",
+                    "Das Monopol fällt. Damit Wettanbieter Online-Lizenzen erwerben können, "
+                    "startete eine neunmonatige „Cooling-Off“-Phase.")
+    satz = erster_satz(out.split("**Was ist neu:** ")[1])
+    assert "Wettanbieter" in satz and "neunmonatige" in satz and "als Ziel" in out
+    assert "ab sofort" not in out and "bis zu" not in out
+
+
+def test_kein_kausalschluss_aus_verkehrszahlen_oder_zoll():
+    for folge in ("Das bestätigt die Wirksamkeit.", "Das kann Prämien beeinflussen.",
+                  "Das trifft die Exportwirtschaft direkt.", "Das Suchtrisiko erhöht sich."):
+        assert quellentreue._beleg_fehlt("**Warum es zählt:** " + folge, "Die Zahl sank.")
+        assert not quellentreue._beleg_fehlt("**Warum es zählt:** " + folge, folge)

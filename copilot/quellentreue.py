@@ -151,7 +151,9 @@ def _beleg_fehlt(zeile: str, material: str) -> bool:
     if not zeile.startswith(("**Warum es zählt:**", "**Was kommt:**")):
         return False
     # Konkrete Betriebsfolgen brauchen mehr als nur denselben Firmennamen.
-    for signal in (r"\bumgestell\w*", r"\bstagnier\w*", r"\bstillgeleg\w*", r"\bentlass\w*"):
+    for signal in (r"\bumgestell\w*", r"\bstagnier\w*", r"\bstillgeleg\w*", r"\bentlass\w*",
+                   r"\bwirksam\w*", r"\b\w*prämien\b", r"\btrifft\b[^.!?]*\bdirekt\b",
+                   r"\b\w*risiko\b[^.!?]*\berhöht\b", r"\b\w*bonusmodelle\w*"):
         if re.search(signal, _ohne_links(zeile), re.I) and not re.search(signal, material, re.I):
             return True
     for m in re.finditer(
@@ -172,6 +174,7 @@ def pruefe_quellen(markdown: str, articles: list) -> tuple[str, list[str]]:
     log: list[str] = []
     gestrichen = 0
     ueberholt: list[str] = []  # Titel, die nicht mehr gelten, auch nicht in der H1
+    erster_korrigiert = False
     # Rückwärts, damit geänderte Blocklängen die früheren Indizes nicht verschieben.
     for n, (s, e) in reversed(list(enumerate(punkte, 1))):
         block = lines[s + 1:e]
@@ -189,15 +192,24 @@ def pruefe_quellen(markdown: str, articles: list) -> tuple[str, list[str]]:
         )
         mietbezug = qualitaet.unbelegter_mietbezug(f"{titel} {text}", material)
         uebernahme = vorbehalt and re.search(r"übernimmt|Übernahme", f"{titel} {material}", re.I)
-        if (mietbezug or uebernahme) and original and not ist_fremde_quelle(titel, text, artikel):
+        steuer = re.search(r"\b\w*erträge\b[^.!?]*\bhöher besteuert\b", teaser, re.I)
+        frist = re.search(r"\bWettanbieter\w*\b[^.!?]*(?:Cooling[- ]Off|Warte(?:zeit|phase|frist))",
+                          teaser, re.I)
+        if (mietbezug or uebernahme or steuer or frist) and original and not ist_fremde_quelle(titel, text, artikel):
             # Titel und Teaser gehören zusammen. Die Bedingung bleibt im Fakt,
             # auch wenn das Lesebudget später den Ausblick streicht.
-            from .budget import erster_satz
+            from .budget import erster_satz, satzliste
 
             teaser = " ".join(teaser.split())
             fakt = erster_satz(teaser or original, 2)
-            if uebernahme and vorbehalt[0] not in fakt:
-                fakt = teaser
+            bedingung = frist or steuer or (vorbehalt if uebernahme else None)
+            if bedingung:
+                # Beim Kürzen auf einen Satz muss der Vorbehalt stehen bleiben.
+                kern = " ".join(bedingung[0].split())
+                saetze = satzliste(teaser)
+                wichtig = next((z for z in saetze if kern in z), teaser)
+                fakt = " ".join(dict.fromkeys([wichtig, saetze[0]]))
+            erster_korrigiert |= n == 1
             lines[s] = praefix + original
             ueberholt.append(titel)
             neu = [f"**Was ist neu:** {fakt}"]
@@ -254,7 +266,7 @@ def pruefe_quellen(markdown: str, articles: list) -> tuple[str, list[str]]:
         for n, (s, _) in enumerate(_punkte(lines), 1):
             lines[s] = re.sub(r"^## \d", f"## {n}", lines[s])
     h1 = next((i for i, z in enumerate(lines) if z.startswith("# ")), None)
-    if h1 is not None and any(_gemeinsam(alt, lines[h1]) >= 2 for alt in ueberholt):
+    if h1 is not None and (erster_korrigiert or any(_gemeinsam(alt, lines[h1]) >= 2 for alt in ueberholt)):
         praefix = re.match(r"^# [^\wÄÖÜäöüß„\"']*", lines[h1]).group(0)
         lines[h1] = praefix + _titel_teile(lines[_punkte(lines)[0][0]])[1]
         log.insert(0, "H1: folgt dem berichtigten Punkt 1")
