@@ -15,7 +15,8 @@ Ziel sind ein verständlicher Erstbesuch in 30 Sekunden und ein Lagebild in höc
   Winter um 06:40 Uhr und im Sommer um 07:40 Uhr Wiener Zeit.
 - Um 07:10 Uhr prüft Codex den Stand und offene Nachkontrollen. Fehlt der
   heutige Check, prüft Codex die Ausgabe selbst. Reihenfolge der Bearbeitung
-  ist `qualitaetscheck`, dann `claude-review`, dann höchstens ein Ziel-Schritt.
+  ist `qualitaetscheck`, dann `auftrag` (nur von `unurk`), dann `claude-review`,
+  dann höchstens ein Ziel-Schritt.
 - Ab 14.12.2026 prüft Claude um 18:40 Uhr die Merges der letzten 24 Stunden
   und den Live-Erstbesuch. Claude meldet Befunde als `claude-review` und
   darf nur bei belegtem Totalausfall einen Revert-PR öffnen. Codex prüft
