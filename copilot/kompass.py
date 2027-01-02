@@ -164,6 +164,9 @@ def paket(editions, pool, signals):
         for attr in ("tags", "group", "effect", "urgent", "changed", "rev"):
             if attr in signal:
                 row[attr] = signal[attr]
+        # Ein älteres Profilsignal darf die Wartefrist im Fakt nicht aushebeln.
+        if re.search(r"Cooling[- ]Off|Warte(?:phase|zeit|frist)", row.get("fact", ""), re.I):
+            row.pop("effect", None)
     return {"edition": f"{newest}-{editions[0][0][2]}", "rows": list(rows.values())}
 
 

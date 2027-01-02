@@ -55,6 +55,16 @@ def _kuerze_zeile(zeile: str, max_woerter: int = MAX_TRACKER_WOERTER) -> str:
     return gekappt.rstrip(" ,;–—") + " …"
 
 
+def unbelegter_mietbezug(text: str, material: str) -> bool:
+    """Vermietungen allein sagen nichts über Rechte der Mieterseite aus."""
+    if not re.search(r"\bVermietung(?:en)?\b", material, re.I):
+        return False
+    for muster in (r"\bMieter\w*", r"\bMietrecht\w*", r"\bMietregel\w*"):
+        if re.search(muster, text, re.I) and not re.search(muster, material, re.I):
+            return True
+    return False
+
+
 def _belegtes_delta(zeile: str, articles: list, topics: list) -> str:
     """Nur der Satz selbst und ein passender RSS-Beleg zählen, nicht das Label."""
     from .state import _thementreffer
@@ -73,7 +83,7 @@ def _belegtes_delta(zeile: str, articles: list, topics: list) -> str:
         kandidaten = [a for a in articles if re.fullmatch(r"https?://[^\s()<>]+", a.link or "")
                       and _thementreffer(kw, f"{a.title} {a.teaser or ''}")]
         quelle = passendster_artikel("", satz, kandidaten)
-        if quelle:
+        if quelle and not unbelegter_mietbezug(zeile, f"{quelle.title} {quelle.teaser or ''}"):
             return f"{zeile} [→ Artikel]({quelle.link})"
     return ""
 

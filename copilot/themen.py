@@ -34,6 +34,10 @@ def _artikel(articles):
 
 
 def karte(name, kw, entries, articles, question=""):
+    if kw.casefold() == "miet":
+        # Die unbelegte Altmeldung steht noch im Verlauf älterer Ausgaben.
+        entries = [e for e in entries if "bei Vermietungen, die deine Rechte und Pflichten als Mieter"
+                   not in (e.get("summary") or "")]
     if kw.casefold() == "zoll":
         from .state import _thementreffer
         entries = [e for e in entries if _thementreffer(kw, e.get("summary") or "")]
