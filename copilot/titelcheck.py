@@ -89,6 +89,13 @@ def _titel_teile(zeile: str) -> tuple[str, str]:
 
 def streiche_zahlen(titel: str, erlaubt: set[str]) -> str:
     """Streicht ungedeckte Zahlen samt Vorsatz/Einheit und räumt Satzzeichen auf."""
+    # Tageszahl und Monat sind eine Einheit. Kein „zum . Jänner“ hinterlassen.
+    datum = re.compile(
+        r"\b(?:(?:zum|am|ab|vom|bis zum|seit|vor dem|nach dem)\s+)?"
+        r"(\d{1,2})\.\s*(?:Jänner|Januar|Feber|Februar|März|April|Mai|Juni|Juli|"
+        r"August|September|Oktober|November|Dezember)\b(?:\s+(\d{4})\b)?", re.I)
+    titel = datum.sub(lambda m: m[0] if zahlen(m[0], False) <= erlaubt else "", titel)
+
     def ersetze(m: re.Match) -> str:
         return m.group(0) if zahlen(m.group("z"), False) <= erlaubt else ""
     # „12-Milliarden-Schuldenberg" → „Milliarden-Schuldenberg"

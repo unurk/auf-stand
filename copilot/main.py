@@ -148,6 +148,29 @@ def _sichere_quell_links(lagebild: str, articles: list, lang: str) -> str:
     return lagebild
 
 
+def _nur_mit_quelle(md: str, articles: list) -> str:
+    """Nach dem Link-Reparaturversuch nur Punkte mit einer Quelle im Material behalten."""
+    lines = md.splitlines()
+    punkte = titelcheck._punkte(lines)
+    links = {a.link for a in articles if a.link and a.link.startswith(("https://", "http://"))}
+    entfernt = []
+    for s, e in reversed(punkte):
+        if not any(url in links for url in qualitaet._PFEIL_LINK_RE.findall("\n".join(lines[s + 1:e]))):
+            entfernt.append(s)
+            del lines[s:e]
+    if not entfernt:
+        return md
+    if len(entfernt) == len(punkte):
+        return ""
+    for n, (s, _) in enumerate(titelcheck._punkte(lines), 1):
+        lines[s] = re.sub(r"^## \d", f"## {n}", lines[s])
+        if n == 1 and punkte[0][0] in entfernt:
+            for i, line in enumerate(lines[:s]):
+                if line.startswith("# "):
+                    lines[i] = "# " + titelcheck._titel_teile(lines[s])[1]
+    return qualitaet.synchronisiere_heute_wichtig("\n".join(lines))[0]
+
+
 def _pruefe_quellen(lagebild: str, articles: list, lang: str) -> str:
     """Punkte gegen Schlagzeile und Teaser ihrer Quelle prüfen (nur deutsche Ausgabe)."""
     if lang != "de":
@@ -324,6 +347,13 @@ def run_edition(edition: str, config: dict, dry_run: bool, keep_seen: bool) -> i
         lagebild = sichere_auswahl(lagebild, selection)
     lagebild = _bereinige_modell_output(lagebild, lang, config)
     lagebild = _sichere_quell_links(lagebild, selection, lang)
+    if lang == "de":
+        lagebild = _nur_mit_quelle(lagebild, selection)
+        if not lagebild:
+            return _ruhe_ausgabe(
+                edition, edition_config, config, current_state, len(selection),
+                next_edition, dry_run=dry_run, keep_seen=keep_seen, lang=lang,
+            )
     lagebild = _pruefe_quellen(lagebild, selection, lang)
     lagebild = _pruefe_titel(lagebild, selection)
     # Qualitäts-Gate VOR der Lesezeit-Rechnung: leere Themen-Deltas („hat sich
